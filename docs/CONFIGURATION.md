@@ -51,6 +51,15 @@ Restart the API after a change.
 - Remove the email and password after the first sign-in.
 - Steps: `deploy/iis/README.md`.
 
+### Sample accounts that come with a new database (M6)
+
+| Setting | Default | Development | UAT and production |
+|---|---|---|---|
+| `Bootstrap:SampleAccounts:Disable` | `false` | `false`, so the sample sign-ins keep working | `true` once your own administrator can sign in |
+
+It switches off (never deletes) the eight seeded accounts that still have an `@example.test` email or none. While no other administrator
+can sign in it does nothing. Switching the setting back does not switch accounts on again: use **Users** in the portal.
+
 ## 4. Phone sign-in (M2)
 
 | `Otp:Sender` | What happens | Where |

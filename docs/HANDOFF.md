@@ -42,6 +42,7 @@ Store offers a replacement for an out-of-stock line (portal: Change items, Repla
 - M3 done (not committed): portal reads public/app-config.js at start; deploy/portal (README, Set-PortalApiAddress.ps1, web.config). Next: M4 (delivery app release signing and server address).
 - M3 committed bebec30. M4 done (not committed): delivery_app/lib/app_config.dart, config/*.json, release signing from android/key.properties. Owner must create the upload key. Next: M5 (platform admin order actions: user decision).
 - M5 done (not committed, with M4): Orders:PlatformAdminCanOperate (default false; true in this PC's user-secrets); orders/paged returns canOperate; portal hides buttons. Next: M6 (UAT data, needs client input), M7.
+- M4+M5 committed ad6794a. M6 (not committed): Bootstrap:SampleAccounts:Disable; templates docs/uat-data (client to fill by 11 Dec; *.filled.csv ignored). Next: M7.
 - USER RULE: development/testing-only behaviour must be a setting, recorded in docs/CONFIGURATION.md (keep updating it with every item). M1 reworked to follow it.
 
 ## Product photos 2026-11-28 (dev database)

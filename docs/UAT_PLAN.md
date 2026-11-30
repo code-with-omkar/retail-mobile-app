@@ -29,7 +29,7 @@ Notes on the date:
 | M3 | **Done:** the portal's server address is set on the server, without a new build | The portal must call the hosted API | 0.5 |
 | M4 | **Done:** delivery app release signing and server address by build setting (owner still creates the signing key) | Testers need a signed app that reaches the server | 0.5 |
 | M5 | **Done:** a setting decides whether the platform administrator acts on orders; buttons are hidden when it is off | `admin` was refused when accepting | 0.5 |
-| M6 | UAT data: real stores, products, prices, photos, staff; remove or reset demo accounts | Current data is demonstration data | 1 (+ client input) |
+| M6 | **In progress:** sample accounts switch off by setting; data templates in `docs/uat-data` are ready. **Waiting for the client data** | Current data is demonstration data | 1 (+ client input) |
 | M7 | Commit and push pending changes; get the automated build passing on GitHub | Recent portal changes, the complaint access fix and notes are uncommitted | 1 |
 | M8 | **Owner:** make the code repository private and change the leaked database password | Noted as public with an old password exposed | 0.5 (not in developer total) |
 

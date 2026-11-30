@@ -81,6 +81,7 @@ public static class InfrastructureServiceRegistration
             : ActivatorUtilities.CreateInstance<LoggingEmailSender>(provider));
         services.AddHostedService<DevelopmentAuthenticationSeedService>();
         services.AddHostedService<FirstAdministratorSeedService>();
+        services.AddHostedService<SampleAccountsService>(); // after the first administrator exists
         services.AddScoped<ICurrentUserContextResolver, CurrentUserContextResolver>();
         return services;
     }

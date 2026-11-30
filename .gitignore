@@ -22,3 +22,6 @@ deploy/iis/backups/
 
 # Uploaded product pictures (local dev)
 /src/QuickCommerce.Api/media/
+
+# Filled-in client data holds personal details
+*.filled.csv
