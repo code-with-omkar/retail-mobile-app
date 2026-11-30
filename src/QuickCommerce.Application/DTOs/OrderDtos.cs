@@ -69,7 +69,7 @@ public sealed record AdminOrderStore(Guid Id, string Name, int Count = 0);
 /// <summary>How many orders each filter value has: by status under the other filters, and by store under the other filters.</summary>
 public sealed record AdminOrderCounts(IReadOnlyDictionary<QuickCommerce.Domain.OrderStatus, int> ByStatus, IReadOnlyDictionary<Guid, int> ByStore);
 
-public sealed record AdminOrderPage(IReadOnlyList<AdminOrderResponse> Items, int TotalCount, int Page, int PageSize, IReadOnlyList<AdminOrderStore> Stores, IReadOnlyDictionary<int, int>? StatusCounts = null);
+public sealed record AdminOrderPage(IReadOnlyList<AdminOrderResponse> Items, int TotalCount, int Page, int PageSize, IReadOnlyList<AdminOrderStore> Stores, IReadOnlyDictionary<int, int>? StatusCounts = null, bool CanOperate = true);
 
 public sealed record AdminOrderResponse(
     Guid Id,

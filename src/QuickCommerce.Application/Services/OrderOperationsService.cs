@@ -8,8 +8,11 @@ namespace QuickCommerce.Application.Services;
 public sealed class OrderOperationsService(
     ICommerceStore data,
     ICurrentUserContextResolver currentUserContextResolver,
-    IValidator<ChangeOrderStatusRequest> validator) : IOrderOperationsService
+    IValidator<ChangeOrderStatusRequest> validator,
+    OrderSettings? settings = null) : IOrderOperationsService
 {
+    private bool MayOperate(Role role) => role is Role.StoreStaff or Role.Admin || role == Role.ApplicationAdmin && settings?.PlatformAdminCanOperate == true;
+
     public async Task<OrderOperationResult> ChangeStatusAsync(Guid orderId, ChangeOrderStatusRequest request, CancellationToken cancellationToken = default)
     {
         var validation = await validator.ValidateAsync(request, cancellationToken);
@@ -19,7 +22,7 @@ public sealed class OrderOperationsService(
         }
 
         var context = await currentUserContextResolver.ResolveAsync(cancellationToken);
-        if (context is null || context.Role is not (Role.StoreStaff or Role.Admin))
+        if (context is null || !MayOperate(context.Role))
         {
             return OrderOperationResult.Unauthorized("The authenticated user cannot operate store orders");
         }
@@ -29,7 +32,8 @@ public sealed class OrderOperationsService(
             return OrderOperationResult.Unauthorized("Store staff must be assigned to a store");
         }
 
-        var storeId = context.Role == Role.StoreStaff ? await StaffStoreScope.ForOrderAsync(context, orderId, data, cancellationToken) : context.StoreId;
+        var storeId = context.Role == Role.StoreStaff ? await StaffStoreScope.ForOrderAsync(context, orderId, data, cancellationToken)
+            : context.Role == Role.ApplicationAdmin ? null : context.StoreId;
         var result = await data.TryTransitionOrderAsync(orderId, context.OrganizationId, storeId, request.Status,
             request.Status == OrderStatus.Rejected ? new OrderRejection(request.Reason!, string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(), context.UserId) : null,
             cancellationToken);
@@ -51,7 +55,7 @@ public sealed class OrderOperationsService(
         }
 
         var context = await currentUserContextResolver.ResolveAsync(cancellationToken);
-        if (context is null || context.Role is not (Role.StoreStaff or Role.Admin))
+        if (context is null || !MayOperate(context.Role))
         {
             return OrderOperationResult.Unauthorized("The authenticated user cannot operate store orders");
         }
@@ -61,7 +65,8 @@ public sealed class OrderOperationsService(
             return OrderOperationResult.Unauthorized("Store staff must be assigned to a store");
         }
 
-        var storeId = context.Role == Role.StoreStaff ? await StaffStoreScope.ForOrderAsync(context, orderId, data, cancellationToken) : context.StoreId;
+        var storeId = context.Role == Role.StoreStaff ? await StaffStoreScope.ForOrderAsync(context, orderId, data, cancellationToken)
+            : context.Role == Role.ApplicationAdmin ? null : context.StoreId;
         var cancellation = new OrderCancellation(request.Reason!, string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(), context.UserId);
         var result = await data.TryStaffCancelAsync(orderId, context.OrganizationId, storeId, cancellation, cancellationToken);
         return result.Status switch

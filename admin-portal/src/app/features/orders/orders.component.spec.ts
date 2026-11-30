@@ -288,4 +288,20 @@ describe('OrdersComponent', () => {
     vi.advanceTimersByTime(60000);
     expect(reads()).toBe(2);
   });
+
+  it('shows no action buttons when the server says this account may only look', () => {
+    const order = { id: 'o1', orderNumber: 'ORD-1', status: 0, createdAt: '2026-11-30T05:00:00Z', totalAmount: 100, customer: 'Asha', storeId: 's1' };
+    const api = { get: vi.fn(() => of({ success: true, data: { items: [order], totalCount: 1, page: 1, pageSize: 20, stores: [], canOperate: false } })), post: vi.fn(), put: vi.fn() };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [{ provide: ApiService, useValue: api }] });
+    const fixture = TestBed.createComponent(OrdersComponent);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+
+    expect(page.textContent).toContain('View only');
+    expect(page.textContent).toContain('not act on them');
+    expect(page.querySelectorAll('tbody button')).toHaveLength(0);
+    fixture.destroy();
+  });
 });

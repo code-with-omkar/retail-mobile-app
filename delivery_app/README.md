@@ -1,17 +1,34 @@
-# quickcart_delivery
+# QuickCart delivery partner app
 
-A new Flutter project.
+## Run on a USB phone (development)
 
-## Getting Started
+```powershell
+adb reverse tcp:5067 tcp:5067
+flutter run --dart-define-from-file=config/dev.json
+```
 
-This project is a starting point for a Flutter application.
+## Environments
 
-A few resources to get you started if this is your first Flutter project:
+The server address is fixed when the app is built.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+| `APP_ENV` | `API_BASE_URL` |
+| --- | --- |
+| `dev` (default) | optional; `http://localhost:5067` |
+| `staging` | required, not a local address |
+| `prod` | required, `https` only |
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Copy `config/staging.example.json` to `config/staging.local.json` (git ignores it) and set the real address. No secrets belong in these files.
+
+## Release build for testers
+
+1. Once: create the upload key, copy `android/key.properties.example` to `android/key.properties` and fill it in. Neither is committed.
+2. Raise `version` in `pubspec.yaml` (the number after `+` must go up each time).
+3. Build; the first line makes a missing key an error instead of signing with the debug key:
+
+```powershell
+$env:RELEASE_REQUIRE_SIGNING = "true"
+flutter build apk --release --dart-define-from-file=config/staging.local.json
+```
+
+The file is `build/app/outputs/flutter-apk/app-release.apk`. A phone that has a debug build installed must uninstall it first,
+because the signature differs.

@@ -40,6 +40,8 @@ Store offers a replacement for an out-of-stock line (portal: Change items, Repla
 - User: use phone sign-in now; configure WhatsApp alerts in MSG91 later (UAT_PLAN section 6A).
 - 30 Nov: M2 and MSG91 widget committed; tests server 1349, customer app 684. Next: M3 (portal server address setting).
 - M3 done (not committed): portal reads public/app-config.js at start; deploy/portal (README, Set-PortalApiAddress.ps1, web.config). Next: M4 (delivery app release signing and server address).
+- M3 committed bebec30. M4 done (not committed): delivery_app/lib/app_config.dart, config/*.json, release signing from android/key.properties. Owner must create the upload key. Next: M5 (platform admin order actions: user decision).
+- M5 done (not committed, with M4): Orders:PlatformAdminCanOperate (default false; true in this PC's user-secrets); orders/paged returns canOperate; portal hides buttons. Next: M6 (UAT data, needs client input), M7.
 - USER RULE: development/testing-only behaviour must be a setting, recorded in docs/CONFIGURATION.md (keep updating it with every item). M1 reworked to follow it.
 
 ## Product photos 2026-11-28 (dev database)

@@ -30,7 +30,7 @@ export const STATUS_FILTERS: { value: string; label: string }[] = [
 ];
 
 interface Partner { id: string; name: string; phone?: string | null; activeDeliveries: number; }
-interface OrderPage { items: AdminOrder[]; totalCount: number; page: number; pageSize: number; stores: { id: string; name: string; count?: number }[]; statusCounts?: Record<string, number> | null; }
+interface OrderPage { items: AdminOrder[]; totalCount: number; page: number; pageSize: number; stores: { id: string; name: string; count?: number }[]; statusCounts?: Record<string, number> | null; canOperate?: boolean; }
 
 /**
  * The row being worked on stays in sight: when a status filter would drop it from the page after an action, it is kept where it was,
@@ -53,6 +53,7 @@ export function keepActive<T extends { id: string }>(shown: T[], fresh: T[], act
     <section class="page">
       <h2>Orders</h2>
       <p class="muted">Newest first. The order you act on is marked and stays in its row.</p>
+      <p class="muted" *ngIf="!canOperate()">Your account can view orders but not act on them. Store staff accept, pack and assign them.</p>
 
       <app-filter-layout [fill]="true" [groups]="groups()" [selected]="filters.selected()" (selectedChange)="onFilters($event)" (cleared)="clearFilters()">
         <input filterSearch type="search" name="search" aria-label="Search" placeholder="Order number or customer, then Enter" [value]="search()" (input)="search.set($any($event.target).value)" (keyup.enter)="filter()" />
@@ -79,7 +80,8 @@ export function keepActive<T extends { id: string }>(shown: T[], fresh: T[], act
           <small class="note" *ngIf="order.status === 'Rejected' && order.rejectionReason">{{ reasonName(order.rejectionReason) }}<ng-container *ngIf="order.rejectionNote">: {{ order.rejectionNote }}</ng-container><ng-container *ngIf="order.rejectedBy"> (by {{ order.rejectedBy }})</ng-container></small>
           </ng-template>
           <ng-template appCell="actions" let-order>
-            <span class="actions">
+            <small *ngIf="!canOperate()">View only</small>
+            <span class="actions" *ngIf="canOperate()">
               <button *ngFor="let step of stepsFor(order)" type="button" class="act" [class.danger]="step.danger" [disabled]="busyId() === order.id" (click)="change(order, step)">{{ step.label }}</button>
               <button type="button" class="act ghost" *ngIf="order.status === 'Accepted' || order.status === 'Preparing'" [disabled]="busyId() === order.id" (click)="openChange(order)">Change items</button>
               <button type="button" class="act danger" *ngIf="canCancel(order)" [disabled]="busyId() === order.id" (click)="openCancel(order)">Cancel order</button>
@@ -191,6 +193,8 @@ export function keepActive<T extends { id: string }>(shown: T[], fresh: T[], act
 })
 export class OrdersComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
+  /** The server says whether this account may act on orders; without that, the list is for looking only. */
+  readonly canOperate = signal(true);
 
   readonly columns: DataColumn[] = [
     { key: 'order', label: 'Order' }, { key: 'customer', label: 'Customer' }, { key: 'store', label: 'Store' }, { key: 'date', label: 'Ordered' },
@@ -431,6 +435,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
         this.total.set(r.data?.totalCount ?? 0);
         this.stores.set(r.data?.stores ?? []);
         this.statusCounts.set(r.data?.statusCounts ?? null);
+        this.canOperate.set(r.data?.canOperate !== false);
         this.loadPartners(this.orders());
         this.loading.set(false);
         if (quiet) this.error.set(null);

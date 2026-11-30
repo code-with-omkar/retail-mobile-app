@@ -92,6 +92,30 @@ public sealed class OrderOperationsTests
         Assert.Equal(OrderOperationStatus.Succeeded, result.Status);
     }
 
+    [Theory]
+    [InlineData(false, OrderOperationStatus.Unauthorized)]
+    [InlineData(true, OrderOperationStatus.Succeeded)]
+    public async Task The_platform_administrator_operates_orders_only_when_the_setting_allows_it(bool allowed, OrderOperationStatus expected)
+    {
+        var data = InMemoryCommerceStore.CreateSeeded();
+        var store = data.Stores[1];
+        var user = data.Users.Single();
+        user.Role = Role.ApplicationAdmin;
+        // Even with a store of their own named, they may act in any store of the organization.
+        user.StoreId = data.Stores[0].Id;
+        var order = CreateOrder(data, store.Id);
+        var service = CreateService(data, new OrderSettings { PlatformAdminCanOperate = allowed });
+
+        var accepted = await service.ChangeStatusAsync(order.Id, new ChangeOrderStatusRequest(OrderStatus.Accepted));
+        var cancelled = await service.CancelAsync(order.Id, new CancelOrderByStoreRequest("OutOfStock", null));
+
+        Assert.Equal(expected, accepted.Status);
+        Assert.Equal(expected, cancelled.Status);
+    }
+
+    [Fact]
+    public void The_setting_is_off_unless_switched_on() => Assert.False(new OrderSettings().PlatformAdminCanOperate);
+
     private static Order CreateOrder(InMemoryCommerceStore data, Guid storeId)
     {
         var product = data.Products.First();
@@ -111,7 +135,7 @@ public sealed class OrderOperationsTests
         return order;
     }
 
-    private static OrderOperationsService CreateService(InMemoryCommerceStore data)
+    private static OrderOperationsService CreateService(InMemoryCommerceStore data, OrderSettings? settings = null)
     {
         var user = data.Users.Single();
         var organization = data.Organizations.Single();
@@ -133,6 +157,6 @@ public sealed class OrderOperationsTests
             }
         });
         var resolver = new CurrentUserContextResolver(currentUser, data);
-        return new OrderOperationsService(data, resolver, new OrderLifecycleRequestValidator());
+        return new OrderOperationsService(data, resolver, new OrderLifecycleRequestValidator(), settings);
     }
 }

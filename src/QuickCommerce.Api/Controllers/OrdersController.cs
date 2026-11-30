@@ -14,7 +14,8 @@ public sealed class OrdersController(
     ICustomerOrderService customerOrderService,
     ICurrentUserContextResolver currentUserContextResolver,
     IAuthorizationScopeService scopeService,
-    ICommerceStore data) : ControllerBase
+    ICommerceStore data,
+    Microsoft.AspNetCore.Authorization.IAuthorizationService? authorization = null) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Orders(CancellationToken cancellationToken)
@@ -53,7 +54,9 @@ public sealed class OrdersController(
         var counts = await data.GetScopedOrderCountsAsync(scope.OrganizationId, stores, scope.IsApplicationAdmin, query, cancellationToken);
         var choices = (await data.GetScopedStoresAsync(scope.OrganizationId, stores, scope.IsApplicationAdmin, cancellationToken))
             .OrderBy(store => store.Name).Select(store => new AdminOrderStore(store.Id, store.Name, counts.ByStore.GetValueOrDefault(store.Id))).ToArray();
-        return Ok(new { success = true, data = new AdminOrderPage(items, total, query.Page, query.PageSize, choices, counts.ByStatus.ToDictionary(item => (int)item.Key, item => item.Value)) });
+        // So the portal shows action buttons only to those who may use them. Another organization is only ever looked at.
+        var canOperate = scope.ActingFromOrganizationId is null && authorization is not null && (await authorization.AuthorizeAsync(User, QuickCommerce.Api.Security.SecurityPolicies.StoreOrderOperations)).Succeeded;
+        return Ok(new { success = true, data = new AdminOrderPage(items, total, query.Page, query.PageSize, choices, counts.ByStatus.ToDictionary(item => (int)item.Key, item => item.Value), canOperate) });
     }
 
     [HttpPost]

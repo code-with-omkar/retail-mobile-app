@@ -96,6 +96,16 @@ public static class ApiServiceCollectionExtensions
         services.AddScoped<IActingOrganization, HttpContextActingOrganization>();
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options => ConfigureJwt(options, configuration, environment));
+        // Read when first needed, so a server or a test can set it by configuration.
+        services.AddSingleton(provider => provider.GetRequiredService<IConfiguration>().GetSection(OrderSettings.SectionName).Get<OrderSettings>() ?? new OrderSettings());
+        services.AddOptions<Microsoft.AspNetCore.Authorization.AuthorizationOptions>().Configure<OrderSettings>((options, orders) =>
+            options.AddPolicy(SecurityPolicies.StoreOrderOperations, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireAssertion(context =>
+                    context.User.IsInRole("StoreStaff") ||
+                    context.User.IsInRole("Admin") ||
+                    (orders.PlatformAdminCanOperate && context.User.IsInRole("ApplicationAdmin")) ||
+                    context.User.Claims.Any(claim => claim.Type == "permission" && claim.Value == "orders:operate"))));
         services.AddAuthorization(options =>
         {
             options.AddPolicy(SecurityPolicies.Orders, policy => policy
@@ -106,12 +116,6 @@ public static class ApiServiceCollectionExtensions
                     context.User.IsInRole("Admin") ||
                     context.User.IsInRole("ApplicationAdmin") ||
                     context.User.Claims.Any(claim => claim.Type == "permission" && claim.Value == "orders:read")));
-            options.AddPolicy(SecurityPolicies.StoreOrderOperations, policy => policy
-                .RequireAuthenticatedUser()
-                .RequireAssertion(context =>
-                    context.User.IsInRole("StoreStaff") ||
-                    context.User.IsInRole("Admin") ||
-                    context.User.Claims.Any(claim => claim.Type == "permission" && claim.Value == "orders:operate")));
             options.AddPolicy(SecurityPolicies.AdminManagement, policy => policy
                 .RequireAuthenticatedUser()
                 .RequireAssertion(context =>

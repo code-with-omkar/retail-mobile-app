@@ -102,6 +102,7 @@ Read only in `Development`, and only for accounts that have no password yet.
 | `Otp:CodeKey` (secret) | uses `Account:ResetCodeKey` | not needed | optional own value |
 | `Google:ClientIds` | none | optional | only with Google sign-in |
 | `Payments:Enabled`, `KeyId`, `KeySecret`, `WebhookSecret` | `false` | Razorpay test keys | test keys in UAT, live keys in production |
+| `Orders:PlatformAdminCanOperate` | `false` | `true` to let the platform administrator act on orders | UAT: `true` (client decision); production: choose. The portal hides the buttons when off |
 | `Pricing:DeliveryFee`, `HandlingFee`, `FreeDeliveryThreshold` | 25, 5, 199 | as is | business values |
 | `RateLimits:Auth:*` | see `appsettings.json` | may be raised for testing | defaults |
 | `Cors:AllowedOrigins` | none | not needed | portal address |
@@ -121,7 +122,10 @@ Read only in `Development`, and only for accounts that have no password yet.
 | Customer app | `SENTRY_DSN`, `GOOGLE_SERVER_CLIENT_ID` | off | optional |
 | Customer app | `MAPS_API_KEY` in `android/local.properties` (secret) | optional | restricted key |
 | Customer app | `android/key.properties`; `RELEASE_REQUIRE_SIGNING=true` | not needed | required for release builds |
-| Delivery app | `API_BASE_URL` | `http://localhost:5067` | HTTPS address (**M4**) |
+| Delivery app | `APP_ENV` | `dev` (default) | `staging` for UAT, `prod` for production |
+| Delivery app | `API_BASE_URL` | optional; `http://localhost:5067` | required, not local; `prod` needs https (`config/*.local.json`) |
+| Delivery app | `SENTRY_DSN` | off | optional |
+| Delivery app | `android/key.properties`; `RELEASE_REQUIRE_SIGNING=true` | not needed | required for builds given to others |
 | Portal | `app-config.js`: `window.__API_BASE_URL__` | empty (uses `http://localhost:5000/api`) | set with `deploy/portal/Set-PortalApiAddress.ps1`; empty means `/api` on the portal's own site |
 
 App values are fixed when the app is built: change them and build again. The portal address is different: change `app-config.js` on the server, no new build (steps in `deploy/portal/README.md`). The API must also list the portal in `Cors:AllowedOrigins`.
@@ -131,4 +135,3 @@ App values are fixed when the app is built: change them and build again. The por
 | Item | Today | Planned |
 |---|---|---|
 | Festival dates | Fixed list in the customer app; the Diwali end date was moved for testing | F1 to F4: managed in the portal |
-| Delivery app signing | Debug key | M4 |
