@@ -59,6 +59,21 @@ public sealed class ReportTests
     }
 
     [Theory]
+    [InlineData(null, null, "Choose both dates.")]
+    [InlineData("2026-11-01", null, "Choose both dates.")]
+    [InlineData(null, "2026-11-30", "Choose both dates.")]
+    [InlineData("1999-12-31", "2000-01-05", "Choose dates between 2000 and 2100.")]
+    [InlineData("9999-12-01", "9999-12-31", "Choose dates between 2000 and 2100.")]
+    [InlineData("2026-11-30", "2026-11-01", "The end date is before the start date.")]
+    [InlineData("2026-11-01", "2026-11-30", null)]
+    public void A_missing_or_impossible_date_is_explained_instead_of_failing(string? from, string? to, string? problem)
+    {
+        static DateOnly Read(string? text) => text is null ? default : DateOnly.ParseExact(text, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+        Assert.Equal(problem, ReportMath.Check(Read(from), Read(to)));
+    }
+
+    [Theory]
     [InlineData(2026, 10, 14, 2026, 10, 14, null)]
     [InlineData(2026, 10, 1, 2026, 12, 31, null)]
     [InlineData(2026, 10, 14, 2026, 10, 13, "The end date is before the start date.")]

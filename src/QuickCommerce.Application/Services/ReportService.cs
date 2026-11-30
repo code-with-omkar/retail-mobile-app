@@ -23,7 +23,11 @@ public static class ReportMath
 
     public static DateTime ToIndia(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc) + India;
 
+    /// <summary>Why a range cannot be reported on, or null. A date left out of the address arrives as <c>default</c>.</summary>
     public static string? Check(DateOnly from, DateOnly to) =>
+        from == default || to == default ? "Choose both dates." :
+        // Far outside these years the range cannot be turned into moments.
+        from.Year is < 2000 or > 2100 || to.Year is < 2000 or > 2100 ? "Choose dates between 2000 and 2100." :
         to < from ? "The end date is before the start date." : to.DayNumber - from.DayNumber + 1 > MaxDays ? $"Choose at most {MaxDays} days." : null;
 
     public static ReportTotals Totals(IReadOnlyCollection<ReportOrderRow> rows, int newCustomers)
