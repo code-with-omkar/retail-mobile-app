@@ -39,6 +39,7 @@ Store offers a replacement for an out-of-stock line (portal: Change items, Repla
 - 30 Nov: LIVE phone sign-in through the MSG91 widget SUCCEEDED on the phone. Next: commit M2 + widget, then M3.
 - User: use phone sign-in now; configure WhatsApp alerts in MSG91 later (UAT_PLAN section 6A).
 - 30 Nov: M2 and MSG91 widget committed; tests server 1349, customer app 684. Next: M3 (portal server address setting).
+- M3 done (not committed): portal reads public/app-config.js at start; deploy/portal (README, Set-PortalApiAddress.ps1, web.config). Next: M4 (delivery app release signing and server address).
 - USER RULE: development/testing-only behaviour must be a setting, recorded in docs/CONFIGURATION.md (keep updating it with every item). M1 reworked to follow it.
 
 ## Product photos 2026-11-28 (dev database)

@@ -26,14 +26,14 @@ Notes on the date:
 |---|---|---|---|
 | M1 | **Done:** first administrator on a new server, from settings | Nobody could sign in on a new server | 1 |
 | M2 | **Done:** phone sign-in switchable by setting, using the MSG91 OTP widget (tested live on 30 November) | Testers sign in with their phone number or email | 1 |
-| M3 | Set the portal's server address at deployment | The portal must call the hosted API | 0.5 |
+| M3 | **Done:** the portal's server address is set on the server, without a new build | The portal must call the hosted API | 0.5 |
 | M4 | Release signing and build settings for the delivery app | It is signed with the debug key and points to `localhost` | 0.5 |
 | M5 | Decide whether the platform administrator may act on orders, then apply it | `admin` gets "Forbidden" when accepting | 0.5 |
 | M6 | UAT data: real stores, products, prices, photos, staff; remove or reset demo accounts | Current data is demonstration data | 1 (+ client input) |
 | M7 | Commit and push pending changes; get the automated build passing on GitHub | Recent portal changes, the complaint access fix and notes are uncommitted | 1 |
 | M8 | **Owner:** make the code repository private and change the leaked database password | Noted as public with an old password exposed | 0.5 (not in developer total) |
 
-M1 to M7: **5.5 days**, of which M1 and M2 (2 days) are done as of 30 November.
+M1 to M7: **5.5 days**, of which M1 to M3 (2.5 days) are done as of 30 November.
 
 ### F: festival calendar and themes (new, details in section 2)
 

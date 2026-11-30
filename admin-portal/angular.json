@@ -14,6 +14,7 @@
           "options": {
             "browser": "src/main.ts",
             "index": "index.html",
+            "assets": [{ "glob": "**/*", "input": "public" }],
             "polyfills": [
               "zone.js"
             ],

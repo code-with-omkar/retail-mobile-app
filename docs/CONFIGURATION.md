@@ -122,9 +122,9 @@ Read only in `Development`, and only for accounts that have no password yet.
 | Customer app | `MAPS_API_KEY` in `android/local.properties` (secret) | optional | restricted key |
 | Customer app | `android/key.properties`; `RELEASE_REQUIRE_SIGNING=true` | not needed | required for release builds |
 | Delivery app | `API_BASE_URL` | `http://localhost:5067` | HTTPS address (**M4**) |
-| Portal | `window.__API_BASE_URL__` | `http://localhost:5000/api` | hosted address (**M3**) |
+| Portal | `app-config.js`: `window.__API_BASE_URL__` | empty (uses `http://localhost:5000/api`) | set with `deploy/portal/Set-PortalApiAddress.ps1`; empty means `/api` on the portal's own site |
 
-App values are fixed when the app is built: change them and build again.
+App values are fixed when the app is built: change them and build again. The portal address is different: change `app-config.js` on the server, no new build (steps in `deploy/portal/README.md`). The API must also list the portal in `Cors:AllowedOrigins`.
 
 ## 8. Not yet configurable
 
