@@ -5,8 +5,10 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using QuickCommerce.Application.DTOs;
 using QuickCommerce.Application.Interfaces;
 using QuickCommerce.Application.Services;
+using QuickCommerce.Domain;
 using QuickCommerce.Infrastructure.Persistence;
 using Xunit;
 
@@ -55,6 +57,34 @@ public sealed class FestivalRulesTests
         Assert.False(FestivalRules.Overlap(day, day.AddDays(5), day.AddDays(6), day.AddDays(9)));
     }
 
+    [Fact]
+    public void Only_a_store_manager_picks_themes_unless_all_staff_are_allowed()
+    {
+        UserContext Staff(StaffCategory? category, Guid? store) => new(Guid.NewGuid(), Guid.NewGuid(), store, Role.StoreStaff, category);
+        var managers = new FestivalSettings();
+        var everyone = new FestivalSettings { AllStaffCanChooseTheme = true };
+        var employee = Staff(StaffCategory.StoreEmployee, Guid.NewGuid());
+
+        Assert.True(managers.MayChooseTheme(Staff(StaffCategory.StoreManager, Guid.NewGuid())));
+        Assert.False(managers.MayChooseTheme(employee));
+        Assert.True(everyone.MayChooseTheme(employee));
+        Assert.False(everyone.MayChooseTheme(Staff(StaffCategory.StoreManager, null)));
+        Assert.False(everyone.MayChooseTheme(null));
+        Assert.False(everyone.MayChooseTheme(new UserContext(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Role.Customer)));
+    }
+
+    [Fact]
+    public void A_festival_covers_its_days_in_India()
+    {
+        var festival = new Festival { NameEnglish = "A", NameMarathi = "अ", BackgroundColor = "#000000", TextColor = "#FFFFFF", AccentColor = "#FFFFFF", Effect = "none", StartDate = new(2026, 12, 20), EndDate = new(2026, 12, 31) };
+
+        var (from, until) = FestivalRules.Window(festival);
+
+        Assert.Equal(new DateTime(2026, 12, 19, 18, 30, 0, DateTimeKind.Utc), from);
+        Assert.Equal(new DateTime(2026, 12, 31, 18, 30, 0, DateTimeKind.Utc), until);
+        Assert.Equal(new DateOnly(2026, 12, 20), FestivalRules.IndianDate(from));
+    }
+
     [Theory]
     [InlineData(30, "2026-12-25", false, true)]
     [InlineData(30, "", true, true)]
@@ -77,6 +107,8 @@ public sealed class FestivalRulesTests
 public sealed class FestivalHttpTests : IClassFixture<ApiHarness>
 {
     private static readonly Guid Store = Guid.Parse("30000000-0000-0000-0000-000000000001");
+    private static readonly Guid Manager = Guid.Parse("40000000-0000-0000-0000-000000000007");
+    private static readonly Guid Employee = Guid.Parse("40000000-0000-0000-0000-000000000008");
     private readonly ApiHarness api;
 
     public FestivalHttpTests(ApiHarness api) => this.api = api;
@@ -98,6 +130,9 @@ public sealed class FestivalHttpTests : IClassFixture<ApiHarness>
     {
         using var scope = api.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<QuickCommerceDbContext>();
+        var from = new DateOnly(year, 1, 1);
+        var old = db.Campaigns.Where(item => item.Festival != null && item.Festival.StartDate >= from && item.Festival.StartDate < from.AddYears(2));
+        await old.ExecuteDeleteAsync();
         await db.Festivals.Where(item => item.StartDate >= new DateOnly(year, 1, 1) && item.StartDate < new DateOnly(year + 2, 1, 1)).ExecuteDeleteAsync();
     }
 
@@ -172,7 +207,7 @@ public sealed class FestivalHttpTests : IClassFixture<ApiHarness>
         }
 
         using var admin = await As(ApiHarness.Admin);
-        using var staff = await As(ApiHarness.StoreStaff);
+        using var staff = await As(Manager);
         using var customer = await As(ApiHarness.Customer);
         using var anyone = await As(null);
         try
@@ -213,6 +248,99 @@ public sealed class FestivalHttpTests : IClassFixture<ApiHarness>
         finally
         {
             await CleanAsync(2045);
+        }
+    }
+
+    [Fact]
+    public async Task A_store_manager_puts_a_published_theme_on_an_offer_inside_the_festival_dates()
+    {
+        if (ApiHarness.ConnectionString is null) { return; }
+        await api.PrepareAsync();
+        // An offer cannot start more than a year ahead, so these dates follow today's.
+        var first = FestivalRules.IndianDate(DateTime.UtcNow).AddDays(60);
+        var last = first.AddDays(11);
+        await CleanAsync(first.Year);
+        using var server = api.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+            config.AddInMemoryCollection(new Dictionary<string, string?> { ["Festivals:PreviewDate"] = first.AddDays(-10).ToString("yyyy-MM-dd"), ["Festivals:UpcomingDays"] = "30" })));
+        async Task<HttpClient> As(Guid user)
+        {
+            var client = server.CreateClient();
+            using var scope = server.Services.CreateScope();
+            var session = await scope.ServiceProvider.GetRequiredService<ISessionIssuer>().IssueAsync(user, "127.0.0.1");
+            client.DefaultRequestHeaders.Authorization = new("Bearer", session.Response!.AccessToken);
+            return client;
+        }
+
+        using var admin = await As(ApiHarness.Admin);
+        using var manager = await As(Manager);
+        using var employee = await As(Employee);
+        var feeBefore = (await Data(await admin.GetAsync("/api/admin/offer-fees"))).GetProperty("defaultPaise").GetInt32();
+        try
+        {
+            await Data(await admin.PutAsJsonAsync("/api/admin/offer-fees/default", new { amountPaise = 0 }));
+            await Data(await admin.PutAsJsonAsync($"/api/admin/offer-fees/stores/{Store}", new { amountPaise = (int?)null }));
+            var festival = (await Data(await admin.PostAsJsonAsync("/api/admin/festivals", Body("Christmas", first, last)))).GetProperty("id").GetGuid();
+            var product = (await Data(await manager.GetAsync("/api/admin/campaigns/products"))).EnumerateArray().First().GetProperty("id").GetGuid();
+            object Offer(DateTime? start = null, DateTime? end = null, Guid? theme = null) => new
+            {
+                titleEn = "Festive saving", notify = false, discountPercent = 10, productIds = new[] { product }, startsAt = start, endsAt = end, festivalId = theme ?? festival,
+            };
+            async Task Refused(HttpClient who, object offer, HttpStatusCode status, string says)
+            {
+                using var response = await who.PostAsJsonAsync("/api/admin/campaigns", offer);
+                Assert.Equal(status, response.StatusCode);
+                if (says.Length > 0) { Assert.Contains(says, await response.Content.ReadAsStringAsync()); }
+            }
+
+            // A draft cannot be chosen.
+            await Refused(manager, Offer(), HttpStatusCode.BadRequest, "not available");
+            await Data(await admin.PostAsync($"/api/admin/festivals/{festival}/publish", null));
+
+            Assert.Equal(["Christmas"], (await Data(await manager.GetAsync("/api/festivals"))).EnumerateArray().Select(item => item.GetProperty("nameEnglish").GetString()));
+            Assert.Empty((await Data(await employee.GetAsync("/api/festivals"))).EnumerateArray());
+            await Refused(employee, Offer(), HttpStatusCode.Forbidden, "");
+            await Refused(manager, Offer(theme: Guid.NewGuid()), HttpStatusCode.BadRequest, "not available");
+            // Midnight in India at the start of a day, as UTC.
+            DateTime Midnight(DateOnly day) => day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddHours(-5.5);
+            await Refused(manager, Offer(start: Midnight(first.AddDays(-2))), HttpStatusCode.BadRequest, "Dates must be inside Christmas");
+            await Refused(manager, Offer(end: Midnight(last.AddDays(2))), HttpStatusCode.BadRequest, "Dates must be inside Christmas");
+
+            // Without dates the offer runs for the festival: midnight to midnight in India.
+            var made = await Data(await manager.PostAsJsonAsync("/api/admin/campaigns", Offer()));
+            var offerId = made.GetProperty("id").GetGuid();
+            Assert.Equal(festival, made.GetProperty("festivalId").GetGuid());
+            Assert.Equal("Christmas", made.GetProperty("festivalName").GetString());
+            Assert.Equal("christmas", made.GetProperty("cardDesign").GetString());
+            Assert.Equal(Midnight(first), made.GetProperty("startsAt").GetDateTime().ToUniversalTime());
+            Assert.Equal(Midnight(last.AddDays(1)), made.GetProperty("endsAt").GetDateTime().ToUniversalTime());
+
+            // Customers see the theme while it is published, and a plain offer once it is switched off.
+            async Task<(string? Design, bool Themed)> SeenAsync()
+            {
+                using var scope = server.Services.CreateScope();
+                var offer = await scope.ServiceProvider.GetRequiredService<IOfferDiscountLookup>().GetOfferAsync(offerId, Midnight(first.AddDays(2)));
+                return (offer!.CardDesign, offer.Festival is not null);
+            }
+
+            Assert.Equal(("christmas", true), await SeenAsync());
+            await Data(await admin.PostAsync($"/api/admin/festivals/{festival}/switch-off", null));
+            Assert.Equal(((string?)null, false), await SeenAsync());
+            await Refused(manager, Offer(), HttpStatusCode.BadRequest, "not available");
+
+            // An administrator choosing another card takes the festival theme off the offer.
+            var changed = await Data(await admin.PutAsJsonAsync($"/api/admin/campaigns/{offerId}/card", new { cardDesign = "diwali" }));
+            Assert.Equal(JsonValueKind.Null, changed.GetProperty("festivalId").ValueKind);
+            Assert.Equal(("diwali", false), await SeenAsync());
+        }
+        finally
+        {
+            using (var scope = server.Services.CreateScope())
+            {
+                await scope.ServiceProvider.GetRequiredService<QuickCommerceDbContext>().Campaigns.Where(item => item.TitleEn == "Festive saving").ExecuteDeleteAsync();
+            }
+
+            await admin.PutAsJsonAsync("/api/admin/offer-fees/default", new { amountPaise = feeBefore });
+            await CleanAsync(first.Year);
         }
     }
 }

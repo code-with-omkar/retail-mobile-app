@@ -27,6 +27,8 @@ public sealed class CampaignConfiguration : IEntityTypeConfiguration<Campaign>
         builder.Property(campaign => campaign.CardDesign).HasMaxLength(20);
         builder.Property(campaign => campaign.Ribbon).HasMaxLength(20);
         builder.Property(campaign => campaign.Animation).HasMaxLength(20);
+        // A festival an offer wears cannot be removed from under it.
+        builder.HasOne(campaign => campaign.Festival).WithMany().HasForeignKey(campaign => campaign.FestivalId).OnDelete(DeleteBehavior.Restrict);
         // The sender looks for campaigns that are due and not sent yet.
         builder.HasIndex(campaign => campaign.StartsAt).HasFilter("[PublishedAt] IS NULL AND [IsActive] = 1");
         builder.ToTable(table =>

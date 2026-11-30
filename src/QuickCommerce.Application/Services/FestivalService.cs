@@ -9,7 +9,8 @@ public sealed class FestivalService(
     IFestivalStore festivals,
     IAuthorizationScopeService scopeService,
     FestivalSettings? settings = null,
-    TimeProvider? timeProvider = null) : IFestivalService
+    TimeProvider? timeProvider = null,
+    ICurrentUserContextResolver? userContext = null) : IFestivalService
 {
     private const string NotAllowed = "Only an administrator can manage festivals.";
     private const string Missing = "Festival not found.";
@@ -17,7 +18,7 @@ public sealed class FestivalService(
     private readonly TimeProvider clock = timeProvider ?? TimeProvider.System;
 
     /// <summary>Today in India, unless a preview date is set for testing.</summary>
-    private DateOnly Today => settings.Preview ?? DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime + SlotRules.India);
+    private DateOnly Today => settings.Preview ?? FestivalRules.IndianDate(clock.GetUtcNow().UtcDateTime);
 
     private async Task<AuthorizationScope?> AdministratorAsync(CancellationToken cancellationToken)
     {
@@ -159,9 +160,15 @@ public sealed class FestivalService(
             return new(FestivalStatus.Forbidden, Message: "Only administrators and store staff can see this.");
         }
 
+        // Staff who may not use themes are given none to pick.
+        if (!scope.IsApplicationAdmin && !settings.MayChooseTheme(userContext is null ? null : await userContext.ResolveAsync(cancellationToken)))
+        {
+            return new(FestivalStatus.Succeeded, []);
+        }
+
         var today = Today;
         var found = await festivals.ListPublishedAsync(scope.OrganizationId, today, today.AddDays(settings.UpcomingDays), cancellationToken);
-        return new(FestivalStatus.Succeeded, found.Select(Public).ToArray());
+        return new(FestivalStatus.Succeeded, found.Select(FestivalMapping.Public).ToArray());
     }
 
     public async Task<FestivalResult<FestivalCalendar>> ForStoreAsync(Guid storeId, CancellationToken cancellationToken = default)
@@ -174,8 +181,8 @@ public sealed class FestivalService(
         var today = Today;
         var found = await festivals.ListPublishedAsync(organizationId, today, today.AddDays(settings.UpcomingDays), cancellationToken);
         var current = found.FirstOrDefault(item => item.StartDate <= today && today <= item.EndDate);
-        return new(FestivalStatus.Succeeded, new FestivalCalendar(today, current is null ? null : Public(current),
-            found.Where(item => item.StartDate > today).Select(Public).ToArray()));
+        return new(FestivalStatus.Succeeded, new FestivalCalendar(today, current is null ? null : FestivalMapping.Public(current),
+            found.Where(item => item.StartDate > today).Select(FestivalMapping.Public).ToArray()));
     }
 
     private Festival New(AuthorizationScope scope, SaveFestivalRequest request)
@@ -214,8 +221,11 @@ public sealed class FestivalService(
         item.BackgroundColor, item.TextColor, item.AccentColor, item.Motif, item.Effect, item.ImageUrl, item.Status,
         item.EndDate < today ? "Past" : item.StartDate > today ? "Upcoming" : "Running",
         FestivalRules.Warnings(item.BackgroundColor, item.TextColor));
+}
 
-    private static PublicFestival Public(Festival item) => new(
+public static class FestivalMapping
+{
+    public static PublicFestival Public(Festival item) => new(
         item.Id, item.NameEnglish, item.NameMarathi, item.GreetingEnglish, item.GreetingMarathi, item.LineEnglish, item.LineMarathi, item.StartDate, item.EndDate,
         item.BackgroundColor, item.TextColor, item.AccentColor, item.Motif, item.Effect, item.ImageUrl);
 }

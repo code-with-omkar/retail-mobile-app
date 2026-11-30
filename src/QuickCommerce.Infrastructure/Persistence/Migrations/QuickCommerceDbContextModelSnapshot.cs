@@ -500,6 +500,9 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(0);
 
+                    b.Property<Guid?>("FestivalId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("ImageUrl")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -547,6 +550,8 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(160)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("FestivalId");
 
                     b.HasIndex("StartsAt")
                         .HasFilter("[PublishedAt] IS NULL AND [IsActive] = 1");
@@ -3552,6 +3557,16 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                     b.Navigation("RequestedByUser");
 
                     b.Navigation("Store");
+                });
+
+            modelBuilder.Entity("QuickCommerce.Domain.Campaign", b =>
+                {
+                    b.HasOne("QuickCommerce.Domain.Festival", "Festival")
+                        .WithMany()
+                        .HasForeignKey("FestivalId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Festival");
                 });
 
             modelBuilder.Entity("QuickCommerce.Domain.CampaignPayment", b =>

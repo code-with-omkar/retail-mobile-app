@@ -716,6 +716,10 @@ public sealed class Campaign
 	/// <summary>The festival card design the administrator chose (diwali, ganesh, navratri, holi, sankranti, padwa, eid or christmas). Null is the plain banner.</summary>
 	public string? CardDesign { get; set; }
 
+	/// <summary>The festival whose theme the offer wears. Null for an offer without one.</summary>
+	public Guid? FestivalId { get; set; }
+	public Festival? Festival { get; set; }
+
 	/// <summary>A few words across the corner of the offer's card.</summary>
 	public string? Ribbon { get; set; }
 

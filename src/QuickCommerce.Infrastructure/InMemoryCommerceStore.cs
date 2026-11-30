@@ -785,7 +785,7 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
         }
     }
 
-    public Task<Campaign?> TrySetCardAsync(Guid id, string? cardDesign, string? imageUrl, string? ribbon, string? animation, CancellationToken cancellationToken = default)
+    public Task<Campaign?> TrySetCardAsync(Guid id, string? cardDesign, string? imageUrl, string? ribbon, string? animation, bool keepFestival, CancellationToken cancellationToken = default)
     {
         lock (SyncRoot)
         {
@@ -796,6 +796,11 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
                 campaign.ImageUrl = imageUrl;
                 campaign.Ribbon = ribbon;
                 campaign.Animation = animation;
+                if (!keepFestival)
+                {
+                    campaign.FestivalId = null;
+                    campaign.Festival = null;
+                }
             }
 
             return Task.FromResult(campaign);
@@ -845,7 +850,7 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
             return Task.FromResult<IReadOnlyList<ActiveOffer>>(Campaigns
                 .Where(campaign => OfferRules.ShowsAsBanner(campaign, now) && OfferRules.AppliesToStore(campaign, storeId))
                 .OrderByDescending(campaign => campaign.StartsAt)
-                .Select(campaign => new ActiveOffer(campaign.Id, campaign.TitleEn, string.IsNullOrEmpty(campaign.BodyEn) ? null : campaign.BodyEn, campaign.TitleMr, campaign.BodyMr, campaign.ImageUrl, campaign.DiscountPercent, campaign.EndsAt, campaign.Products.Select(link => link.ProductId).ToArray(), campaign.ShowOnLoad, campaign.CardDesign, campaign.Ribbon, campaign.Animation))
+                .Select(campaign => new ActiveOffer(campaign.Id, campaign.TitleEn, string.IsNullOrEmpty(campaign.BodyEn) ? null : campaign.BodyEn, campaign.TitleMr, campaign.BodyMr, campaign.ImageUrl, campaign.DiscountPercent, campaign.EndsAt, campaign.Products.Select(link => link.ProductId).ToArray(), campaign.ShowOnLoad, OfferRules.CardDesign(campaign), campaign.Ribbon, campaign.Animation, OfferRules.Theme(campaign)))
                 .ToArray());
         }
     }

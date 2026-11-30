@@ -27,7 +27,8 @@ public sealed record CampaignRequest(
     bool ShowOnLoad = false,
     string? CardDesign = null,
     string? Ribbon = null,
-    string? Animation = null);
+    string? Animation = null,
+    Guid? FestivalId = null);
 
 public sealed record CampaignStoreInfo(Guid Id, string Name);
 
@@ -58,7 +59,9 @@ public sealed record CampaignResponse(
     bool ShowOnLoad = false,
     string? CardDesign = null,
     string? Ribbon = null,
-    string? Animation = null);
+    string? Animation = null,
+    Guid? FestivalId = null,
+    string? FestivalName = null);
 
 /// <summary>Where a campaign is: waiting for its start time, sent (to <see cref="CampaignResponse.RecipientCount"/> customers) or cancelled before it was sent.</summary>
 public static class CampaignStatuses
@@ -119,8 +122,8 @@ public interface ICampaignAdminService
 
 public interface ICampaignStore
 {
-    /// <summary>Sets the card design, picture, ribbon and animation of an offer that is not cancelled; null when it does not exist.</summary>
-    Task<Campaign?> TrySetCardAsync(Guid id, string? cardDesign, string? imageUrl, string? ribbon, string? animation, CancellationToken cancellationToken = default);
+    /// <summary>Sets the card design, picture, ribbon and animation of an offer that is not cancelled; null when it does not exist. Unless <paramref name="keepFestival"/>, the offer stops wearing its festival theme.</summary>
+    Task<Campaign?> TrySetCardAsync(Guid id, string? cardDesign, string? imageUrl, string? ribbon, string? animation, bool keepFestival, CancellationToken cancellationToken = default);
 
     /// <summary>Every campaign with the stores it is for.</summary>
     Task<IReadOnlyList<Campaign>> ListCampaignsAsync(CancellationToken cancellationToken = default);
@@ -157,7 +160,7 @@ public interface ICampaignStore
 public sealed record NotificationPreferences(bool Offers);
 
 /// <summary>An offer that is running at a store, for the customer's Home banner.</summary>
-public sealed record ActiveOffer(Guid Id, string TitleEn, string? BodyEn, string? TitleMr, string? BodyMr, string? ImageUrl, int DiscountPercent, DateTime? EndsAt, IReadOnlyList<Guid> ProductIds, bool ShowOnLoad = false, string? CardDesign = null, string? Ribbon = null, string? Animation = null);
+public sealed record ActiveOffer(Guid Id, string TitleEn, string? BodyEn, string? TitleMr, string? BodyMr, string? ImageUrl, int DiscountPercent, DateTime? EndsAt, IReadOnlyList<Guid> ProductIds, bool ShowOnLoad = false, string? CardDesign = null, string? Ribbon = null, string? Animation = null, PublicFestival? Festival = null);
 
 /// <summary>One offer opened from a notification or a banner. Anyone can read an offer that has started and was not cancelled; its fee state is never shown.</summary>
 public sealed record OfferDetail(
@@ -174,7 +177,8 @@ public sealed record OfferDetail(
     IReadOnlyList<Guid> ProductIds,
     string? CardDesign = null,
     string? Ribbon = null,
-    string? Animation = null);
+    string? Animation = null,
+    PublicFestival? Festival = null);
 
 /// <summary>What is on offer at a store right now. A discount runs from its start to its end, only when it is not cancelled and (with a fee) is paid.</summary>
 public interface IOfferDiscountLookup

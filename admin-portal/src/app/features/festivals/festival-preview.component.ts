@@ -14,7 +14,7 @@ import { FestivalForm, readableOn } from './festival.model';
       <button type="button" [class.on]="!marathi()" [attr.aria-pressed]="!marathi()" (click)="marathi.set(false)">English</button>
       <button type="button" [class.on]="marathi()" [attr.aria-pressed]="marathi()" (click)="marathi.set(true)">मराठी</button>
     </div>
-    <div class="phone">
+    <div class="phone" [class.compact]="compact">
       <div class="screen">
         <div class="effect" *ngIf="form.effect !== 'none'" [ngClass]="form.effect" aria-hidden="true">
           <i *ngFor="let p of particles" [style.left.%]="p.left" [style.animation-delay.s]="p.delay" [style.background]="p.accent ? form.accentColor : form.textColor"></i>
@@ -32,7 +32,7 @@ import { FestivalForm, readableOn } from './festival.model';
         <div class="rows" aria-hidden="true"><b></b><b></b></div>
       </div>
     </div>
-    <p>A guide only. The app draws the final screen.</p>
+    <p *ngIf="!compact">A guide only. The app draws the final screen.</p>
   `,
   styles: [`
     :host{display:grid;gap:10px;justify-items:center}
@@ -61,12 +61,17 @@ import { FestivalForm, readableOn } from './festival.model';
     @keyframes fall{to{translate:18px 500px;rotate:320deg}}
     @media(prefers-reduced-motion:reduce){.effect i{animation:none;top:60px}}
     p{margin:0;font-size:11px;color:var(--muted)}
+    .phone.compact{border:0;border-radius:18px;background:transparent}
+    .compact .screen{height:auto;padding:0;background:transparent}
+    .compact .effect,.compact .tiles,.compact .rows{display:none}
   `],
 })
 export class FestivalPreviewComponent {
   @Input({ required: true }) form!: FestivalForm;
   /** A full link to the uploaded banner picture. */
   @Input() imageUrl: string | null = null;
+  /** Only the banner, for use inside another form. */
+  @Input() compact = false;
 
   readonly marathi = signal(false);
   readonly particles = Array.from({ length: 14 }, (_, i) => ({ left: (i * 37) % 96, delay: -((i * 1.7) % 6), accent: i % 3 !== 0 }));

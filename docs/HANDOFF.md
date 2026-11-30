@@ -46,6 +46,7 @@ Store offers a replacement for an out-of-stock line (portal: Change items, Repla
 - S1 done (not committed): core/services/new-orders.service.ts, header sound switch, phone and tablet CSS at the end of index.css. Push waits until the repo is private.
 - S1 committed a148508. F1 done: FestivalsController (api/admin/festivals*, api/festivals, api/offers/festivals), migration AddFestivals (applied later, see below). Setting Festivals:PreviewDate for testing. Next: F2 portal screen.
 - F2 done: portal features/festivals (route /festivals, admins), drawings moved to shared offer-card/motif.component.ts. AddFestivals applied to the dev DB on 30 Nov (backup retail-mobile-app_pre_festivals_20261130.bak); API restarted. app-confirmation-dialog/app-dialog does not compile (unused; duplicate closeOnBackdrop). Next: F3.
+- F2 committed c399b43. F3 done: Campaign.FestivalId, theme sent with public offers, store managers only (Festivals:AllStaffCanChooseTheme=false, decision 5 still open with the client), portal offer form theme picker. AddCampaignFestival applied to the dev DB on 30 Nov (backup retail-mobile-app_pre_festivaloffers_20261130.bak); API restarted. Editing a festival's dates does not move offers already made. Next: F4 app.
 - USER RULE: development/testing-only behaviour must be a setting, recorded in docs/CONFIGURATION.md (keep updating it with every item). M1 reworked to follow it.
 
 ## Product photos 2026-11-28 (dev database)

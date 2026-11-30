@@ -14,7 +14,9 @@ public sealed class CampaignAdminService(
     TimeProvider? timeProvider = null,
     IOfferFeeStore? fees = null,
     PaymentSettings? payments = null,
-    IImageStore? images = null) : ICampaignAdminService
+    IImageStore? images = null,
+    IFestivalStore? festivals = null,
+    FestivalSettings? festivalSettings = null) : ICampaignAdminService
 {
     private const int TitleMax = 160;
     private const int BodyMax = 500;
@@ -22,20 +24,21 @@ public sealed class CampaignAdminService(
     private const int MaxDiscountDays = 90;
     private const string NotAllowed = "Only an administrator or a store can manage offers";
     private readonly TimeProvider clock = timeProvider ?? TimeProvider.System;
+    private readonly FestivalSettings themes = festivalSettings ?? new FestivalSettings();
 
     /// <summary>Who is asking: an administrator (any store), or store staff of one store.</summary>
-    private sealed record Actor(bool Admin, Guid OrganizationId, Guid? StoreId);
+    private sealed record Actor(bool Admin, Guid OrganizationId, Guid? StoreId, bool Themes);
 
     private async Task<Actor?> ResolveAsync(CancellationToken cancellationToken)
     {
         var scope = await scopeService.ResolveAsync(cancellationToken);
         if (scope?.IsApplicationAdmin == true)
         {
-            return new Actor(true, scope.OrganizationId, null);
+            return new Actor(true, scope.OrganizationId, null, true);
         }
 
         var context = await userContext.ResolveAsync(cancellationToken);
-        return context is { Role: Role.StoreStaff, StoreId: { } storeId } ? new Actor(false, context.OrganizationId, storeId) : null;
+        return context is { Role: Role.StoreStaff, StoreId: { } storeId } ? new Actor(false, context.OrganizationId, storeId, themes.MayChooseTheme(context)) : null;
     }
 
     public async Task<CampaignOperationResult<IReadOnlyList<CampaignResponse>>> ListAsync(CancellationToken cancellationToken = default)
@@ -71,14 +74,64 @@ public sealed class CampaignAdminService(
         var startsAt = request.StartsAt is { } at ? at.ToUniversalTime() : now;
         // A start time already past means "now".
         startsAt = startsAt < now ? now : startsAt;
+
+        Festival? festival = null;
+        var window = (From: DateTime.MinValue, Until: DateTime.MaxValue);
+        if (request.FestivalId is { } festivalId)
+        {
+            if (!actor.Themes)
+            {
+                return new(CampaignOperationStatus.Unauthorized, Message: "Only a store manager can use a festival theme");
+            }
+
+            festival = festivals is null ? null : await festivals.GetAsync(actor.OrganizationId, festivalId, cancellationToken);
+            if (festival is null || festival.Status != Festival.Published)
+            {
+                return new(CampaignOperationStatus.InvalidRequest, Message: "That festival is not available");
+            }
+
+            window = FestivalRules.Window(festival);
+            if (window.Until <= now)
+            {
+                return new(CampaignOperationStatus.InvalidRequest, Message: "That festival is over");
+            }
+
+            if (festival.StartDate > (themes.Preview ?? FestivalRules.IndianDate(now)).AddDays(themes.UpcomingDays))
+            {
+                return new(CampaignOperationStatus.InvalidRequest, Message: $"A festival theme can be used from {themes.UpcomingDays} days before the festival");
+            }
+
+            if (OfferCardDesigns.Normalize(request.CardDesign) is not null)
+            {
+                return new(CampaignOperationStatus.InvalidRequest, Message: "Choose either a festival theme or a card design");
+            }
+
+            // An offer made ahead of time without a start begins with the festival.
+            if (request.StartsAt is null && startsAt < window.From)
+            {
+                startsAt = window.From;
+            }
+        }
+
+        var outside = festival is null ? null : $"Dates must be inside {festival.NameEnglish}: {festival.StartDate:d MMM yyyy} to {festival.EndDate:d MMM yyyy}";
+        if (startsAt < window.From || startsAt >= window.Until)
+        {
+            return new(CampaignOperationStatus.InvalidRequest, Message: outside);
+        }
         var productIds = (request.ProductIds ?? []).Distinct().ToArray();
         DateTime? endsAt = null;
         if (request.DiscountPercent > 0)
         {
-            endsAt = request.EndsAt?.ToUniversalTime();
+            // With a festival, a discount without an end stops when the festival does.
+            endsAt = request.EndsAt?.ToUniversalTime() ?? (festival is null ? null : window.Until);
             if (endsAt is null || endsAt <= startsAt)
             {
                 return new(CampaignOperationStatus.InvalidRequest, Message: "A discount needs an end time after its start");
+            }
+
+            if (endsAt > window.Until)
+            {
+                return new(CampaignOperationStatus.InvalidRequest, Message: outside);
             }
 
             if (endsAt > startsAt.AddDays(MaxDiscountDays))
@@ -171,7 +224,9 @@ public sealed class CampaignAdminService(
             DiscountPercent = request.DiscountPercent,
             EndsAt = endsAt,
             ImageUrl = request.ImageUrl,
-            CardDesign = design,
+            // The festival's drawing doubles as the card design, which the apps already know how to draw.
+            CardDesign = festival is null ? design : OfferCardDesigns.IsKnown(festival.Motif) ? festival.Motif : null,
+            FestivalId = festival?.Id,
             Ribbon = ribbon,
             Animation = animation,
             Products = request.DiscountPercent > 0 ? productIds.Select(id => new CampaignProduct { ProductId = id }).ToList() : []
@@ -217,7 +272,8 @@ public sealed class CampaignAdminService(
         }
 
         var image = string.IsNullOrWhiteSpace(request.ImageUrl) ? null : request.ImageUrl;
-        var updated = await store.TrySetCardAsync(id, design, image, CardExtras.NormalizeRibbon(request.Ribbon), CardExtras.NormalizeAnimation(request.Animation), cancellationToken) ?? existing;
+        var updated = await store.TrySetCardAsync(id, design, image, CardExtras.NormalizeRibbon(request.Ribbon), CardExtras.NormalizeAnimation(request.Animation),
+            keepFestival: design == existing.CardDesign && image == existing.ImageUrl, cancellationToken) ?? existing;
         return new(CampaignOperationStatus.Succeeded, CampaignMapping.ToResponse(updated, await store.GetProductNamesAsync(updated.Products.Select(link => link.ProductId).ToArray(), cancellationToken)));
     }
 

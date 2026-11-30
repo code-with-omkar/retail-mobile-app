@@ -342,4 +342,53 @@ describe('CampaignsComponent', () => {
     expect(c.error()).toBe('Payments off');
     expect(c.busy()).toBe(false);
   });
+
+  describe('festival themes', () => {
+    const christmas = {
+      id: 'f1', nameEnglish: 'Christmas', nameMarathi: 'ख्रिसमस', greetingEnglish: null, greetingMarathi: null, lineEnglish: null, lineMarathi: null, startDate: '2026-12-20', endDate: '2026-12-31',
+      backgroundColor: '#B71C1C', textColor: '#FFFFFF', accentColor: '#FFD400', motif: 'christmas', effect: 'confetti', imageUrl: null,
+    };
+
+    it('offers no theme picker when the server gives none', () => {
+      const { f } = open(Role.StoreStaff, apiWith({ get: baseGet({ '/festivals': [] }) }));
+
+      expect(text(f)).not.toContain('Festival theme (optional)');
+    });
+
+    it('choosing a festival fills the end, hides the card designs, keeps dates inside and is sent with the offer', () => {
+      const api = apiWith({ get: baseGet({ '/festivals': [christmas] }) });
+      const { f, c } = open(Role.Admin, api);
+      c.cardDesign = 'diwali';
+      c.startsAt = '2026-12-01T10:00';
+
+      c.chooseFestival('f1');
+      f.detectChanges();
+
+      expect(c.endsAt).toBe('2026-12-31T23:59');
+      expect(c.startsAt).toBe('');
+      expect(c.cardDesign).toBe('');
+      expect(text(f)).not.toContain('Card design (optional)');
+      expect(c.outsideFestival()).toBeNull();
+      c.discountPercent = 10;
+      c.endsAt = '2027-01-02T10:00';
+      expect(c.outsideFestival()).toContain('inside Christmas');
+      c.endsAt = '2026-12-30T10:00';
+      c.titleEn = 'Festive';
+
+      c.create();
+
+      expect(api.post.mock.calls[0][1]).toMatchObject({ festivalId: 'f1', cardDesign: null });
+      expect(c.festivalId()).toBe('');
+    });
+
+    it('an offer without a festival sends none', () => {
+      const api = apiWith({ get: baseGet({ '/festivals': [christmas] }) });
+      const { c } = open(Role.Admin, api);
+      c.titleEn = 'Plain';
+
+      c.create();
+
+      expect(api.post.mock.calls[0][1]).toMatchObject({ festivalId: null });
+    });
+  });
 });

@@ -8,7 +8,7 @@ namespace QuickCommerce.Infrastructure.Persistence;
 /// <summary>Campaigns on SQL Server. Sending is claimed with one conditional update, so only one server sends a campaign, and each customer gets it once.</summary>
 public sealed class EfCampaignStore(QuickCommerceDbContext db) : ICampaignStore, IOfferDiscountLookup
 {
-    private IQueryable<Campaign> WithStores() => db.Campaigns.AsNoTracking().Include(campaign => campaign.Stores).ThenInclude(link => link.Store).Include(campaign => campaign.Products);
+    private IQueryable<Campaign> WithStores() => db.Campaigns.AsNoTracking().Include(campaign => campaign.Stores).ThenInclude(link => link.Store).Include(campaign => campaign.Products).Include(campaign => campaign.Festival);
 
     public async Task<IReadOnlyList<Product>> GetActiveProductsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default) =>
         await db.Products.AsNoTracking().Where(item => ids.Contains(item.Id) && item.IsActive).ToListAsync(cancellationToken);
@@ -19,11 +19,12 @@ public sealed class EfCampaignStore(QuickCommerceDbContext db) : ICampaignStore,
     public async Task<IReadOnlyDictionary<Guid, string>> GetProductNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default) =>
         await db.Products.AsNoTracking().Where(item => ids.Contains(item.Id)).ToDictionaryAsync(item => item.Id, item => item.Name, cancellationToken);
 
-    public async Task<Campaign?> TrySetCardAsync(Guid id, string? cardDesign, string? imageUrl, string? ribbon, string? animation, CancellationToken cancellationToken = default)
+    public async Task<Campaign?> TrySetCardAsync(Guid id, string? cardDesign, string? imageUrl, string? ribbon, string? animation, bool keepFestival, CancellationToken cancellationToken = default)
     {
         await db.Campaigns.Where(campaign => campaign.Id == id && campaign.IsActive)
             .ExecuteUpdateAsync(set => set.SetProperty(campaign => campaign.CardDesign, cardDesign).SetProperty(campaign => campaign.ImageUrl, imageUrl)
-                .SetProperty(campaign => campaign.Ribbon, ribbon).SetProperty(campaign => campaign.Animation, animation), cancellationToken);
+                .SetProperty(campaign => campaign.Ribbon, ribbon).SetProperty(campaign => campaign.Animation, animation)
+                .SetProperty(campaign => campaign.FestivalId, campaign => keepFestival ? campaign.FestivalId : null), cancellationToken);
         db.ChangeTracker.Clear();
         return await GetCampaignAsync(id, cancellationToken);
     }
@@ -59,7 +60,7 @@ public sealed class EfCampaignStore(QuickCommerceDbContext db) : ICampaignStore,
             .ToListAsync(cancellationToken);
         return candidates
             .Where(campaign => OfferRules.ShowsAsBanner(campaign, now))
-            .Select(campaign => new ActiveOffer(campaign.Id, campaign.TitleEn, string.IsNullOrEmpty(campaign.BodyEn) ? null : campaign.BodyEn, campaign.TitleMr, campaign.BodyMr, campaign.ImageUrl, campaign.DiscountPercent, campaign.EndsAt, campaign.Products.Select(link => link.ProductId).ToArray(), campaign.ShowOnLoad, campaign.CardDesign, campaign.Ribbon, campaign.Animation))
+            .Select(campaign => new ActiveOffer(campaign.Id, campaign.TitleEn, string.IsNullOrEmpty(campaign.BodyEn) ? null : campaign.BodyEn, campaign.TitleMr, campaign.BodyMr, campaign.ImageUrl, campaign.DiscountPercent, campaign.EndsAt, campaign.Products.Select(link => link.ProductId).ToArray(), campaign.ShowOnLoad, OfferRules.CardDesign(campaign), campaign.Ribbon, campaign.Animation, OfferRules.Theme(campaign)))
             .ToArray();
     }
 

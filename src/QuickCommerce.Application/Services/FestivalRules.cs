@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using QuickCommerce.Application.DTOs;
 using QuickCommerce.Application.Interfaces;
+using QuickCommerce.Domain;
 
 namespace QuickCommerce.Application.Services;
 
@@ -20,6 +22,13 @@ public sealed class FestivalSettings
 
     public DateOnly? Preview => string.IsNullOrWhiteSpace(PreviewDate) ? null
         : DateOnly.ParseExact(PreviewDate.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    /// <summary>Whether store employees may put a festival theme on an offer too. Off: only the store's manager (and administrators).</summary>
+    public bool AllStaffCanChooseTheme { get; set; }
+
+    /// <summary>Whether this member of a store's staff may use festival themes.</summary>
+    public bool MayChooseTheme(UserContext? staff) =>
+        staff is { Role: Role.StoreStaff, StoreId: not null } && (AllStaffCanChooseTheme || staff.StaffCategory == Domain.StaffCategory.StoreManager);
 
     public void Validate(bool production)
     {
@@ -45,6 +54,14 @@ public sealed class FestivalSettings
 
 public static partial class FestivalRules
 {
+    /// <summary>Today's date in India at this moment.</summary>
+    public static DateOnly IndianDate(DateTime utc) => DateOnly.FromDateTime(utc + SlotRules.India);
+
+    /// <summary>The moments a festival covers, in UTC: from the start of its first day in India up to, not including, the day after its last.</summary>
+    public static (DateTime From, DateTime Until) Window(Festival festival) =>
+        (DateTime.SpecifyKind(festival.StartDate.ToDateTime(TimeOnly.MinValue) - SlotRules.India, DateTimeKind.Utc),
+         DateTime.SpecifyKind(festival.EndDate.AddDays(1).ToDateTime(TimeOnly.MinValue) - SlotRules.India, DateTimeKind.Utc));
+
     public const int MaxDays = 60;
     private const int MaxName = 60;
     private const int MaxGreeting = 80;

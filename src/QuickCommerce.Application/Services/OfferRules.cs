@@ -32,9 +32,16 @@ public static class OfferRules
         DiscountRunning(campaign, now),
         campaign.Stores.Select(link => new CampaignStoreInfo(link.StoreId, link.Store?.Name ?? string.Empty)).OrderBy(info => info.Name).ToArray(),
         campaign.Products.Select(link => link.ProductId).ToArray(),
-        campaign.CardDesign,
+        CardDesign(campaign),
         campaign.Ribbon,
-        campaign.Animation);
+        campaign.Animation,
+        Theme(campaign));
+
+    /// <summary>The festival theme customers see on the offer: only while that festival is published.</summary>
+    public static PublicFestival? Theme(Campaign campaign) => campaign.Festival is { Status: Festival.Published } festival ? FestivalMapping.Public(festival) : null;
+
+    /// <summary>The card design customers see. A design that came from a festival goes when the festival is switched off.</summary>
+    public static string? CardDesign(Campaign campaign) => campaign.Festival is { Status: not Festival.Published } ? null : campaign.CardDesign;
 
     /// <summary>The discount is on: not cancelled, paid (when it has a fee) and between its start and its end.</summary>
     public static bool DiscountRunning(Campaign campaign, DateTime now) =>
