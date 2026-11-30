@@ -109,6 +109,10 @@ abstract class DeliveryApi {
   /// The order could not be handed over: it goes back to the store with the reason.
   Future<void> reportFailed(String orderId, {required String reason, String? note});
 
+  /// Where to send this partner's push messages, and taking that back at sign-out.
+  Future<void> registerDevice(String pushToken);
+  Future<void> removeDevice(String pushToken);
+
   /// True while the signed-in partner still has the temporary password they were given.
   bool get mustChangePassword;
   Future<void> changePassword(String current, String next);
@@ -236,6 +240,16 @@ class HttpDeliveryApi implements DeliveryApi {
   @override
   Future<void> reportFailed(String orderId, {required String reason, String? note}) async {
     await _send('POST', '/api/delivery/$orderId/failed', body: {'reason': reason, 'note': note});
+  }
+
+  @override
+  Future<void> registerDevice(String pushToken) async {
+    await _send('PUT', '/api/devices', body: {'token': pushToken, 'app': 'Delivery'});
+  }
+
+  @override
+  Future<void> removeDevice(String pushToken) async {
+    await _send('POST', '/api/devices/remove', body: {'token': pushToken});
   }
 
   @override

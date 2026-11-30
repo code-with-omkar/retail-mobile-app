@@ -82,9 +82,9 @@ class OrdersScreen extends ConsumerWidget {
     final orders = ref.watch(ordersProvider);
     final guest = ref.watch(authProvider).status == AuthStatus.signedOut;
     final failing = ref.watch(ordersSyncFailingProvider);
-    // Orders still on their way are checked every 30 seconds while this tab is in front (nothing in the background or on another tab).
+    // Orders still on their way are checked every 10 seconds while this tab is in front (nothing in the background or on another tab).
     return Polling(
-      interval: const Duration(seconds: 30),
+      interval: const Duration(seconds: 10),
       active:
           ref.watch(hasActiveOrderProvider) &&
           TickerMode.valuesOf(context).enabled,

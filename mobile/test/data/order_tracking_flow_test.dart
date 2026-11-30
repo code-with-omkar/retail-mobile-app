@@ -164,12 +164,12 @@ void main() {
       await _goOrders(tester);
 
       app.orders.failRead = const NetworkException('offline');
-      await _elapse(tester, 30);
+      await _elapse(tester, 10);
 
       expect(find.text('#ORD-1'), findsOneWidget);
       expect(find.text('Could not refresh. Showing the last update.'), findsOneWidget);
 
-      await _elapse(tester, 60); // backed off to 60 s
+      await _elapse(tester, 20); // backed off to 20 s
       expect(find.text('Could not refresh. Showing the last update.'), findsNothing);
     });
 
@@ -179,11 +179,11 @@ void main() {
       final start = app.orders.listCalls;
 
       app.orders.failRead = const NetworkException('offline');
-      await _elapse(tester, 30);
+      await _elapse(tester, 10);
       expect(app.orders.listCalls, start + 1);
-      await _elapse(tester, 30);
+      await _elapse(tester, 10);
       expect(app.orders.listCalls, start + 1, reason: 'still waiting: the wait doubled');
-      await _elapse(tester, 30);
+      await _elapse(tester, 10);
       expect(app.orders.listCalls, start + 2);
     });
   });

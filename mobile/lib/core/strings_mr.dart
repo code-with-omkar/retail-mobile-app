@@ -61,6 +61,7 @@ const marathi = <String, String>{
   'Good evening': 'शुभ संध्याकाळ',
   'friend': 'मित्रा',
   'DELIVER TO': 'येथे पोहोच',
+  'View': 'पहा',
   'Notifications': 'सूचना',
   'No new notifications': 'नवीन सूचना नाहीत',
   'Search tomato, milk, atta…': 'टोमॅटो, दूध, आटा शोधा…',

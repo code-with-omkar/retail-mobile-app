@@ -136,7 +136,8 @@ public sealed class DeliveryService(
     ICurrentUserContextResolver contextResolver,
     TimeProvider time,
     ITrackingStore? tracking = null,
-    ICommerceStore? orders = null) : IDeliveryService
+    ICommerceStore? orders = null,
+    IDeliveryAlerts? alerts = null) : IDeliveryService
 {
     private static readonly TimeSpan RecentlyDelivered = TimeSpan.FromHours(24);
 
@@ -173,6 +174,11 @@ public sealed class DeliveryService(
 
         var scopeStore = await StaffStoreScope.ForOrderAsync(context, orderId, orders, cancellationToken);
         var change = await store.AssignAsync(orderId, context.OrganizationId, scopeStore, request.PartnerId, DeliveryRules.NewOtp(), time.GetUtcNow().UtcDateTime, cancellationToken);
+        if (change.Status == DeliveryChangeStatus.Succeeded)
+        {
+            alerts?.Assigned(request.PartnerId, orderId, change.Order!.OrderNumber);
+        }
+
         return change.Status switch
         {
             DeliveryChangeStatus.Succeeded or DeliveryChangeStatus.Unchanged => DeliveryResult<OrderResponse>.Ok(await Summary(change.Order!, cancellationToken)),

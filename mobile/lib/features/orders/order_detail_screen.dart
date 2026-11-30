@@ -286,9 +286,9 @@ class _DetailState extends ConsumerState<_Detail> {
     final now = ref.watch(orderClockProvider)();
     final arrival = _arrival(context, now);
     final failing = ref.watch(ordersSyncFailingProvider);
-    // While the order is still on its way it is checked every 15 seconds (never in the background); a finished order is not checked at all.
+    // While the order is still on its way it is checked every 5 seconds (never in the background); a finished order is not checked at all.
     return Polling(
-      interval: const Duration(seconds: 15),
+      interval: const Duration(seconds: 5),
       active: order.stage.isActive && TickerMode.valuesOf(context).enabled,
       onTick: () async {
         await ref.read(ordersProvider.notifier).pollOne(order.id);

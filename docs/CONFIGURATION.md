@@ -121,6 +121,10 @@ Read only in `Development`, and only for accounts that have no password yet.
 | `Otp:CodeKey` (secret) | uses `Account:ResetCodeKey` | not needed | optional own value |
 | `Google:ClientIds` | none | optional | only with Google sign-in |
 | `Payments:Enabled`, `KeyId`, `KeySecret`, `WebhookSecret` | `false` | Razorpay test keys | test keys in UAT, live keys in production |
+| `Push:Mode` | `Off` | `Off`, or `Log` to write messages to the log | `Firebase` (`Log` is **refused in Production**) |
+| `Push:FirebaseKey:KeyFile` (secret file) | empty | needed for `Firebase` | path of the service account key, outside the application; see `docs/PUSH_NOTIFICATIONS.md` |
+| `Push:PollSeconds`, `Push:MaxAgeMinutes` | `10` (2 to 300), `30` (1 to 1440) | as is | as is |
+| `android/app/google-services.json` (each app) | absent: push off | optional | needed for push |
 | `Festivals:UpcomingDays` | `30` (1 to 180) | as is | as is |
 | `Festivals:AllStaffCanChooseTheme` | `false` (store managers and administrators only) | as is | client decision (UAT plan, decision 5) |
 | `Festivals:PreviewDate` | empty | a date `yyyy-MM-dd` to see a festival early | UAT: allowed for testing; **refused in Production** |

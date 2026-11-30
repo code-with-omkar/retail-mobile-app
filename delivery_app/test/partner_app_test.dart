@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -5,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quickcart_delivery/api.dart';
 import 'package:quickcart_delivery/app.dart';
+import 'package:quickcart_delivery/push.dart';
 import 'package:quickcart_delivery/location.dart';
 
 Delivery delivery({String number = 'KH-261012-0001', String status = 'Ready', double cash = 250, String id = 'o1', String? slotStart, String? slotEnd}) => Delivery.fromJson({
@@ -28,6 +31,27 @@ Delivery delivery({String number = 'KH-261012-0001', String status = 'Ready', do
       'deliverySlotStart': slotStart,
       'deliverySlotEnd': slotEnd,
     });
+
+class FakePush implements PushClient {
+  FakePush({this.available = true});
+  @override
+  final bool available;
+  final arriving = StreamController<PushNotice>.broadcast();
+  var deleted = 0;
+
+  @override
+  Future<String?> token() async => 'phone-1';
+  @override
+  Stream<String> get tokenChanges => const Stream.empty();
+  @override
+  Stream<PushNotice> get arrivals => arriving.stream;
+  @override
+  Stream<PushNotice> get taps => const Stream.empty();
+  @override
+  Future<PushNotice?> openedBy() async => null;
+  @override
+  Future<void> deleteToken() async => deleted++;
+}
 
 class FakeApi implements DeliveryApi {
   /// Every position sent: order id, latitude, longitude.
@@ -58,6 +82,12 @@ class FakeApi implements DeliveryApi {
 
   @override
   Future<void> resetPassword(String email, String code, String next) async => calls.add('reset $email $code $next');
+
+  @override
+  Future<void> registerDevice(String pushToken) async => calls.add('registerDevice $pushToken');
+
+  @override
+  Future<void> removeDevice(String pushToken) async => calls.add('removeDevice $pushToken');
 
   FakeApi({this.signedIn = false, List<Delivery>? items}) : items = items ?? [];
   bool signedIn;
@@ -117,13 +147,14 @@ class FakeApi implements DeliveryApi {
   }
 }
 
-Future<void> open(WidgetTester tester, FakeApi api, {List<Uri>? opened, LocationSource? locate, Duration shareEvery = const Duration(hours: 1)}) async {
+Future<void> open(WidgetTester tester, FakeApi api, {List<Uri>? opened, LocationSource? locate, Duration shareEvery = const Duration(hours: 1), PushClient push = const NoPush()}) async {
   tester.view.physicalSize = const Size(390 * 3, 1000 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(PartnerApp(
     api: api,
+    push: push,
     pollEvery: const Duration(hours: 1),
     shareEvery: shareEvery,
     locate: locate ?? () async => null,
@@ -138,6 +169,24 @@ Future<void> open(WidgetTester tester, FakeApi api, {List<Uri>? opened, Location
 void main() {
   sharingTests();
   group('passwords and failed deliveries', () {
+    testWidgets('registers for push, refreshes when a message arrives and takes the phone back at sign-out', (tester) async {
+      final api = FakeApi(signedIn: true);
+      final push = FakePush();
+      await open(tester, api, push: push);
+      expect(api.calls, contains('registerDevice phone-1'));
+
+      final before = api.calls.where((c) => c == 'mine').length;
+      push.arriving.add((title: 'New delivery', body: 'Order A has been given to you.', orderId: 'o1'));
+      await tester.pumpAndSettle();
+      expect(api.calls.where((c) => c == 'mine').length, before + 1);
+      expect(find.textContaining('New delivery'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Sign out'));
+      await tester.pumpAndSettle();
+      expect(api.calls.indexOf('removeDevice phone-1'), lessThan(api.calls.indexOf('signOut')));
+      expect(push.deleted, 1);
+    });
+
     testWidgets('a temporary password must be changed before the deliveries show', (tester) async {
       final api = FakeApi(signedIn: true, items: [delivery()])..mustChangePassword = true;
       await open(tester, api);

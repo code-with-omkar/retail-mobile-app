@@ -212,6 +212,7 @@ public sealed class EfAccountStore(QuickCommerceDbContext db) : IAccountStore, I
         await db.CustomerAddresses.Where(address => address.CustomerId == customerId).ExecuteDeleteAsync(cancellationToken);
         await db.CheckoutRequests.Where(record => record.CustomerId == customerId).ExecuteDeleteAsync(cancellationToken);
         await db.RefreshTokens.Where(token => token.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        await db.DeviceTokens.Where(device => device.UserId == userId).ExecuteDeleteAsync(cancellationToken);
         await db.PasswordResetCodes.Where(code => code.UserId == userId).ExecuteDeleteAsync(cancellationToken);
         await db.UserCredentials.Where(credential => credential.UserId == userId).ExecuteDeleteAsync(cancellationToken);
         await db.UserRoles.Where(role => role.UserId == userId).ExecuteDeleteAsync(cancellationToken);

@@ -86,6 +86,25 @@ public static class ApiServiceCollectionExtensions
         ValidateProductionConfiguration(configuration, environment);
         services.AddHealthChecks();
         services.AddHostedService<QuickCommerce.Api.Hosting.CampaignBackgroundService>();
+        var push = configuration.GetSection(PushSettings.SectionName).Get<PushSettings>() ?? new PushSettings();
+        push.Validate(environment.IsProduction());
+        services.AddSingleton(push);
+        if (push.Mode == PushSettings.Firebase)
+        {
+            services.AddSingleton<IPushSender, QuickCommerce.Infrastructure.Push.FirebasePushSender>();
+        }
+        else
+        {
+            services.AddSingleton<IPushSender, QuickCommerce.Infrastructure.Push.LogPushSender>();
+        }
+
+        if (push.IsOn)
+        {
+            services.AddSingleton<QuickCommerce.Api.Hosting.PushQueue>();
+            services.AddSingleton<IDeliveryAlerts>(provider => provider.GetRequiredService<QuickCommerce.Api.Hosting.PushQueue>());
+            services.AddHostedService<QuickCommerce.Api.Hosting.PushBackgroundService>();
+        }
+
         services.AddHostedService<QuickCommerce.Api.Hosting.AnalyticsMaintenanceService>();
         services.AddHostedService<ShutdownLoggingHostedService>();
         services.AddOpenApi();

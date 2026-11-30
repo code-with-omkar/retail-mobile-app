@@ -25,3 +25,8 @@ deploy/iis/backups/
 
 # Filled-in client data holds personal details
 *.filled.csv
+
+# Firebase files stay local. The service account key is a secret: never commit it.
+**/google-services.json
+**/*firebase-adminsdk*.json
+**/firebase-key.json

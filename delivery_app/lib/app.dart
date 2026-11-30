@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'passwords.dart';
 import 'location.dart';
+import 'push.dart';
 
 const _ink = Color(0xFF141118);
 const _yellow = Color(0xFFFFD400);
@@ -19,8 +20,9 @@ Future<bool> _defaultOpen(Uri uri) => launchUrl(uri);
 String rupees(double v) => '₹${v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2)}';
 
 class PartnerApp extends StatelessWidget {
-  const PartnerApp({super.key, required this.api, this.open = _defaultOpen, this.pollEvery = const Duration(seconds: 20), this.locate = currentPosition, this.shareEvery = const Duration(seconds: 20)});
+  const PartnerApp({super.key, required this.api, this.push = const NoPush(), this.open = _defaultOpen, this.pollEvery = const Duration(seconds: 20), this.locate = currentPosition, this.shareEvery = const Duration(seconds: 20)});
   final DeliveryApi api;
+  final PushClient push;
   final OpenUri open;
   final Duration pollEvery;
   final LocationSource locate;
@@ -36,13 +38,14 @@ class PartnerApp extends StatelessWidget {
           filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: _ink, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)))),
           inputDecorationTheme: InputDecorationTheme(border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
         ),
-        home: _Gate(api: api, open: open, pollEvery: pollEvery, locate: locate, shareEvery: shareEvery),
+        home: _Gate(api: api, push: push, open: open, pollEvery: pollEvery, locate: locate, shareEvery: shareEvery),
       );
 }
 
 class _Gate extends StatefulWidget {
-  const _Gate({required this.api, required this.open, required this.pollEvery, required this.locate, required this.shareEvery});
+  const _Gate({required this.api, required this.push, required this.open, required this.pollEvery, required this.locate, required this.shareEvery});
   final DeliveryApi api;
+  final PushClient push;
   final OpenUri open;
   final Duration pollEvery;
   final LocationSource locate;
@@ -80,7 +83,7 @@ class _GateState extends State<_Gate> {
       );
     }
     return _signedIn
-        ? DeliveriesScreen(api: widget.api, open: widget.open, pollEvery: widget.pollEvery, locate: widget.locate, shareEvery: widget.shareEvery, onSignedOut: () => setState(() => _signedIn = false))
+        ? DeliveriesScreen(api: widget.api, push: widget.push, open: widget.open, pollEvery: widget.pollEvery, locate: widget.locate, shareEvery: widget.shareEvery, onSignedOut: () => setState(() => _signedIn = false))
         : LoginScreen(api: widget.api, onSignedIn: () => setState(() => _signedIn = true));
   }
 }
@@ -137,8 +140,9 @@ class _LoginScreenState extends State<LoginScreen> {
 }
 
 class DeliveriesScreen extends StatefulWidget {
-  const DeliveriesScreen({super.key, required this.api, required this.open, required this.pollEvery, required this.onSignedOut, this.locate = currentPosition, this.shareEvery = const Duration(seconds: 20)});
+  const DeliveriesScreen({super.key, required this.api, this.push = const NoPush(), required this.open, required this.pollEvery, required this.onSignedOut, this.locate = currentPosition, this.shareEvery = const Duration(seconds: 20)});
   final DeliveryApi api;
+  final PushClient push;
 
   /// Where the phone is, and how often it is told to the server while an order is out for delivery.
   final LocationSource locate;
@@ -156,6 +160,8 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
   Timer? _timer;
   Timer? _shareTimer;
   bool _sharing = false;
+  final _pushed = <StreamSubscription<Object?>>[];
+  String? _pushToken;
 
   @override
   void initState() {
@@ -163,6 +169,46 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
     _load();
     _timer = Timer.periodic(widget.pollEvery, (_) => _load());
     _shareTimer = Timer.periodic(widget.shareEvery, (_) => _share());
+    _pushed
+      ..add(widget.push.arrivals.listen(_arrived))
+      ..add(widget.push.taps.listen((_) => _load()))
+      ..add(widget.push.tokenChanges.listen((_) => _register()));
+    _register();
+  }
+
+  /// A failure only means no push until the app is opened again; the list still refreshes by itself.
+  Future<void> _register() async {
+    if (!widget.push.available) return;
+    try {
+      final token = await widget.push.token();
+      if (token == null) return;
+      _pushToken = token;
+      await widget.api.registerDevice(token);
+    } catch (e) {
+      debugPrint('Push registration failed: $e');
+    }
+  }
+
+  void _arrived(PushNotice notice) {
+    _load();
+    final text = [notice.title, notice.body].where((part) => part.isNotEmpty).join('\n');
+    if (mounted && text.isNotEmpty) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Stops messages to this phone; [tellServer] only while still signed in.
+  Future<void> _dropPush({required bool tellServer}) async {
+    if (!widget.push.available) return;
+    try {
+      final token = _pushToken;
+      if (tellServer && token != null) await widget.api.removeDevice(token).timeout(const Duration(seconds: 5));
+    } catch (e) {
+      debugPrint('Removing the push address failed: $e');
+    }
+    try {
+      await widget.push.deleteToken();
+    } catch (e) {
+      debugPrint('Dropping the push address failed: $e');
+    }
   }
 
   /// While any order is out for delivery the phone's position goes to the server (the customer sees distance and ETA). Nothing is sent otherwise.
@@ -189,6 +235,9 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
   void dispose() {
     _timer?.cancel();
     _shareTimer?.cancel();
+    for (final subscription in _pushed) {
+      subscription.cancel();
+    }
     super.dispose();
   }
 
@@ -199,6 +248,7 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
     } on ApiError catch (e) {
       if (!mounted) return;
       if (e.status == 401) {
+        _dropPush(tellServer: false);
         widget.onSignedOut();
         return;
       }
@@ -207,6 +257,7 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
   }
 
   Future<void> _signOut() async {
+    await _dropPush(tellServer: true);
     await widget.api.signOut();
     if (mounted) widget.onSignedOut();
   }

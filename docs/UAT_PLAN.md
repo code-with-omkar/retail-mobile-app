@@ -142,7 +142,7 @@ Total: **4.5 days**.
 | Phone code sign-in (MSG91 widget) | **Yes** | Working since 30 November; each code uses MSG91 balance |
 | Google sign-in | Leave out | Needs outside accounts |
 | WhatsApp order alerts | Later (section 6A) | To be configured in MSG91 |
-| Text and push alerts | Leave out | Not built |
+| Text and push alerts | Text alerts left out; push optional | Push built on 1 December, off until a Firebase project is set up (`docs/PUSH_NOTIFICATIONS.md`) |
 | Several organizations and registration | Leave out | Registration not built; products are shared |
 | iPhone app | Leave out | Never built; delivery app has no iPhone project |
 | Live map tracking, rejection penalty, partner reports | Leave out | Later |

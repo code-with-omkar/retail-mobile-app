@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/dto/auth_dto.dart';
 import '../../data/providers.dart';
+import '../notifications/push_registration.dart';
 
 enum AuthStatus {
   /// Checking the stored session at app start.
@@ -51,6 +54,7 @@ class AuthNotifier extends Notifier<AuthState> {
 
   Future<void> deleteAccount({String? password}) async {
     await ref.read(authRepositoryProvider).deleteAccount(password: password);
+    unawaited(ref.read(pushRegistrationProvider).drop());
     state = const AuthState(AuthStatus.signedOut);
   }
 
@@ -60,11 +64,16 @@ class AuthNotifier extends Notifier<AuthState> {
   Future<void> signOut() async {
     // Signed out on screen at once; revoking on the server may take a moment or fail offline.
     state = const AuthState(AuthStatus.signedOut);
+    // While the session still works, so the server stops sending to this phone.
+    await ref.read(pushRegistrationProvider).forget();
     await ref.read(authRepositoryProvider).logout();
   }
 
   /// The server rejected the stored session.
-  void sessionEnded() => state = const AuthState(AuthStatus.signedOut);
+  void sessionEnded() {
+    state = const AuthState(AuthStatus.signedOut);
+    unawaited(ref.read(pushRegistrationProvider).drop());
+  }
 
   void _set(CustomerProfile user) => state = AuthState(AuthStatus.signedIn, user);
 }

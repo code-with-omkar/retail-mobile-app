@@ -54,6 +54,7 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IPlacementStore, EfPlacementStore>();
         services.AddScoped<IPlacementLookup>(provider => provider.GetRequiredService<IPlacementStore>());
         services.AddScoped<IDeliveryStore, EfDeliveryStore>();
+        services.AddScoped<IPushStore, EfPushStore>();
         services.AddScoped<ICatalogAdminStore, EfCatalogAdminStore>();
         services.AddScoped<ICategoryAdminStore, EfCategoryAdminStore>();
         services.AddScoped<IReportStore, EfReportStore>();

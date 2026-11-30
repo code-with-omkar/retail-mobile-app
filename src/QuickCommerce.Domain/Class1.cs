@@ -644,6 +644,35 @@ public sealed class Notification
 	public Guid? CampaignId { get; set; }
 	public Campaign? Campaign { get; set; }
 	public Customer Customer { get; set; } = null!;
+
+	/// <summary>When the push sender took this notification, whether or not the customer had a phone to send it to. Null = still to do.</summary>
+	public DateTime? PushedAt { get; set; }
+}
+
+/// <summary>Which of our apps a phone's push address belongs to.</summary>
+public static class DeviceApps
+{
+	public const string Customer = "Customer";
+	public const string Delivery = "Delivery";
+}
+
+/// <summary>
+/// The push address of one app on one phone. It belongs to whoever signed in there last, so a shared phone stops getting the earlier person's
+/// messages.
+/// </summary>
+public sealed class DeviceToken
+{
+	public Guid Id { get; set; } = Guid.NewGuid();
+	public Guid UserId { get; set; }
+	public required string Token { get; set; }
+	public required string App { get; set; }
+
+	/// <summary>"mr" or "en": the language the messages are written in.</summary>
+	public string Language { get; set; } = "en";
+
+	public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+	public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+	public User User { get; set; } = null!;
 }
 
 public static class NotificationCategories

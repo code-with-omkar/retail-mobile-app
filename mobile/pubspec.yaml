@@ -51,6 +51,8 @@ dependencies:
   google_maps_flutter: ^2.19.0
   cached_network_image: ^4.0.6
   sentry_flutter: ^10.5.0
+  firebase_core: ^3.15.2
+  firebase_messaging: ^15.2.10
   lucide_icons_flutter: ^4.0.3
   sendotp_flutter_sdk: 0.0.2
 

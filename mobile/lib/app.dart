@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -7,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'core/analytics.dart';
 import 'core/l10n.dart';
 import 'core/prefs.dart';
+import 'core/push.dart';
 import 'core/theme.dart';
 import 'features/address/address_controller.dart';
 import 'features/address/address_editor_screen.dart';
@@ -23,8 +26,11 @@ import 'features/checkout/checkout_screen.dart';
 import 'features/dev/api_diagnostics_screen.dart';
 import 'features/home/categories_screen.dart';
 import 'features/home/home_screen.dart';
+import 'features/notifications/notifications_controller.dart';
 import 'features/notifications/notifications_screen.dart';
+import 'features/notifications/push_registration.dart';
 import 'features/offers/offer_screen.dart';
+import 'features/orders/orders_controller.dart';
 import 'features/orders/order_detail_screen.dart';
 import 'features/orders/orders_screen.dart';
 import 'features/payment/pay_screen.dart';
@@ -118,14 +124,70 @@ class _QuickCartAppState extends ConsumerState<QuickCartApp> with WidgetsBinding
   final _signInChanged = ValueNotifier<int>(0);
   late final _router = createRouter(auth: () => ref.read(authProvider), refresh: _signInChanged);
 
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  final _push = <StreamSubscription<Object?>>[];
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _listenForPush();
     ref.read(analyticsProvider).track(Track.appOpen);
     ref.listenManual(authProvider, (prev, next) {
-      if (prev?.status != next.status) _signInChanged.value++;
+      if (prev?.status != next.status) {
+        _signInChanged.value++;
+        _registerForPush();
+      }
     });
+    // Messages follow the app's language.
+    ref.listenManual(localeProvider, (_, _) => _registerForPush());
+  }
+
+  void _registerForPush() {
+    if (ref.read(authProvider).isSignedIn) unawaited(ref.read(pushRegistrationProvider).register(ref.read(localeProvider).languageCode));
+  }
+
+  void _listenForPush() {
+    final client = ref.read(pushClientProvider);
+    _push
+      ..add(client.arrivals.listen(_showPush))
+      ..add(client.taps.listen(_openPush))
+      ..add(client.tokenChanges.listen((_) => _registerForPush()));
+    unawaited(client.openedBy().then((notice) {
+      if (notice != null && mounted) _openPush(notice);
+    }));
+  }
+
+  void _openPush(PushNotice notice) {
+    unawaited(_refreshOrder(notice.orderId));
+    _router.push(notice.orderId == null ? '/notifications' : '/order/${notice.orderId}');
+  }
+
+  /// A message about an order means it changed: it is read again at once instead of at the next regular check.
+  Future<void> _refreshOrder(String? id) async {
+    if (id == null || !ref.read(authProvider).isSignedIn) return;
+    try {
+      ref.invalidate(trackingProvider(id));
+      await ref.read(ordersProvider.notifier).pollOne(id);
+    } catch (_) {
+      // The regular check tries again.
+    }
+  }
+
+  void _showPush(PushNotice notice) {
+    unawaited(ref.read(unreadCountProvider.notifier).poll());
+    unawaited(_refreshOrder(notice.orderId));
+    final screen = _router.routerDelegate.navigatorKey.currentContext;
+    final text = [notice.title, notice.body].where((part) => part.isNotEmpty).join('\n');
+    if (screen == null || text.isEmpty) return;
+    _messenger.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(text),
+        duration: const Duration(seconds: 6),
+        persist: false,
+        action: SnackBarAction(label: screen.tr('View'), onPressed: () => _openPush(notice)),
+      ));
   }
 
   // Steps still waiting are sent as the app goes to the background, so they are not lost if it is closed there.
@@ -137,6 +199,9 @@ class _QuickCartAppState extends ConsumerState<QuickCartApp> with WidgetsBinding
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    for (final subscription in _push) {
+      subscription.cancel();
+    }
     _signInChanged.dispose();
     super.dispose();
   }
@@ -152,5 +217,6 @@ class _QuickCartAppState extends ConsumerState<QuickCartApp> with WidgetsBinding
         supportedLocales: AppStrings.supported,
         localizationsDelegates: const [AppStrings.delegate, GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
         routerConfig: _router,
+        scaffoldMessengerKey: _messenger,
       );
 }

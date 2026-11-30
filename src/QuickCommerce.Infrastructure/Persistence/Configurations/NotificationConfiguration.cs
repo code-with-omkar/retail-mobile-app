@@ -26,6 +26,8 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
             .WithMany(customer => customer.Notifications)
             .HasForeignKey(notification => notification.CustomerId)
             .OnDelete(DeleteBehavior.Cascade);
+        // The push sender reads only what it has not taken yet.
+        builder.HasIndex(notification => notification.CreatedAt).HasFilter("[PushedAt] IS NULL").HasDatabaseName("IX_Notifications_ToPush");
         builder.HasOne<Order>()
             .WithMany()
             .HasForeignKey(notification => notification.OrderId)

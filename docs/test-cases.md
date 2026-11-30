@@ -535,3 +535,17 @@ Set-up: a Sentry account with a Flutter project; its key. Steps in `docs/CONFIGU
 | CR1 | Build the customer app with the key and `SENTRY_TEST_EVENT=true`; open it. | Within a few minutes Sentry shows "QuickCart crash reporting test" with the chosen environment, and no user, phone number or address. | ☐ | |
 | CR2 | The same for the delivery app. | As CR1. | ☐ | |
 | CR3 | Build again without the test value; open both apps. | No new test error. | ☐ | |
+
+## Push notifications (1 December)
+
+Set-up: steps in `docs/PUSH_NOTIFICATIONS.md` done; both apps installed.
+
+| ID | Steps | Expected | Pass | Note |
+| --- | --- | --- | --- | --- |
+| PN1 | Sign in to each app on a phone. | It asks to allow notifications. | ☐ | |
+| PN2 | Customer app in the background; the store accepts and then delivers an order. | Notifications for the steps that ring the bell; tapping opens the order. | ☐ | |
+| PN3 | Customer app open; a notification arrives. | A bar at the bottom with View; the bell count rises. | ☐ | |
+| PN4 | Switch the customer app to Marathi; repeat. | The message is in Marathi. | ☐ | |
+| PN5 | Portal: give a Ready order to the partner, delivery app in the background. | "New delivery" with the order number; tapping shows it. | ☐ | |
+| PN6 | Sign out of each app; repeat the actions. | Nothing arrives on that phone. | ☐ | |
+| PN7 | Publish an offer. | Customers with offers switched on get it; others do not. | ☐ | |

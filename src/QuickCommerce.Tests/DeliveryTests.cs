@@ -20,6 +20,12 @@ public sealed class DeliveryTests
         public Task<UserContext?> ResolveAsync(CancellationToken cancellationToken = default) => Task.FromResult(Context);
     }
 
+    private sealed class Alerts : IDeliveryAlerts
+    {
+        public List<(Guid Partner, string Number)> Raised { get; } = [];
+        public void Assigned(Guid partnerId, Guid orderId, string orderNumber) => Raised.Add((partnerId, orderNumber));
+    }
+
     private sealed class Rig
     {
         public required InMemoryCommerceStore Data { get; init; }
@@ -33,6 +39,7 @@ public sealed class DeliveryTests
         public required User OtherStorePartner { get; init; }
         public required User Customer { get; init; }
         public required DeliveryService Service { get; init; }
+        public required Alerts Alerts { get; init; }
 
         public void SignInStaff(Store? store, Role role = Role.StoreStaff) => Who.Context = new UserContext(Guid.NewGuid(), Organization, store?.Id, role);
         public void SignInPartner(User partner) => Who.Context = new UserContext(partner.Id, Organization, partner.StoreId, Role.DeliveryPartner);
@@ -52,6 +59,7 @@ public sealed class DeliveryTests
 
         var clock = new TestClock(new DateTimeOffset(2026, 10, 12, 4, 0, 0, TimeSpan.Zero));
         var who = new FixedUser(null);
+        var alerts = new Alerts();
         return new Rig
         {
             Data = data,
@@ -64,7 +72,8 @@ public sealed class DeliveryTests
             Sam = Partner("Sam", "9000000002", stores[0]),
             OtherStorePartner = Partner("Omar", "9000000003", stores[1]),
             Customer = data.Users.First(user => user.Role == Role.Customer),
-            Service = new DeliveryService(data, who, clock)
+            Alerts = alerts,
+            Service = new DeliveryService(data, who, clock, alerts: alerts)
         };
     }
 
@@ -196,6 +205,21 @@ public sealed class DeliveryTests
 
         rig.SignInStaff(null, Role.Admin);
         Assert.DoesNotContain((await rig.Service.ListPartnersAsync(rig.A.Id)).Value!, item => item.Id == rig.OtherStorePartner.Id);
+    }
+
+    [Fact]
+    public async Task The_partner_is_alerted_once_when_given_an_order_and_not_when_refused()
+    {
+        var rig = Create();
+        var order = AddOrder(rig);
+
+        await Assign(rig, order, rig.OtherStorePartner);
+        Assert.Empty(rig.Alerts.Raised);
+        await Assign(rig, order, rig.Rina);
+        await Assign(rig, order, rig.Rina);
+        await Assign(rig, order, rig.Sam);
+
+        Assert.Equal([(rig.Rina.Id, order.OrderNumber), (rig.Sam.Id, order.OrderNumber)], rig.Alerts.Raised);
     }
 
     [Fact]
