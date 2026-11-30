@@ -111,6 +111,8 @@ Read only in `Development`, and only for accounts that have no password yet.
 | `Otp:CodeKey` (secret) | uses `Account:ResetCodeKey` | not needed | optional own value |
 | `Google:ClientIds` | none | optional | only with Google sign-in |
 | `Payments:Enabled`, `KeyId`, `KeySecret`, `WebhookSecret` | `false` | Razorpay test keys | test keys in UAT, live keys in production |
+| `Festivals:UpcomingDays` | `30` (1 to 180) | as is | as is |
+| `Festivals:PreviewDate` | empty | a date `yyyy-MM-dd` to see a festival early | UAT: allowed for testing; **refused in Production** |
 | `Orders:PlatformAdminCanOperate` | `false` | `true` to let the platform administrator act on orders | UAT: `true` (client decision); production: choose. The portal hides the buttons when off |
 | `Pricing:DeliveryFee`, `HandlingFee`, `FreeDeliveryThreshold` | 25, 5, 199 | as is | business values |
 | `RateLimits:Auth:*` | see `appsettings.json` | may be raised for testing | defaults |

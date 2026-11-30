@@ -96,6 +96,14 @@ public static class ApiServiceCollectionExtensions
         services.AddScoped<IActingOrganization, HttpContextActingOrganization>();
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options => ConfigureJwt(options, configuration, environment));
+        // The preview date is refused in Production, so a forgotten test setting cannot change what customers see.
+        services.AddSingleton(provider =>
+        {
+            var festivals = provider.GetRequiredService<IConfiguration>().GetSection(FestivalSettings.SectionName).Get<FestivalSettings>() ?? new FestivalSettings();
+            festivals.Validate(environment.IsProduction());
+            return festivals;
+        });
+        (configuration.GetSection(FestivalSettings.SectionName).Get<FestivalSettings>() ?? new FestivalSettings()).Validate(environment.IsProduction());
         // Read when first needed, so a server or a test can set it by configuration.
         services.AddSingleton(provider => provider.GetRequiredService<IConfiguration>().GetSection(OrderSettings.SectionName).Get<OrderSettings>() ?? new OrderSettings());
         services.AddOptions<Microsoft.AspNetCore.Authorization.AuthorizationOptions>().Configure<OrderSettings>((options, orders) =>

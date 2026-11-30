@@ -35,6 +35,7 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IPurchaseHistoryService, PurchaseHistoryService>();
         services.AddScoped<ICommissionService, CommissionService>();
         services.AddScoped<ICouponService, CouponService>();
+        services.AddScoped<IFestivalService, FestivalService>();
         services.AddScoped<IAdService, AdService>();
         services.AddScoped<IPortalAlertService, PortalAlertService>();
         services.AddScoped<IOrderIssueService, OrderIssueService>();
