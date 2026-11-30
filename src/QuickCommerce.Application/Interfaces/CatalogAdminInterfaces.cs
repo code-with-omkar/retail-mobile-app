@@ -40,6 +40,16 @@ public sealed record SaveVariantRequest(string Sku, string Label, decimal Price,
 
 public sealed record StockRowResponse(Guid ProductId, string ProductName, Guid VariantId, string VariantLabel, bool Carried, int Available, int ReorderThreshold, decimal? PriceOverride = null, decimal BasePrice = 0, decimal? Mrp = null);
 
+/// <summary>Which part of a store's stock list to read. <paramref name="Search"/> is part of the product name.</summary>
+public sealed record StockQuery(string? Search = null, bool CarriedOnly = false, int Page = 1, int PageSize = 20)
+{
+    public const int MaxPageSize = 100;
+    public StockQuery Clamped() => this with { Search = string.IsNullOrWhiteSpace(Search) ? null : Search.Trim(), Page = Math.Clamp(Page, 1, 100_000), PageSize = Math.Clamp(PageSize, 1, MaxPageSize) };
+}
+
+/// <summary>One page of the stock list. <paramref name="MatchingCount"/> and <paramref name="CarriedCount"/> follow the search, not the "carried only" choice.</summary>
+public sealed record StockPage(IReadOnlyList<StockRowResponse> Items, int TotalCount, int Page, int PageSize, int MatchingCount, int CarriedCount);
+
 /// <summary>Set whether the store carries a variant and how many it has. Not carried removes the stock row.</summary>
 public sealed record SetStockRequest(bool Carried, int Available, int ReorderThreshold = 5, decimal? PriceOverride = null);
 
@@ -70,6 +80,8 @@ public interface IStockService
 {
     /// <summary>Every active variant with this store's stock (Carried false = no stock row). Store staff always see their own store; an administrator names one.</summary>
     Task<CatalogAdminResult<IReadOnlyList<StockRowResponse>>> ListAsync(Guid? storeId, CancellationToken cancellationToken = default);
+    /// <summary>Like <see cref="ListAsync"/>, one page at a time.</summary>
+    Task<CatalogAdminResult<StockPage>> PageAsync(Guid? storeId, StockQuery query, CancellationToken cancellationToken = default);
     Task<CatalogAdminResult<StockRowResponse>> SetAsync(Guid? storeId, Guid variantId, SetStockRequest request, CancellationToken cancellationToken = default);
 }
 
@@ -117,5 +129,6 @@ public interface ICatalogAdminStore
 
     Task<Store?> GetStoreForStockAsync(Guid storeId, Guid organizationId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<StockRowResponse>> ListStockAsync(Guid storeId, CancellationToken cancellationToken = default);
+    Task<StockPage> PageStockAsync(Guid storeId, StockQuery query, CancellationToken cancellationToken = default);
     Task<StockRowResponse?> SetStockAsync(Guid storeId, Guid variantId, bool carried, int available, int reorderThreshold, decimal? priceOverride = null, CancellationToken cancellationToken = default);
 }

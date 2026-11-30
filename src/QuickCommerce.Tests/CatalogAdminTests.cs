@@ -525,6 +525,31 @@ public sealed class CatalogAdminTests
     }
 
     [Fact]
+    public async Task The_stock_list_comes_in_pages_that_follow_the_search_and_the_carried_choice()
+    {
+        var rig = Create();
+        rig.SignInStaff(rig.A);
+        var all = (await rig.Stock.ListAsync(null)).Value!;
+
+        var first = (await rig.Stock.PageAsync(null, new StockQuery(PageSize: 2))).Value!;
+        var second = (await rig.Stock.PageAsync(null, new StockQuery(Page: 2, PageSize: 2))).Value!;
+        Assert.Equal(all.Take(4).Select(row => row.VariantId), first.Items.Concat(second.Items).Select(row => row.VariantId));
+        Assert.Equal((all.Count, all.Count, all.Count(row => row.Carried)), (first.TotalCount, first.MatchingCount, first.CarriedCount));
+
+        var name = all[0].ProductName;
+        var found = (await rig.Stock.PageAsync(null, new StockQuery("  " + name.ToUpperInvariant() + " ", CarriedOnly: true, PageSize: 100))).Value!;
+        Assert.Equal(all.Where(row => row.Carried && row.ProductName.Contains(name, StringComparison.OrdinalIgnoreCase)).Select(row => row.VariantId), found.Items.Select(row => row.VariantId));
+        Assert.Equal(found.Items.Count, found.TotalCount);
+
+        // Silly paging values are brought into range.
+        var clamped = (await rig.Stock.PageAsync(null, new StockQuery(Page: -3, PageSize: 5000))).Value!;
+        Assert.Equal((1, StockQuery.MaxPageSize), (clamped.Page, clamped.PageSize));
+
+        rig.SignInStaff(null);
+        Assert.Equal(CatalogAdminStatus.Forbidden, (await rig.Stock.PageAsync(rig.A.Id, new StockQuery())).Status);
+    }
+
+    [Fact]
     public async Task The_stock_list_has_every_active_size_with_not_carried_ones_at_zero()
     {
         var rig = Create();
@@ -818,6 +843,13 @@ public sealed class CatalogAdminEfIntegrationTests
                 var store = new EfCatalogAdminStore(db);
                 Assert.Equal(9, (await store.ListStockAsync(world.Store.Id)).Single(row => row.VariantId == variant.Id).Available);
                 Assert.False((await store.ListStockAsync(other.Id)).Single(row => row.VariantId == variant.Id).Carried);
+                var named = (await store.ListStockAsync(world.Store.Id)).Single(row => row.VariantId == variant.Id).ProductName;
+                var page = await store.PageStockAsync(world.Store.Id, new StockQuery(named, CarriedOnly: true, PageSize: 100));
+                Assert.Equal(9, page.Items.Single(row => row.VariantId == variant.Id).Available);
+                Assert.Equal((page.Items.Count, page.Items.Count), (page.TotalCount, page.CarriedCount));
+                var elsewhere = await store.PageStockAsync(other.Id, new StockQuery(named, PageSize: 1));
+                Assert.True(elsewhere.MatchingCount >= 1 && elsewhere.Items.Count == 1);
+                Assert.Empty((await store.PageStockAsync(other.Id, new StockQuery(named, CarriedOnly: true, Page: 2, PageSize: 100))).Items);
                 await store.SetStockAsync(world.Store.Id, variant.Id, true, 14, 2);
                 Assert.Null(await store.SetStockAsync(world.Store.Id, Guid.NewGuid(), true, 1, 1));
                 await store.SetStockAsync(world.Store.Id, variant.Id, false, 0, 5);

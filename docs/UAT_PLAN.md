@@ -53,7 +53,7 @@ Total: **10 days**.
 |---|---|---|
 | S1 | **Done:** new-order sound and banner in the portal (switch in the header); order screens fit phones and tablets | 1.5 |
 | S2 | **Done** (live checks DP1 to DP5 in `docs/test-cases.md` to be ticked): Delivery partners: clear message when a store has none; allow more than one store | 1 |
-| S3 | Pages for the Stock list | 0.5 |
+| S3 | **Done** (live checks SK1 to SK4 in `docs/test-cases.md` to be ticked): Pages for the Stock list | 0.5 |
 | S4 | Reports error when no dates are given | 0.5 |
 | S5 | App icon, splash screen, version number | 0.5 (+ artwork) |
 | S6 | Crash reporting for both apps | 0.5 |

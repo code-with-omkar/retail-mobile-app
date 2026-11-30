@@ -1505,6 +1505,15 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
         }
     }
 
+    async Task<StockPage> ICatalogAdminStore.PageStockAsync(Guid storeId, StockQuery query, CancellationToken cancellationToken)
+    {
+        var all = await ((ICatalogAdminStore)this).ListStockAsync(storeId, cancellationToken);
+        var matching = all.Where(row => query.Search is null || row.ProductName.Contains(query.Search, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var carried = matching.Where(row => row.Carried).ToArray();
+        var chosen = query.CarriedOnly ? carried : matching;
+        return new StockPage(chosen.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToArray(), chosen.Length, query.Page, query.PageSize, matching.Length, carried.Length);
+    }
+
     Task<IReadOnlyList<StockRowResponse>> ICatalogAdminStore.ListStockAsync(Guid storeId, CancellationToken cancellationToken)
     {
         lock (SyncRoot)

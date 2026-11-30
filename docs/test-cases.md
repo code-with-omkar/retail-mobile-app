@@ -514,3 +514,14 @@ Set-up: administrator and store staff in the portal; two stores; one delivery pa
 | DP3 | Give both orders; open the delivery app. | Both listed, each naming its own store to pick up from; both can be delivered. | ☐ | |
 | DP4 | Users: untick the second store; try the partner for that store's orders. | Not offered any more; orders already given stay with the partner. | ☐ | |
 | DP5 | Make an order Ready in a store with no partner. | "No delivery partner serves this store..." instead of an empty list; Complete still works. | ☐ | |
+
+## Stock list pages (30 November)
+
+Set-up: administrator and a store manager in the portal; a store carrying more than 20 product sizes.
+
+| ID | Steps | Expected | Pass | Note |
+| --- | --- | --- | --- | --- |
+| SK1 | Open Stock; move between pages; change the rows per page. | 20 rows at first, "Showing 1-20 of ..."; each page comes quickly. | ☐ | |
+| SK2 | Search part of a product name; turn on "Only what we sell". | Results from all pages, starting at page 1; "Nothing matches." when there is none. | ☐ | |
+| SK3 | Change a quantity, do not save, go to page 2 and back. | The typed value is still there, marked, with "1 change is not saved". Save clears the note. | ☐ | |
+| SK4 | Change the store (administrator or manager of two stores). | The other store's figures from page 1; saving changes only that store. | ☐ | |

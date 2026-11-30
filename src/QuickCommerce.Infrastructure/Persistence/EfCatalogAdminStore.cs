@@ -278,6 +278,38 @@ public sealed class EfCatalogAdminStore(QuickCommerceDbContext db) : ICatalogAdm
         return rows.Select(row => new StockRowResponse(row.product.Id, row.product.Name, row.variant.Id, row.variant.Label, row.stock is not null, row.stock?.AvailableQuantity ?? 0, row.stock?.ReorderThreshold ?? 5, row.stock?.PriceOverride, row.variant.Price, row.variant.Mrp)).ToArray();
     }
 
+    public async Task<StockPage> PageStockAsync(Guid storeId, StockQuery query, CancellationToken cancellationToken = default)
+    {
+        var products = db.Products.AsNoTracking().Where(product => product.IsActive);
+        if (query.Search is { } search)
+        {
+            products = products.Where(product => product.Name.Contains(search));
+        }
+
+        var matching = db.ProductVariants.AsNoTracking()
+            .Where(variant => variant.IsActive)
+            .Join(products, variant => variant.ProductId, product => product.Id, (variant, product) => new { variant, product });
+        var carried = matching.Where(row => db.StoreVariantInventory.Any(stock => stock.StoreId == storeId && stock.VariantId == row.variant.Id));
+        var matchingCount = await matching.CountAsync(cancellationToken);
+        var carriedCount = await carried.CountAsync(cancellationToken);
+
+        var rows = await (query.CarriedOnly ? carried : matching)
+            .OrderBy(row => row.product.Name).ThenBy(row => row.variant.SortOrder).ThenBy(row => row.variant.Id)
+            .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)
+            .ToListAsync(cancellationToken);
+        var ids = rows.Select(row => row.variant.Id).ToArray();
+        var stockRows = await db.StoreVariantInventory.AsNoTracking()
+            .Where(stock => stock.StoreId == storeId && ids.Contains(stock.VariantId))
+            .ToDictionaryAsync(stock => stock.VariantId, cancellationToken);
+
+        var items = rows.Select(row =>
+        {
+            var stock = stockRows.GetValueOrDefault(row.variant.Id);
+            return new StockRowResponse(row.product.Id, row.product.Name, row.variant.Id, row.variant.Label, stock is not null, stock?.AvailableQuantity ?? 0, stock?.ReorderThreshold ?? 5, stock?.PriceOverride, row.variant.Price, row.variant.Mrp);
+        }).ToArray();
+        return new StockPage(items, query.CarriedOnly ? carriedCount : matchingCount, query.Page, query.PageSize, matchingCount, carriedCount);
+    }
+
     public async Task<StockRowResponse?> SetStockAsync(Guid storeId, Guid variantId, bool carried, int available, int reorderThreshold, decimal? priceOverride = null, CancellationToken cancellationToken = default)
     {
         for (var attempt = 1; ; attempt++)

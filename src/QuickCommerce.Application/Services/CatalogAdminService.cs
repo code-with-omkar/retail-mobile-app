@@ -351,6 +351,14 @@ public sealed class StockService(ICatalogAdminStore store, ICurrentUserContextRe
             : CatalogAdminResult<IReadOnlyList<StockRowResponse>>.Ok(await store.ListStockAsync(scope.StoreId.Value, cancellationToken));
     }
 
+    public async Task<CatalogAdminResult<StockPage>> PageAsync(Guid? storeId, StockQuery query, CancellationToken cancellationToken = default)
+    {
+        var scope = await ScopeAsync(storeId, cancellationToken);
+        return scope.StoreId is null
+            ? CatalogAdminResult<StockPage>.Fail(scope.Status, scope.Message!)
+            : CatalogAdminResult<StockPage>.Ok(await store.PageStockAsync(scope.StoreId.Value, query.Clamped(), cancellationToken));
+    }
+
     public async Task<CatalogAdminResult<StockRowResponse>> SetAsync(Guid? storeId, Guid variantId, SetStockRequest request, CancellationToken cancellationToken = default)
     {
         var scope = await ScopeAsync(storeId, cancellationToken);
