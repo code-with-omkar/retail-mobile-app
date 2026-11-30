@@ -295,8 +295,8 @@ export class UserMasterComponent implements OnInit {
       email: values.email.trim(),
       organizationId: values.organizationId,
       storeId: values.storeId || undefined,
-      // Only store staff have the list of stores; anyone else is assigned to the primary store alone.
-      storeIds: values.role === Role.StoreStaff ? values.storeIds : values.storeId ? [values.storeId] : [],
+      // Store staff and delivery partners can have several stores; anyone else is assigned to the primary store alone.
+      storeIds: this.hasStoreList(values.role) ? this.selectedStores() : values.storeId ? [values.storeId] : [],
       role: values.role,
       staffCategory: values.role === Role.StoreStaff ? values.staffCategory ?? undefined : undefined,
       status: values.status,
@@ -369,14 +369,27 @@ export class UserMasterComponent implements OnInit {
     this.loadStores(value);
   }
 
+  hasStoreList(role: string): boolean {
+    return role === Role.StoreStaff || role === Role.DeliveryPartner;
+  }
+
+  /** The ticked stores; the primary store is always one of them. */
+  private selectedStores(): string[] {
+    const { storeId, storeIds } = this.form.getRawValue();
+    const ticked = storeIds ?? [];
+    return storeId && !ticked.includes(storeId) ? [storeId, ...ticked] : ticked;
+  }
+
+  /** Unticking the primary store makes the first one left the primary. */
   toggleStore(storeId: string): void {
-    const selected = this.form.controls.storeIds.value ?? [];
+    const selected = this.selectedStores();
     const next = selected.includes(storeId) ? selected.filter(id => id !== storeId) : [...selected, storeId];
-    this.form.patchValue({ storeIds: next, storeId: next[0] ?? '' });
+    const primary = this.form.controls.storeId.value;
+    this.form.patchValue({ storeIds: next, storeId: next.includes(primary) ? primary : next[0] ?? '' });
   }
 
   isStoreSelected(storeId: string): boolean {
-    return (this.form.controls.storeIds.value ?? []).includes(storeId);
+    return this.selectedStores().includes(storeId);
   }
 
   togglePermission(permissionCode: string): void {
@@ -486,6 +499,12 @@ export class UserMasterComponent implements OnInit {
   getOrganizationName(organizationId: string): string {
     const organization = this.organizations().find(item => item.id === organizationId);
     return organization?.name ?? '—';
+  }
+
+  /** The primary store, and how many others the person also has. */
+  storeSummary(user: User): string {
+    const others = this.hasStoreList(user.role) ? (user.storeIds ?? []).filter(id => id !== user.storeId).length : 0;
+    return this.getStoreName(user.storeId) + (others ? ` +${others} more` : '');
   }
 
   getStoreName(storeId?: string): string {

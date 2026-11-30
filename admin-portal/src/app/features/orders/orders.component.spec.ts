@@ -132,6 +132,26 @@ describe('OrdersComponent', () => {
     expect(f.componentInstance.busyId()).toBeNull();
   });
 
+  it('says when a store has no delivery partner instead of showing an empty list', async () => {
+    const f = await open(apiWith({ get: { '/orders/paged': [order({ status: 3 })], '/delivery/partners': [] } }));
+
+    expect(text(f)).toContain('No delivery partner serves this store.');
+    expect((f.nativeElement as HTMLElement).querySelector('select.pick')).toBeNull();
+  });
+
+  it('says when the delivery partners could not be loaded, and tries again', async () => {
+    const routes = { get: { '/orders/paged': [order({ status: 3 })], '/delivery/partners': new Error('Down') as unknown } };
+    const f = await open(apiWith(routes));
+    expect(text(f)).toContain('Could not load the delivery partners.');
+
+    routes.get['/delivery/partners'] = [{ id: 'd1', name: 'Rina', activeDeliveries: 0 }];
+    f.componentInstance.retryPartners(f.componentInstance.orders()[0]);
+    f.detectChanges();
+
+    expect(text(f)).not.toContain('Could not load');
+    expect(text(f)).toContain('Rina (0)');
+  });
+
   it('for a Ready order it loads that store\'s delivery partners, and Give needs one chosen', async () => {
     const api = apiWith({ get: { '/orders/paged': [order({ status: 3 })], '/delivery/partners': [{ id: 'd1', name: 'Rina', activeDeliveries: 1 }] }, post: { '/operations/orders/o1/assign': {} } });
     const f = await open(api);

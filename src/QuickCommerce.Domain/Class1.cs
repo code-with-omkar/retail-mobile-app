@@ -145,6 +145,10 @@ public sealed class User
 	public Customer? Customer { get; set; }
 	public List<UserRole> UserRoles { get; set; } = [];
 	public List<UserStoreAssignment> StoreAssignments { get; set; } = [];
+
+	/// <summary>Whether this person works for a store: their primary store, or one assigned to them that is in effect at <paramref name="now"/>.</summary>
+	public bool ServesStore(Guid storeId, DateTime now) => StoreId == storeId ||
+		StoreAssignments.Any(row => row.StoreId == storeId && row.IsActive && row.EffectiveFrom <= now && (row.EffectiveTo == null || row.EffectiveTo > now));
 	public UserCredential? Credential { get; set; }
 	public List<RefreshToken> RefreshTokens { get; set; } = [];
 }

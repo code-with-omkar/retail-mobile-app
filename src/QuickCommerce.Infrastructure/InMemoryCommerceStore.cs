@@ -1181,7 +1181,7 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
     {
         lock (SyncRoot)
         {
-            return Task.FromResult<IReadOnlyList<User>>(Users.Where(user => user.Role == Role.DeliveryPartner && user.IsActive && user.OrganizationId == organizationId && user.StoreId == storeId).ToArray());
+            return Task.FromResult<IReadOnlyList<User>>(Users.Where(user => user.Role == Role.DeliveryPartner && user.IsActive && user.OrganizationId == organizationId && user.ServesStore(storeId, DateTime.UtcNow)).ToArray());
         }
     }
 
@@ -1207,7 +1207,7 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
                 return Task.FromResult(new DeliveryChange(DeliveryChangeStatus.NotFound));
             }
 
-            var partnerOk = Users.Any(user => user.Id == partnerId && user.Role == Role.DeliveryPartner && user.IsActive && user.OrganizationId == organizationId && user.StoreId == order.StoreId);
+            var partnerOk = Users.Any(user => user.Id == partnerId && user.Role == Role.DeliveryPartner && user.IsActive && user.OrganizationId == organizationId && user.ServesStore(order.StoreId, DateTime.UtcNow));
             return Task.FromResult(partnerOk ? new DeliveryChange(DeliveryRules.Assign(order, partnerId, otp, now), order) : new DeliveryChange(DeliveryChangeStatus.PartnerInvalid));
         }
     }

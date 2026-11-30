@@ -36,9 +36,15 @@ public sealed class EfDeliveryStore(QuickCommerceDbContext db) : IDeliveryStore
         db.Users.AsNoTracking().FirstOrDefaultAsync(user => user.Id == userId && user.Role == Role.DeliveryPartner, cancellationToken);
 
     public async Task<IReadOnlyList<User>> ListPartnersAsync(Guid organizationId, Guid storeId, CancellationToken cancellationToken = default) =>
-        await db.Users.AsNoTracking()
-            .Where(user => user.Role == Role.DeliveryPartner && user.IsActive && user.OrganizationId == organizationId && user.StoreId == storeId)
-            .ToListAsync(cancellationToken);
+        await PartnersOf(organizationId, storeId).ToListAsync(cancellationToken);
+
+    /// <summary>The active partners who serve a store: it is their primary store, or one assigned to them now (the same rule as <see cref="User.ServesStore"/>).</summary>
+    private IQueryable<User> PartnersOf(Guid organizationId, Guid storeId)
+    {
+        var now = DateTime.UtcNow;
+        return db.Users.AsNoTracking().Where(user => user.Role == Role.DeliveryPartner && user.IsActive && user.OrganizationId == organizationId &&
+            (user.StoreId == storeId || user.StoreAssignments.Any(row => row.StoreId == storeId && row.IsActive && row.EffectiveFrom <= now && (row.EffectiveTo == null || row.EffectiveTo > now))));
+    }
 
     public async Task<IReadOnlyDictionary<Guid, int>> CountActiveAsync(IReadOnlyCollection<Guid> partnerIds, CancellationToken cancellationToken = default) =>
         await db.Orders.AsNoTracking()
@@ -59,7 +65,7 @@ public sealed class EfDeliveryStore(QuickCommerceDbContext db) : IDeliveryStore
             return new DeliveryChange(DeliveryChangeStatus.NotFound);
         }
 
-        var partnerOk = await db.Users.AnyAsync(user => user.Id == partnerId && user.Role == Role.DeliveryPartner && user.IsActive && user.OrganizationId == organizationId && user.StoreId == order.StoreId, cancellationToken);
+        var partnerOk = await PartnersOf(organizationId, order.StoreId).AnyAsync(user => user.Id == partnerId, cancellationToken);
         if (!partnerOk)
         {
             return new DeliveryChange(DeliveryChangeStatus.PartnerInvalid);

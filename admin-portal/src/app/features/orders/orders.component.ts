@@ -85,7 +85,9 @@ export function keepActive<T extends { id: string }>(shown: T[], fresh: T[], act
               <button *ngFor="let step of stepsFor(order)" type="button" class="act" [class.danger]="step.danger" [disabled]="busyId() === order.id" (click)="change(order, step)">{{ step.label }}</button>
               <button type="button" class="act ghost" *ngIf="order.status === 'Accepted' || order.status === 'Preparing'" [disabled]="busyId() === order.id" (click)="openChange(order)">Change items</button>
               <button type="button" class="act danger" *ngIf="canCancel(order)" [disabled]="busyId() === order.id" (click)="openCancel(order)">Cancel order</button>
-            <ng-container *ngIf="order.status === 'Ready'">
+            <small class="note nopartner" role="status" *ngIf="order.status === 'Ready' && hasNoPartner(order)">No delivery partner serves this store. An administrator can add one under Users.</small>
+              <small class="note nopartner" role="alert" *ngIf="order.status === 'Ready' && partnersFailed()[order.storeId]">Could not load the delivery partners. <button type="button" class="act ghost" (click)="retryPartners(order)">Try again</button></small>
+            <ng-container *ngIf="order.status === 'Ready' && !hasNoPartner(order) && !partnersFailed()[order.storeId]">
                 <select class="pick" [attr.aria-label]="'Delivery partner for ' + order.orderNumber" [ngModel]="picked()[order.id] ?? order.deliveryPartnerId ?? ''" (ngModelChange)="pick(order.id, $event)">
                   <option value="">Delivery partner</option>
                   <option *ngFor="let p of partnersOf(order)" [value]="p.id">{{ p.name }} ({{ p.activeDeliveries }})</option>
@@ -180,6 +182,7 @@ export function keepActive<T extends { id: string }>(shown: T[], fresh: T[], act
     .act.danger{background:#FDECEA;border-color:#F5C6C0;color:#9B2414}
     .act:disabled{opacity:.45;cursor:default}
     .pick{max-width:180px}
+    .nopartner{flex-basis:100%}
     .hint{margin:0;font-size:12px;color:var(--muted)}
     .line{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}
     .line>span:first-child{flex:1;min-width:160px}
@@ -221,6 +224,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
   readonly notice = signal<string | null>(null);
   readonly busyId = signal<string | null>(null);
   readonly partners = signal<Record<string, Partner[]>>({});
+  readonly partnersFailed = signal<Record<string, boolean>>({});
   readonly picked = signal<Record<string, string>>({});
   /** The order just acted on, marked in the list. */
   readonly changedId = signal<string | null>(null);
@@ -242,6 +246,9 @@ export class OrdersComponent implements OnInit, OnDestroy {
   }
 
   partnersOf(order: AdminOrder) { return this.partners()[order.storeId] ?? []; }
+  /** The server answered, and nobody delivers for this store. */
+  hasNoPartner(order: AdminOrder) { return this.partners()[order.storeId]?.length === 0; }
+  retryPartners(order: AdminOrder) { this.loadPartner(order.storeId); }
   pick(orderId: string, partnerId: string) { this.picked.set({ ...this.picked(), [orderId]: partnerId }); this.changedId.set(orderId); }
 
   assign(order: AdminOrder) {
@@ -262,9 +269,14 @@ export class OrdersComponent implements OnInit, OnDestroy {
   }
 
   private loadPartners(orders: AdminOrder[]) {
-    for (const storeId of new Set(orders.filter(o => o.status === 'Ready').map(o => o.storeId))) {
-      this.api.get<Partner[]>('/delivery/partners', { params: { storeId } }).subscribe({ next: r => this.partners.set({ ...this.partners(), [storeId]: r.data ?? [] }), error: () => {} });
-    }
+    for (const storeId of new Set(orders.filter(o => o.status === 'Ready').map(o => o.storeId))) this.loadPartner(storeId);
+  }
+
+  private loadPartner(storeId: string) {
+    this.api.get<Partner[]>('/delivery/partners', { params: { storeId } }).subscribe({
+      next: r => { this.partners.set({ ...this.partners(), [storeId]: r.data ?? [] }); this.partnersFailed.set({ ...this.partnersFailed(), [storeId]: false }); },
+      error: () => this.partnersFailed.set({ ...this.partnersFailed(), [storeId]: true }),
+    });
   }
 
   /** Still being handled, so what the customer wants for a missing item still matters. */

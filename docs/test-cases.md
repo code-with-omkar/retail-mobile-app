@@ -502,3 +502,15 @@ Set-up: administrator in the portal; a store manager and a store employee; the c
 | FV15 | Phone: open the offer, add a product, place a cash order (during the offer). | Festival card and product tag; the discounted price is charged. | ☐ | |
 | FV16 | Switch the festival off. | Home returns to normal on the next open; the offer keeps its discount with a plain card. | ☐ | |
 | FV17 | After the festival's last day (preview a later date, and wait for the offer's end). | No festival on Home; the discount has ended. | ☐ | |
+
+## Delivery partners and stores (30 November)
+
+Set-up: administrator and store staff in the portal; two stores; one delivery partner; the delivery app on a phone.
+
+| ID | Steps | Expected | Pass | Note |
+| --- | --- | --- | --- | --- |
+| DP1 | Portal, Users: edit the delivery partner, tick a second store, save. | The list shows the primary store and "+1 more". | ☐ | |
+| DP2 | Orders: mark one order Ready in each of the two stores; open the partner list of each. | The partner is offered for both. | ☐ | |
+| DP3 | Give both orders; open the delivery app. | Both listed, each naming its own store to pick up from; both can be delivered. | ☐ | |
+| DP4 | Users: untick the second store; try the partner for that store's orders. | Not offered any more; orders already given stay with the partner. | ☐ | |
+| DP5 | Make an order Ready in a store with no partner. | "No delivery partner serves this store..." instead of an empty list; Complete still works. | ☐ | |

@@ -207,6 +207,21 @@ describe('UserMasterComponent', () => {
     expect(c.form.controls.storeId.value).toBe('');
   });
 
+  it('a delivery partner can have several stores, the primary one always among them', () => {
+    const { c, svc } = open();
+    c.openCreateForm();
+    validForm(c);
+    c.form.patchValue({ role: Role.DeliveryPartner, storeId: 's1' });
+    expect(c.isStoreSelected('s1')).toBe(true);
+
+    c.toggleStore('s2');
+    expect(c.form.controls.storeId.value).toBe('s1');
+
+    c.saveUser();
+    expect(svc.createUser).toHaveBeenCalledWith(expect.objectContaining({ storeId: 's1', storeIds: ['s1', 's2'] }));
+    expect(c.storeSummary(user({ role: Role.DeliveryPartner, storeIds: ['s1', 's2'] }) as never)).toContain('+1 more');
+  });
+
   it('permissions can be ticked and unticked', () => {
     const { c } = open();
     c.openCreateForm();

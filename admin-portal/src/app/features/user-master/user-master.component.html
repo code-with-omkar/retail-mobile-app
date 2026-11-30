@@ -18,7 +18,7 @@
           <div><strong>{{ user.firstName }} {{ user.lastName }}</strong><small>{{ user.email }}</small></div>
         </div>
       </ng-template>
-      <ng-template appCell="org" let-user>{{ getOrganizationName(user.organizationId) }}<small>{{ getStoreName(user.storeId) }}</small></ng-template>
+      <ng-template appCell="org" let-user>{{ getOrganizationName(user.organizationId) }}<small>{{ storeSummary(user) }}</small></ng-template>
       <ng-template appCell="role" let-user><span class="chip">{{ roleLabel(user.role) }}</span></ng-template>
       <ng-template appCell="status" let-user><span class="chip" [class.on]="isActive(user)" [class.off]="!isActive(user)">{{ user.status }}</span></ng-template>
       <ng-template appCell="actions" let-user>
@@ -112,9 +112,9 @@
         </div>
       </section>
 
-      <section class="section" *ngIf="form.controls.role.value === 'StoreStaff'">
+      <section class="section" *ngIf="hasStoreList(form.controls.role.value)">
         <h4 class="section-head green"><span class="num">3</span>Store assignments</h4>
-        <small class="muted">A store manager sees and works on the orders of every store ticked here. A store employee works on the primary store only.</small>
+        <small class="muted">{{ form.controls.role.value === 'DeliveryPartner' ? 'The delivery partner can be given orders from every store ticked here.' : 'A store manager sees and works on the orders of every store ticked here. A store employee works on the primary store only.' }}</small>
         <div class="assignment-list" *ngIf="stores().length; else noStores">
           <label class="assignment-item" *ngFor="let store of stores()" [class.selected]="isStoreSelected(store.id)">
             <input type="checkbox" [checked]="isStoreSelected(store.id)" (change)="toggleStore(store.id)" />
@@ -125,7 +125,7 @@
       </section>
 
       <section class="section">
-        <h4 class="section-head lavender"><span class="num">{{ form.controls.role.value === 'StoreStaff' ? 4 : 3 }}</span>Permissions from role <em>{{ effectiveRolePermissions().length }}</em></h4>
+        <h4 class="section-head lavender"><span class="num">{{ hasStoreList(form.controls.role.value) ? 4 : 3 }}</span>Permissions from role <em>{{ effectiveRolePermissions().length }}</em></h4>
         <div class="permissions-list" *ngIf="effectiveRolePermissions().length; else noPerms">
           <div class="permission-item" *ngFor="let permission of effectiveRolePermissions()" [style.background]="permAccent(permission).tint">
             <span class="tick" [style.background]="permAccent(permission).solid">✓</span>

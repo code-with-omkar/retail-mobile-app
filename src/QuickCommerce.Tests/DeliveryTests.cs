@@ -174,6 +174,31 @@ public sealed class DeliveryTests
     }
 
     [Fact]
+    public async Task A_partner_assigned_to_a_second_store_serves_both_while_the_assignment_is_in_effect()
+    {
+        var rig = Create();
+        var assignment = new UserStoreAssignment { UserId = rig.OtherStorePartner.Id, StoreId = rig.A.Id, EffectiveFrom = DateTime.UtcNow.AddDays(-1) };
+        rig.OtherStorePartner.StoreAssignments.Add(assignment);
+        rig.SignInStaff(null, Role.Admin);
+
+        foreach (var store in new[] { rig.A, rig.B })
+        {
+            Assert.Contains((await rig.Service.ListPartnersAsync(store.Id)).Value!, item => item.Id == rig.OtherStorePartner.Id);
+        }
+
+        Assert.Equal(DeliveryResultStatus.Succeeded, (await Assign(rig, AddOrder(rig), rig.OtherStorePartner)).Status);
+
+        foreach (var end in new Action[] { () => assignment.IsActive = false, () => (assignment.IsActive, assignment.EffectiveTo) = (true, DateTime.UtcNow.AddHours(-1)), () => (assignment.EffectiveTo, assignment.EffectiveFrom) = (null, DateTime.UtcNow.AddDays(1)) })
+        {
+            end();
+            Assert.Equal(DeliveryResultStatus.Invalid, (await Assign(rig, AddOrder(rig), rig.OtherStorePartner)).Status);
+        }
+
+        rig.SignInStaff(null, Role.Admin);
+        Assert.DoesNotContain((await rig.Service.ListPartnersAsync(rig.A.Id)).Value!, item => item.Id == rig.OtherStorePartner.Id);
+    }
+
+    [Fact]
     public async Task Staff_of_another_store_cannot_give_the_order_but_an_administrator_can()
     {
         var rig = Create();
@@ -595,6 +620,41 @@ public sealed class DeliveryEfIntegrationTests
             Assert.Equal([OrderStatus.Ready, OrderStatus.OutForDelivery, OrderStatus.Delivered], saved.StatusHistory.OrderBy(item => item.ChangedAt).Select(item => item.Status));
             var types = await verify.Notifications.AsNoTracking().Where(note => note.OrderId == order.Id).Select(note => note.Type).ToListAsync();
             Assert.Equal(new[] { NotificationTypes.OrderDelivered }, types); // only the delivery rings the bell; pickup updates the timeline
+        }
+        finally
+        {
+            await CleanAsync(world, partner);
+        }
+    }
+
+    [Fact]
+    public async Task The_database_finds_a_partner_by_an_assigned_store_too()
+    {
+        if (ConnectionString is null)
+        {
+            return;
+        }
+
+        await using var world = await CheckoutEfIntegrationTests.World.CreateAsync(customers: 1, stock: 5);
+        var (partner, order) = await SeedAsync(world);
+        try
+        {
+            // No primary store: only the assignment ties the partner to this one.
+            await using (var db = world.Db())
+            {
+                await db.Users.Where(user => user.Id == partner.Id).ExecuteUpdateAsync(set => set.SetProperty(user => user.StoreId, (Guid?)null));
+                Assert.Empty(await new EfDeliveryStore(db).ListPartnersAsync(partner.OrganizationId, world.Store.Id));
+                Assert.Equal(DeliveryChangeStatus.PartnerInvalid, (await AssignAsync(world, order, partner)).Status);
+                db.UserStoreAssignments.Add(new UserStoreAssignment { UserId = partner.Id, StoreId = world.Store.Id, EffectiveFrom = DateTime.UtcNow.AddMinutes(-1) });
+                await db.SaveChangesAsync();
+            }
+
+            await using (var db = world.Db())
+            {
+                Assert.Equal(partner.Id, (await new EfDeliveryStore(db).ListPartnersAsync(partner.OrganizationId, world.Store.Id)).Single().Id);
+            }
+
+            Assert.Equal(DeliveryChangeStatus.Succeeded, (await AssignAsync(world, order, partner)).Status);
         }
         finally
         {
