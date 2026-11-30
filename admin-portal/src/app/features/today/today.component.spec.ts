@@ -112,4 +112,32 @@ describe('TodayComponent', () => {
     vi.advanceTimersByTime(60000);
     expect(api.get.mock.calls.filter(x => x[0] === '/store-today')).toHaveLength(0);
   });
+
+  it('with more than ten stores the busiest are on the row and the rest are found by searching', () => {
+    const many = Array.from({ length: 12 }, (_, n) => ({ id: 'm' + n, name: 'Store ' + String(n).padStart(2, '0'), isActive: true }));
+    // two busy stores late in the alphabet, and several more so that one with orders is left off the row
+    const counts = [11, 10, 9, 8, 7, 6, 5].map((n, i) => ({ id: 'm' + n, count: 7 - i }));
+    const { f, c } = open(Role.Admin, url => of({ success: true, data: url === '/stores' ? many : url === '/orders/paged' ? { stores: counts } : summary() }));
+    const el = f.nativeElement as HTMLElement;
+
+    expect(c.row().map(s => s.id)).toEqual(['m11', 'm10', 'm9', 'm8', 'm7']);
+    expect(c.storeId).toBe('m11');
+    expect(c.hiddenOpen()).toBe(3);
+    expect(el.querySelector('.store.more')!.textContent).toContain('All stores (12)');
+
+    (el.querySelector('.store.more') as HTMLButtonElement).click();
+    c.search.set('store 02');
+    expect(c.listed().map(s => s.id)).toEqual(['m2']);
+
+    c.pick('m2');
+    expect(c.listOpen()).toBe(false);
+    expect(c.row().map(s => s.id)).toContain('m2');
+    expect(c.row()).toHaveLength(5);
+  });
+
+  it('with ten stores or fewer every one is shown and there is no extra button', () => {
+    const { f, c } = open(Role.Admin, answer());
+    expect(c.row()).toHaveLength(c.stores().length);
+    expect((f.nativeElement as HTMLElement).querySelector('.store.more')).toBeNull();
+  });
 });

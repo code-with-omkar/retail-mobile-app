@@ -5,7 +5,7 @@ using QuickCommerce.Application.Interfaces;
 
 namespace QuickCommerce.Api.Controllers;
 
-/// <summary>Problems customers report after delivery, and the store's decision.</summary>
+/// <summary>Problems customers report after delivery, and the store's decision. The service lets only store staff and administrators see or decide them.</summary>
 [ApiController]
 public sealed class OrderIssuesController(IOrderIssueService issues) : ControllerBase
 {
@@ -18,15 +18,15 @@ public sealed class OrderIssuesController(IOrderIssueService issues) : Controlle
     public async Task<IActionResult> Report(Guid orderId, ReportIssueRequest request, CancellationToken cancellationToken) => Respond(await issues.ReportAsync(orderId, request, cancellationToken));
 
     [HttpGet("api/issues")]
-    [Authorize(Policy = SecurityPolicies.StoreOrderOperations)]
+    [Authorize]
     public async Task<IActionResult> List(CancellationToken cancellationToken) => Respond(await issues.ListAsync(cancellationToken));
 
     [HttpPost("api/issues/{id:guid}/decide")]
-    [Authorize(Policy = SecurityPolicies.StoreOrderOperations)]
+    [Authorize]
     public async Task<IActionResult> Decide(Guid id, DecideIssueRequest request, CancellationToken cancellationToken) => Respond(await issues.DecideAsync(id, request, cancellationToken));
 
     [HttpPost("api/issues/{id:guid}/cash-paid")]
-    [Authorize(Policy = SecurityPolicies.StoreOrderOperations)]
+    [Authorize]
     public async Task<IActionResult> CashPaid(Guid id, CancellationToken cancellationToken) => Respond(await issues.MarkCashPaidAsync(id, cancellationToken));
 
     private IActionResult Respond<T>(IssueResult<T> result)

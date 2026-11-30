@@ -122,7 +122,7 @@ export function decorate(root: HTMLElement) {
     else unmark(badge);
   });
   root.querySelectorAll<HTMLElement>(CARDS).forEach(card => {
-    if (card.closest('app-side-panel, app-phone-preview') || card.querySelector(':scope > .card-tools')) return;
+    if (card.closest('app-side-panel, app-phone-preview, app-role-master, app-permission-master') || card.querySelector(':scope > .card-tools')) return;
     const tools = card.ownerDocument.createElement('span');
     tools.className = 'card-tools';
     card.classList.add('has-tools');

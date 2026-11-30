@@ -1,9 +1,7 @@
 import { LoaderComponent } from '../../shared/components/loader/loader.component';
-import { FilterLayoutComponent } from '../../shared/components/filter-layout/filter-layout.component';
-import { FilterGroup, Selection, cached, filterState } from '../../shared/components/filter-layout/filter-state';
+import { filterState } from '../../shared/components/filter-layout/filter-state';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { storeChoices } from '../../shared/utils/stores';
 import { ApiService } from '../../core/services/api.service';
@@ -24,7 +22,7 @@ interface Summary { storeId: string; storeName: string; asOf: string; counts: Co
 @Component({
   selector: 'app-today',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, FilterLayoutComponent, LoaderComponent],
+  imports: [CommonModule, RouterLink, LoaderComponent],
   template: `
     <section class="page">
       <div class="head">
@@ -34,10 +32,26 @@ interface Summary { storeId: string; storeName: string; asOf: string; counts: Co
         </div>
       </div>
 
-      <app-filter-layout *ngIf="canChooseStore(); else body" [groups]="panel().groups" [selected]="panel().selected" (selectedChange)="onFilters($event)" (cleared)="clearFilters()">
-        <ng-container *ngTemplateOutlet="body"></ng-container>
-      </app-filter-layout>
-      <ng-template #body>
+      <div class="stores" *ngIf="canChooseStore()" role="group" aria-label="Choose a store">
+        <button type="button" class="store" *ngFor="let st of row(); trackBy: byId" [class.on]="st.id === storeId" [attr.aria-pressed]="st.id === storeId" (click)="pick(st.id)">
+          <i [style.--ic]="icon('pin')" aria-hidden="true"></i>{{ st.name }}
+          <b *ngIf="waiting()[st.id]" [attr.title]="waiting()[st.id] + ' open orders'">{{ waiting()[st.id] }}</b>
+        </button>
+        <button type="button" class="store more" *ngIf="many()" [attr.aria-expanded]="listOpen()" (click)="toggleList()">
+          All stores ({{ stores().length }})
+          <b *ngIf="hiddenOpen()" [attr.title]="hiddenOpen() + ' open orders in stores not shown here'">{{ hiddenOpen() }}</b>
+        </button>
+      </div>
+      <div class="finder" *ngIf="many() && listOpen()" (keydown.escape)="listOpen.set(false)">
+        <input type="search" aria-label="Find a store" placeholder="Find a store" [value]="search()" (input)="search.set($any($event.target).value)" />
+        <div class="choices">
+          <button type="button" class="choice" *ngFor="let st of listed(); trackBy: byId" [class.on]="st.id === storeId" (click)="pick(st.id)">
+            <span>{{ st.name }}</span>
+            <b *ngIf="waiting()[st.id]">{{ waiting()[st.id] }}</b>
+          </button>
+          <p class="muted-card" *ngIf="!listed().length">No store matches.</p>
+        </div>
+      </div>
       <p *ngIf="error()" class="error">{{ error() }}</p>
       <app-loader *ngIf="loading() && !summary()" message="Loading…"></app-loader>
       <p *ngIf="isAdmin() && !storeId && !loading()" class="muted">Choose a store to see its day.</p>
@@ -96,7 +110,6 @@ interface Summary { storeId: string; storeName: string; asOf: string; counts: Co
           </div>
         </section>
       </ng-container>
-      </ng-template>
     </section>
   `,
   styles: [`
@@ -107,6 +120,18 @@ interface Summary { storeId: string; storeName: string; asOf: string; counts: Co
     .head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
     .pick{display:grid;gap:4px;font-size:11px;font-weight:700;color:var(--muted)}
     select{border:1px solid rgba(20,17,24,.2);border-radius:12px;padding:8px 10px;font:inherit;background:#fff;color:#141118;min-width:200px}
+    .stores{display:flex;flex-wrap:wrap;gap:8px}
+    .store{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:999px;background:#fff;color:#141118;font:800 12px 'Plus Jakarta Sans',sans-serif;padding:8px 14px;cursor:pointer}
+    .store i{width:14px;height:14px}
+    .store.on{background:#FFD400}
+    .store b{background:#C42F1D;color:#fff;border-radius:999px;font-size:10px;padding:2px 7px}
+    .store.more{background:#DCD2FF}
+    .finder{background:#fff;color:#141118;border-radius:20px;padding:14px;display:grid;gap:10px}
+    .finder input{border:1.5px solid #D9D7DF;border-radius:999px;padding:9px 14px;font:12px 'Plus Jakarta Sans',sans-serif;max-width:340px}
+    .choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;max-height:240px;overflow-y:auto}
+    .choice{display:flex;justify-content:space-between;align-items:center;gap:8px;border:0;border-radius:12px;background:#F6F4FE;color:#141118;font:800 12px 'Plus Jakarta Sans',sans-serif;padding:10px 12px;cursor:pointer;text-align:left}
+    .choice.on{background:#FFD400}
+    .choice b{background:#C42F1D;color:#fff;border-radius:999px;font-size:10px;padding:2px 7px}
     .kpis{display:flex;flex-wrap:wrap;gap:12px}
     .kpis>.kpi{flex:1 1 150px}
     .kpi{--tint:#FFF3D6;--strong:#B45309;border-radius:24px;padding:14px 16px 16px;color:#141118;background:var(--tint);box-shadow:inset 0 5px 0 var(--strong);display:grid;align-content:start}
@@ -150,7 +175,7 @@ interface Summary { storeId: string; storeName: string; asOf: string; counts: Co
     .alert>div{flex:1;min-width:180px}
     .alert strong{display:block;font-size:13px}
     .alert small{display:block;color:rgba(20,17,24,.7);margin-top:2px}
-    .go{font-weight:800;font-size:11px;color:#141118;text-decoration:underline;white-space:nowrap}
+    .go{font-weight:800;font-size:11px;color:#141118;text-decoration:none;white-space:nowrap}
     .row{display:grid;grid-template-columns:auto 1.6fr 1fr auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid #D5CEF0;font-size:12px}
     .error{color:#C42F1D;font-weight:700}
   `],
@@ -168,19 +193,48 @@ export class TodayComponent implements OnInit, OnDestroy {
 
   /** A store list to pick from: always for administrators, and for a manager who has more than one store. */
   readonly filters = filterState('today');
-  readonly panel = cached<{ groups: FilterGroup[]; selected: Selection }>(
-    () => [this.stores(), this.storeId],
-    () => {
-      return { groups: [{ key: 'store', label: 'Store', single: true, required: true, options: this.stores().map(s => ({ value: s.id, label: s.name })) }], selected: { store: this.storeId ? [this.storeId] : [] } };
-    },
-  );
-  onFilters(next: Selection) {
-    const store = next['store']?.[0] ?? '';
-    this.filters.set(next);
-    if (store && store !== this.storeId) this.choose(store);
+  /** How many orders are still open in each store, so a new order is seen whichever store is in front. */
+  readonly waiting = signal<Record<string, number>>({});
+  /** Beyond this many stores only some are on the row, and the rest are in a searchable list. */
+  static readonly ALL_UP_TO = 10;
+  static readonly ON_ROW = 5;
+  readonly listOpen = signal(false);
+  readonly search = signal('');
+  readonly byId = (_: number, s: Store) => s.id;
+  many(): boolean { return this.stores().length > TodayComponent.ALL_UP_TO; }
+  /** Most open orders first, then by name. */
+  private byUrgency(): Store[] {
+    const open = this.waiting();
+    return [...this.stores()].sort((a, b) => (open[b.id] ?? 0) - (open[a.id] ?? 0) || a.name.localeCompare(b.name));
   }
-  clearFilters() {
-
+  /** Every store when there are few; otherwise the most urgent ones, always with the one in front. */
+  row(): Store[] {
+    if (!this.many()) return this.stores();
+    const first = this.byUrgency().slice(0, TodayComponent.ON_ROW);
+    const current = this.stores().find(s => s.id === this.storeId);
+    if (current && !first.includes(current)) first[first.length - 1] = current;
+    return first;
+  }
+  hiddenOpen(): number {
+    const shown = new Set(this.row().map(s => s.id));
+    return this.stores().filter(s => !shown.has(s.id)).reduce((sum, s) => sum + (this.waiting()[s.id] ?? 0), 0);
+  }
+  listed(): Store[] {
+    const text = this.search().trim().toLowerCase();
+    return this.byUrgency().filter(s => !text || s.name.toLowerCase().includes(text));
+  }
+  toggleList() { this.search.set(''); this.listOpen.update(open => !open); }
+  pick(storeId: string) {
+    this.listOpen.set(false);
+    this.filters.set({ store: [storeId] });
+    if (storeId !== this.storeId) this.choose(storeId);
+  }
+  private countOpen(then?: () => void) {
+    if (this.stores().length < 2) { then?.(); return; }
+    this.api.get<{ stores?: { id: string; count: number }[] }>('/orders/paged', { params: { status: ['Pending', 'Accepted', 'Preparing', 'Ready', 'OutForDelivery', 'Confirmed'], pageSize: 1 } }).subscribe({
+      next: r => { this.waiting.set(Object.fromEntries((r.data?.stores ?? []).map(x => [x.id, x.count]))); then?.(); },
+      error: () => then?.(),
+    });
   }
   canChooseStore(): boolean { return this.isAdmin() || this.stores().length > 1; }
 
@@ -213,11 +267,21 @@ export class TodayComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.api.get<Store[]>('/stores').subscribe({
-      next: r => { this.stores.set(storeChoices(r.data)); const kept = this.filters.of('store')[0]; if (kept && this.stores().some(s => s.id === kept)) this.storeId = kept; if (!this.storeId) this.storeId = this.stores()[0]?.id ?? ''; if (this.storeId || !this.isAdmin()) this.load(); },
+      next: r => {
+        this.stores.set(storeChoices(r.data));
+        const kept = this.filters.of('store')[0];
+        if (kept && this.stores().some(x => x.id === kept)) this.storeId = kept;
+        this.countOpen(() => {
+          // With no store chosen before, open the first one that has orders waiting.
+          // With many stores that is the busiest one.
+          if (!this.storeId) this.storeId = (this.many() ? this.byUrgency()[0] : this.stores().find(x => this.waiting()[x.id]) ?? this.stores()[0])?.id ?? '';
+          if (this.storeId || !this.isAdmin()) this.load();
+        });
+      },
       error: e => { this.error.set(e?.message ?? 'Could not load the stores.'); if (!this.isAdmin()) this.load(); },
     });
     // Only while this screen is open: the timer stops with it.
-    this.timer = setInterval(() => { if (this.isAdmin() ? !!this.storeId : true) this.load(true); }, 30000);
+    this.timer = setInterval(() => { if (this.isAdmin() ? !!this.storeId : true) { this.countOpen(); this.load(true); } }, 30000);
   }
 
   ngOnDestroy() { if (this.timer) clearInterval(this.timer); }

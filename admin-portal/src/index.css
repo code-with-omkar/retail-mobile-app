@@ -278,31 +278,6 @@ app-org-switcher .readonly,
 app-pagination button,
 app-pagination button.on,
 app-pagination select,
-app-permission-master .chip,
-app-permission-master .chip b,
-app-permission-master .chip.active,
-app-permission-master .chip.all.active,
-app-permission-master .error,
-app-permission-master .eyebrow,
-app-permission-master .green .icon,
-app-permission-master .grid .card,
-app-permission-master .grid .card:nth-child(4n+1),
-app-permission-master .grid .card:nth-child(4n+1) header,
-app-permission-master .grid .card:nth-child(4n+2),
-app-permission-master .grid .card:nth-child(4n+2) header,
-app-permission-master .grid .card:nth-child(4n+3),
-app-permission-master .grid .card:nth-child(4n+3) header,
-app-permission-master .grid .card:nth-child(4n+4),
-app-permission-master .group,
-app-permission-master .lavender .icon,
-app-permission-master .pink .icon,
-app-permission-master .search,
-app-permission-master .stat,
-app-permission-master .stat .icon,
-app-permission-master .state.off,
-app-permission-master .state.on,
-app-permission-master .yellow .icon,
-app-permission-master code,
 app-phone-preview .ad,
 app-phone-preview .block,
 app-phone-preview .coupon,
@@ -361,24 +336,6 @@ app-reports .primary,
 app-reports .yellow,
 app-reports input,
 app-reports select,
-app-role-master .badge,
-app-role-master .band,
-app-role-master .count,
-app-role-master .detail,
-app-role-master .dirty,
-app-role-master .empty,
-app-role-master .error,
-app-role-master .eyebrow,
-app-role-master .group header,
-app-role-master .group header button,
-app-role-master .group-count,
-app-role-master .permission,
-app-role-master .permission:has(input:checked),
-app-role-master .role-card,
-app-role-master .role-card.selected,
-app-role-master .search,
-app-role-master input[type=checkbox],
-app-role-master input[type=checkbox]:checked,
 app-select .select-field,
 app-select .select-field option,
 app-shell .profile-menu,
@@ -439,7 +396,7 @@ app-user-master .section-head em { --ink: #141118; --muted: #5E5A66; color: var(
 
 /* One card colour everywhere: summary tiles are white like every other card. */
 app-dashboard .tile, app-dashboard .tile.hero, app-commission .tile, app-commission .tile.hero, app-behaviour .tile, app-behaviour .tile.hero,
-app-reports .kpi, app-approvals .stat, app-permission-master .stat, app-delivery-slots .default {
+app-reports .kpi, app-approvals .stat, app-delivery-slots .default {
   --ink: #141118; --muted: #5E5A66; background: #FFFFFF !important; color: #141118 !important;
 }
 app-dashboard .tile p, app-commission .tile p, app-behaviour .tile p, app-reports .kpi p, app-dashboard .tile small, app-commission .tile small, app-behaviour .tile small { color: #5E5A66; }
@@ -461,10 +418,9 @@ p.error ~ p.notice, p.error + p.notice { bottom: 76px; }
 /* Cards sit on the gradient without outlines. */
 app-data-table .frame, app-filter-layout .panel, app-sidebar .sidebar, app-side-panel .panel header,
 .content .card, .content .tile, .content .tile.hero, .content .kpi, .content .stat, .content .table, .content .box, .content .detail, .content .default,
-.content .role-card, .content .grid .card, .content .request-form, app-profile article, app-stores article, app-delivery-slots .default, app-dashboard .empty, app-dashboard .live {
+.content .role-card, .content .request-form, app-profile article, app-stores article, app-delivery-slots .default, app-dashboard .empty, app-dashboard .live {
   border: 0 !important;
 }
-.content .role-card.selected { background: #FFF6C2 !important; }
 /* the other buttons are light orange too, so their text is dark */
 button.ghost:not(.x), button.act.ghost, app-button button.ghost, app-button button.secondary, button.pill, button.logout-button { color: #141118 !important; }
 
@@ -528,6 +484,8 @@ input[type=checkbox]:checked::after { background: #fff; }
 /* Today fills the screen even on a quiet day */
 .content app-today .card:last-of-type { flex: 1 0 auto; align-content: start; }
 .content app-today .card.card-min:last-of-type { flex: 0 0 auto; }
+/* Roles stays within the window: its permissions scroll inside the card */
+@media (min-width: 901px) { .content router-outlet + app-role-master { flex: 1 1 0; min-height: 520px; } }
 .content app-today .card:last-of-type { grid-template-rows: auto; grid-auto-rows: max-content; }
 .content app-today .card:last-of-type > .empty { flex: 1; align-self: stretch; align-content: center; }
 .content app-today .card:last-of-type:has(> .empty) { grid-template-rows: auto 1fr; }
