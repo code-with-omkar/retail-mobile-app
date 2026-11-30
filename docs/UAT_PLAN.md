@@ -43,7 +43,7 @@ M1 to M7: **5.5 days**, of which M1 to M5 (3.5 days) are done as of 30 November.
 | F2 | **Done:** administrator's Festivals screen with date selection, theme editor, preview, copy to next year | 2.5 |
 | F3 | **Done:** Offers and discounts: store manager chooses a published festival theme; date checks | 1.5 |
 | F4 | **Done:** Customer app: read festivals from the server and apply the theme; remove the built-in list | 2.5 |
-| F5 | Move existing designs into the new calendar; test cases; testing | 1.5 |
+| F5 | **Done** (live checks FV1 to FV17 in `docs/test-cases.md` to be ticked): Move existing designs into the new calendar; test cases; testing | 1.5 |
 
 Total: **10 days**.
 
@@ -154,12 +154,12 @@ Total: **4.5 days**.
 
 | Check | Last result |
 |---|---|
-| Portal automated tests | 312 passed (28 November) |
-| Server tests | 1349 passed (30 November) |
-| Customer app tests | 684 passed, 17 skipped (30 November) |
+| Portal automated tests | 336 passed (30 November) |
+| Server tests | 1375 passed (30 November) |
+| Customer app tests | 688 passed, 17 skipped (30 November) |
 | Delivery app tests | 30 passed (same time); run again |
 | Live on the phone | Order placed, accepted, ready, assigned and picked up; phone sign-in through MSG91 |
-| Manual lists | `docs/test-cases.md` (sections A to AC) and `docs/testing-notes.md` (most items unticked) |
+| Manual lists | `docs/test-cases.md` (sections A to AC, and Festivals FV1 to FV17) and `docs/testing-notes.md` (most items unticked) |
 | Not yet tried live | Cancel after acceptance, failed delivery, complaints, temporary passwords |
 
 ### During coding

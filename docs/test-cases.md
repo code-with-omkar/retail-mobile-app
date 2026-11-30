@@ -478,3 +478,27 @@ Phone rebuilt. Sub-categories need no migration. Portal: sign in as an administr
 | AD10 | Switch the app to Marathi. | The first chip reads सर्व. | ☐ | |
 | AD11 | Home category tiles. | Main categories only (no sub-categories). | ☐ | |
 | AD12 | Switch Milk off in the portal. | It disappears from the chips and Home. | ☐ | |
+
+## Festivals (30 November)
+
+Set-up: administrator in the portal; a store manager and a store employee; the customer app on a phone. To see a festival before its date, set `Festivals:PreviewDate` and restart the API (offers and orders still use today).
+
+| ID | Steps | Expected | Pass | Note |
+| --- | --- | --- | --- | --- |
+| FV1 | Portal: Festivals, New festival, pick the Christmas look, set dates, Save draft. | Listed as Draft; the phone preview shows the colours, drawing and greeting in English and Marathi. | ☐ | |
+| FV2 | Publish it. | Listed as Published. | ☐ | |
+| FV3 | Publish a second festival that shares a day. | Refused, naming the first one. | ☐ | |
+| FV4 | Pick a text colour close to the background. | A hard-to-read warning; saving still works. | ☐ | |
+| FV5 | Upload a banner picture (700 × 352). | It shows in the preview and, once published, on the phone instead of the drawing. | ☐ | |
+| FV6 | Copy to next year. | A draft one year later opens for correcting the dates. | ☐ | |
+| FV7 | Delete a draft; try a published one. | The draft goes; a published one offers no delete. | ☐ | |
+| FV8 | Phone, on a festival day (or preview): reopen the app. | Festival header and greeting, falling effect for 30 seconds, category tiles in the colours. No new app build. | ☐ | |
+| FV9 | Switch the app to Marathi. | Greeting and line in Marathi, correctly written. | ☐ | |
+| FV10 | Profile: Festival animations off. | Nothing falls; the header stays. | ☐ | |
+| FV11 | Turn off the phone's connection and reopen the app. | The same festival still shows. | ☐ | |
+| FV12 | Store manager: New offer, choose the festival, a discount and products. | The end fills with the festival's last day; the offer is created. | ☐ | |
+| FV13 | Try dates before or after the festival. | Refused: "Dates must be inside ...". | ☐ | |
+| FV14 | Sign in as a store employee; open New offer. | No festival picker. | ☐ | |
+| FV15 | Phone: open the offer, add a product, place a cash order (during the offer). | Festival card and product tag; the discounted price is charged. | ☐ | |
+| FV16 | Switch the festival off. | Home returns to normal on the next open; the offer keeps its discount with a plain card. | ☐ | |
+| FV17 | After the festival's last day (preview a later date, and wait for the offer's end). | No festival on Home; the discount has ended. | ☐ | |

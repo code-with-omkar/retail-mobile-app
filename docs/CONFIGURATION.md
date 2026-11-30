@@ -57,6 +57,16 @@ Restart the API after a change.
 |---|---|---|---|
 | `Bootstrap:SampleAccounts:Disable` | `false` | `false`, so the sample sign-ins keep working | `true` once your own administrator can sign in |
 
+### Starter festivals
+
+Puts Christmas, New Year, Makar Sankranti, Republic Day and Holi (2026-27) into the festival calendar when the API starts. Festivals already over, and ones the calendar already has (same name and year), are not touched.
+
+| Setting | Default | Development | UAT | Production |
+|---|---|---|---|---|
+| `Bootstrap:Festivals:Enabled` | `false` | `true` once | `true` for the first start, then `false` (a deleted festival would come back) | same |
+| `Bootstrap:Festivals:Publish` | `false` (added as drafts) | `true` to see them on the phone | `false`; check the dates, then publish | `false` |
+| `Bootstrap:Festivals:OrganizationId` | `Registration:OrganizationId`, else the only active one | not needed | only with several organizations | same |
+
 It switches off (never deletes) the eight seeded accounts that still have an `@example.test` email or none. While no other administrator
 can sign in it does nothing. Switching the setting back does not switch accounts on again: use **Users** in the portal.
 

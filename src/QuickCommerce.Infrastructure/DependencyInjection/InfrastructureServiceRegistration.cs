@@ -83,6 +83,7 @@ public static class InfrastructureServiceRegistration
         services.AddHostedService<DevelopmentAuthenticationSeedService>();
         services.AddHostedService<FirstAdministratorSeedService>();
         services.AddHostedService<SampleAccountsService>(); // after the first administrator exists
+        services.AddHostedService<StarterFestivalsService>();
         services.AddScoped<ICurrentUserContextResolver, CurrentUserContextResolver>();
         return services;
     }

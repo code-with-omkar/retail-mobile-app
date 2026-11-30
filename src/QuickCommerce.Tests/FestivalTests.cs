@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using QuickCommerce.Infrastructure.Persistence;
 using QuickCommerce.Application.DTOs;
 using QuickCommerce.Application.Interfaces;
 using QuickCommerce.Application.Services;
@@ -83,6 +84,28 @@ public sealed class FestivalRulesTests
         Assert.Equal(new DateTime(2026, 12, 19, 18, 30, 0, DateTimeKind.Utc), from);
         Assert.Equal(new DateTime(2026, 12, 31, 18, 30, 0, DateTimeKind.Utc), until);
         Assert.Equal(new DateOnly(2026, 12, 20), FestivalRules.IndianDate(from));
+    }
+
+    [Fact]
+    public void The_starter_calendar_is_valid_readable_and_never_two_on_a_day()
+    {
+        var calendar = StarterFestivals.Calendar;
+
+        Assert.All(calendar, entry => Assert.Null(FestivalRules.Problem(entry)));
+        Assert.All(calendar, entry => Assert.Empty(FestivalRules.Warnings(entry.BackgroundColor, entry.TextColor)));
+        Assert.All(calendar, entry => Assert.Matches("[\u0900-\u097F]", entry.NameMarathi + entry.GreetingMarathi));
+        Assert.All(calendar.Zip(calendar.Skip(1)), pair => Assert.True(pair.First.EndDate < pair.Second.StartDate));
+    }
+
+    [Fact]
+    public void Starter_festivals_are_off_unless_asked_for()
+    {
+        StarterFestivalSettings Read(params (string Key, string Value)[] values) => StarterFestivalSettings.From(
+            new ConfigurationBuilder().AddInMemoryCollection(values.ToDictionary(item => item.Key, item => (string?)item.Value)).Build());
+
+        Assert.Equal(new StarterFestivalSettings(), Read());
+        Assert.True(Read(("Bootstrap:Festivals:Enabled", "true"), ("Bootstrap:Festivals:Publish", "true")).Publish);
+        Assert.Throws<InvalidOperationException>(() => Read(("Bootstrap:Festivals:Enabled", "yes")));
     }
 
     [Theory]
@@ -341,6 +364,52 @@ public sealed class FestivalHttpTests : IClassFixture<ApiHarness>
 
             await admin.PutAsJsonAsync("/api/admin/offer-fees/default", new { amountPaise = feeBefore });
             await CleanAsync(first.Year);
+        }
+    }
+
+    [Fact]
+    public async Task Starter_festivals_are_added_once_leaving_existing_ones_alone()
+    {
+        if (ApiHarness.ConnectionString is null) { return; }
+        await api.PrepareAsync();
+        using var scope = api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<QuickCommerceDbContext>();
+        var organization = (await db.Stores.SingleAsync(item => item.Id == Store)).OrganizationId;
+        var names = StarterFestivals.Calendar.Select(entry => entry.NameEnglish).ToArray();
+        async Task CleanStartersAsync()
+        {
+            await db.Campaigns.Where(item => item.Festival != null && item.Festival.StartDate < new DateOnly(2028, 1, 1)).ExecuteDeleteAsync();
+            await db.Festivals.Where(item => item.StartDate < new DateOnly(2028, 1, 1)).ExecuteDeleteAsync();
+            db.ChangeTracker.Clear();
+        }
+
+        await CleanStartersAsync();
+        try
+        {
+            var starter = new StarterFestivals(db, scope.ServiceProvider.GetRequiredService<IFestivalStore>());
+            Assert.Equal((0, 0), await starter.EnsureAsync(new StarterFestivalSettings(), new(2026, 12, 1)));
+
+            // The business already has its own Christmas, published for longer: it stays, and nothing is published over it.
+            db.Festivals.Add(new Festival { OrganizationId = organization, NameEnglish = "christmas", NameMarathi = "नाताळ", StartDate = new(2026, 12, 20), EndDate = new(2026, 12, 31), BackgroundColor = "#000000", TextColor = "#FFFFFF", AccentColor = "#FFFFFF", Effect = "none", Status = Festival.Published });
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            var on = new StarterFestivalSettings(true, true, organization);
+
+            // On 15 January: Christmas and New Year are over, Sankranti is running.
+            var (added, published) = await starter.EnsureAsync(on, new(2027, 1, 15));
+            Assert.Equal((3, 3), (added, published));
+            // Earlier in the year the New Year entry is added but shares days with the business's Christmas, so it stays a draft.
+            Assert.Equal((1, 0), await starter.EnsureAsync(on, new(2026, 12, 1)));
+            Assert.Equal((0, 0), await starter.EnsureAsync(on, new(2026, 12, 1)));
+
+            var all = await db.Festivals.AsNoTracking().Where(item => item.StartDate < new DateOnly(2028, 1, 1)).ToListAsync();
+            Assert.Equal(names.Length, all.Count);
+            Assert.Equal(new DateOnly(2026, 12, 31), all.Single(item => item.NameEnglish == "christmas").EndDate);
+            Assert.Equal(Festival.Draft, all.Single(item => item.NameEnglish == "New Year").Status);
+        }
+        finally
+        {
+            await CleanStartersAsync();
         }
     }
 }
