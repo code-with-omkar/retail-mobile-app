@@ -22,6 +22,10 @@ export function greetingFor(time: Date): string {
         <span class="api" *ngIf="showApi" role="status" [class.off]="!isOnline" [attr.title]="isOnline ? 'API connected' : 'API not reachable'" [attr.aria-label]="isOnline ? 'API connected' : 'API not reachable'">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="isOnline ? 'M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0M12 20h.01' : 'M3 3l18 18M8.5 16a5 5 0 0 1 7 0M5 12.5a10 10 0 0 1 5-2.7M14 5.2A15 15 0 0 1 22 9M12 20h.01'"/></svg>
         </span>
+        <button class="sound" type="button" *ngIf="showSound" [class.off]="!soundOn || soundBlocked" [attr.aria-pressed]="soundOn" (click)="onSound.emit()"
+          [attr.title]="soundTitle()" [attr.aria-label]="soundTitle()">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="soundOn ? 'M11 5 6 9H3v6h3l5 4zM15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12' : 'M11 5 6 9H3v6h3l5 4zM16 9l6 6M22 9l-6 6'"/></svg>
+        </button>
         <button class="logout-button" type="button" (click)="onLogout.emit()">
           Logout
         </button>
@@ -66,6 +70,9 @@ export function greetingFor(time: Date): string {
 
     .api { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #D9F7E3; color: #15803D; }
     .api.off { background: #FFE0E6; color: #BE123C; }
+
+    .sound { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border: 0; border-radius: 50%; background: #FFD400; color: #141118; cursor: pointer; padding: 0; }
+    .sound.off { background: #ECEAF3; color: #5E5A66; }
 
     .icon-button {
       border: 0;
@@ -135,6 +142,16 @@ export class HeaderComponent {
   /** The connection mark, for administrators only. */
   @Input() showApi = false;
   @Input() isOnline = true;
+  /** The new order chime, for those who handle orders. */
+  @Input() showSound = false;
+  @Input() soundOn = true;
+  @Input() soundBlocked = false;
+  @Output() onSound = new EventEmitter<void>();
+
+  soundTitle(): string {
+    if (!this.soundOn) return 'New order sound is off. Press to switch it on.';
+    return this.soundBlocked ? 'Click anywhere to allow the new order sound.' : 'New order sound is on. Press to switch it off.';
+  }
   @Output() onSearch = new EventEmitter<void>();
   @Output() onNotifications = new EventEmitter<void>();
   @Output() onUserMenu = new EventEmitter<void>();

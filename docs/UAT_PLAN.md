@@ -51,7 +51,7 @@ Total: **10 days**.
 
 | # | Item | Days |
 |---|---|---|
-| S1 | New-order sound alert in the portal; check order screens on phone and tablet | 1.5 |
+| S1 | **Done:** new-order sound and banner in the portal (switch in the header); order screens fit phones and tablets | 1.5 |
 | S2 | Delivery partners: clear message when a store has none; allow more than one store | 1 |
 | S3 | Pages for the Stock list | 0.5 |
 | S4 | Reports error when no dates are given | 0.5 |

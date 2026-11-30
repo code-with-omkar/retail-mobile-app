@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, signal, inject, OnDestroy } from '@angular/core';
+import { Component, OnInit, computed, signal, inject, OnDestroy, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { Router } from '@angular/router';
@@ -6,6 +6,7 @@ import { HeaderComponent } from '../header/header.component';
 import { SidebarComponent, NavItem } from '../sidebar/sidebar.component';
 import { OrgSwitcherComponent } from '../org-switcher/org-switcher.component';
 import { AlertsService } from '../../core/services/alerts.service';
+import { NewOrdersService } from '../../core/services/new-orders.service';
 import { DecorateDirective } from './decorate';
 import { menuFor } from './menu';
 import { HelpTipComponent } from '../../shared/components/help-tip/help-tip.component';
@@ -41,11 +42,22 @@ import { Role } from '../../core/models/domain.model';
           [dateLabel]="dateLabel()"
           [showApi]="isAdmin()"
           [isOnline]="isOnline()"
+          [showSound]="handlesOrders()"
+          [soundOn]="newOrders.soundOn()"
+          [soundBlocked]="newOrders.blocked()"
+          (onSound)="newOrders.toggleSound()"
           (onSearch)="onSearch()"
           (onNotifications)="onNotifications()"
           (onUserMenu)="onUserMenu()"
           (onLogout)="logout()"
         ></app-header>
+
+        <div class="new-orders" role="alert" *ngIf="newOrders.arrived().length">
+          <strong>{{ newOrders.arrived().length === 1 ? 'New order' : newOrders.arrived().length + ' new orders' }}</strong>
+          <span>{{ newOrders.arrived()[0].orderNumber }}<ng-container *ngIf="newOrders.arrived()[0].store"> · {{ newOrders.arrived()[0].store }}</ng-container></span>
+          <button type="button" class="act" (click)="viewNewOrders()">View orders</button>
+          <button type="button" class="dismiss" aria-label="Dismiss" (click)="newOrders.seen()">×</button>
+        </div>
 
         <div *ngIf="profileOpen()" class="profile-menu">
           <strong>{{ authService.userContext()?.displayName || 'User' }}</strong>
@@ -90,6 +102,11 @@ import { Role } from '../../core/models/domain.model';
     .content ::ng-deep app-orders, .content ::ng-deep app-user-master, .content ::ng-deep app-stores, .content ::ng-deep app-categories, .content ::ng-deep app-delivery-slots, .content ::ng-deep app-commission, .content ::ng-deep app-ads, .content ::ng-deep app-coupons, .content ::ng-deep app-campaigns, .content ::ng-deep app-approvals, .content ::ng-deep app-complaints, .content ::ng-deep app-notifications, .content ::ng-deep app-placement { flex: 1 1 0; min-height: 430px; display: flex; flex-direction: column; }
 
     .page-help { display: flex; align-items: center; gap: 7px; margin: -8px 0 8px; font-size: 11px; font-weight: 700; color: var(--muted); }
+
+    .new-orders { position: fixed; z-index: 450; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
+      background: #FFD400; color: #141118; border-radius: 20px; padding: 10px 16px; box-shadow: 0 12px 32px rgba(20, 17, 24, .35); font-size: 13px; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; }
+    .new-orders strong { font: 800 15px 'Bricolage Grotesque', sans-serif; }
+    .new-orders .dismiss { border: 0; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; color: #141118; }
 
     .profile-menu {
       position: absolute;
@@ -153,6 +170,16 @@ export class ShellComponent implements OnInit, OnDestroy {
   profileOpen = signal(false);
   isOnline = signal(true);
   private config = inject(ConfigService);
+  readonly newOrders = inject(NewOrdersService);
+
+  /** Whoever has the Orders screen in their menu hears about new orders. */
+  handlesOrders(): boolean { return this.navItems().some(item => item.route === '/orders'); }
+
+  viewNewOrders() { this.newOrders.seen(); void this.router.navigate(['/orders']); }
+
+  @HostListener('document:click')
+  @HostListener('document:keydown')
+  allowSound() { this.newOrders.unlock(); }
   private apiTimer?: ReturnType<typeof setInterval>;
 
   isAdmin(): boolean { return this.authService.hasRole(Role.ApplicationAdmin) || this.authService.hasRole(Role.Admin); }
@@ -186,9 +213,10 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   private alertTimer?: ReturnType<typeof setInterval>;
 
-  ngOnDestroy(): void { clearInterval(this.alertTimer); clearInterval(this.apiTimer); }
+  ngOnDestroy(): void { clearInterval(this.alertTimer); clearInterval(this.apiTimer); this.newOrders.stop(); }
 
   ngOnInit(): void {
+    if (this.handlesOrders()) this.newOrders.start();
     if (this.isAdmin()) {
       void this.checkApi();
       this.apiTimer = setInterval(() => void this.checkApi(), 60 * 1000);

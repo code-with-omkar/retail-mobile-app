@@ -29,9 +29,11 @@ export class CellDirective {
           <tbody>
             <tr *ngFor="let row of rows; let i = index; trackBy: trackRow" [class.active]="activeId !== null && row.id === activeId">
               <td class="index">{{ startIndex + i + 1 }}</td>
-              <td *ngFor="let c of columns">
-                <ng-container *ngIf="cellFor(c.key) as cell; else plain"><ng-container *ngTemplateOutlet="cell; context: { $implicit: row }"></ng-container></ng-container>
-                <ng-template #plain>{{ row[c.key] }}</ng-template>
+              <td *ngFor="let c of columns" [attr.data-label]="c.label">
+                <div class="cell">
+                  <ng-container *ngIf="cellFor(c.key) as cell; else plain"><ng-container *ngTemplateOutlet="cell; context: { $implicit: row }"></ng-container></ng-container>
+                  <ng-template #plain>{{ row[c.key] }}</ng-template>
+                </div>
               </td>
             </tr>
           </tbody>

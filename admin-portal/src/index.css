@@ -526,3 +526,34 @@ html body app-root button.card-tool[data-ic]::before { width: 13px; height: 13px
 .content .frame.card-min .scroll { max-height: 42px !important; overflow: hidden !important; }
 .content .card-max { position: fixed !important; inset: 16px; z-index: 180; margin: 0 !important; max-height: none !important; overflow: auto; box-shadow: 0 0 0 100vmax rgba(12, 6, 45, .6); transform: none !important; background: #fff; color: #141118; }
 .content .frame.card-max, .content section.box.card-max { display: flex; flex-direction: column; }
+
+/* ---------- Phones and tablets: the page scrolls as one, and on a phone each row of a list is a card ---------- */
+@media (max-width: 900px) {
+  .content app-orders, .content app-complaints, .content app-user-master, .content app-coupons, .content app-campaigns, .content app-ads,
+  .content app-approvals, .content app-notifications, .content app-placement, .content app-commission, .content app-delivery-slots { flex: 0 0 auto !important; min-height: 0 !important; }
+  .content router-outlet + * { flex: 0 0 auto !important; }
+  .content app-filter-layout, .content app-filter-layout.fill, .content app-filter-layout.collapsed { display: flex !important; flex-direction: column; flex: 0 0 auto !important; min-height: 0 !important; }
+  .content app-filter-layout > .body > app-data-table, .content app-data-table .frame, .content app-data-table .scroll { flex: 0 0 auto !important; min-height: 0 !important; max-height: none !important; }
+  .content app-data-table .card-tools { display: none; }
+}
+@media (max-width: 600px) {
+  .shell app-sidebar .sidebar { width: 52px; margin: 8px 0 8px 6px; padding: 12px 4px; border-radius: 18px; }
+  .shell app-sidebar .brand { justify-content: center; padding: 0 0 16px; }
+  .shell app-sidebar .nav-link { justify-content: center; padding: 11px 0; position: relative; }
+  .shell app-sidebar .nav-link .count { position: absolute; top: 2px; right: 2px; min-width: 14px; padding: 0 3px; font-size: 9px; }
+  .shell .content { padding: 14px 10px !important; min-width: 0; }
+  .content app-header .topbar { flex-wrap: wrap; gap: 8px; }
+  .content app-header .header-left { flex: 1 1 100%; }
+  .content app-header h1 { font-size: 17px; }
+  .content app-header .mini-avatar { flex-shrink: 0; }
+  .content app-data-table thead, .content app-data-table td.index { display: none; }
+  .content app-data-table table, .content app-data-table tbody, .content app-data-table tr { display: block; width: auto; min-width: 0 !important; }
+  .content app-data-table tr { border: 1.5px solid #D5CEF0; border-radius: 16px; margin: 8px; padding: 6px 0; overflow: hidden; }
+  .content app-data-table td { display: flex; gap: 10px; align-items: flex-start; padding: 5px 12px; border: 0 !important; }
+  .content app-data-table td::before { content: attr(data-label); flex: 0 0 72px; font-size: 10px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: #5E5A66; padding-top: 2px; }
+  .content app-data-table td > .cell { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .content app-data-table td .actions { flex-wrap: wrap !important; overflow: visible; }
+  .content app-today .stores { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .content app-today .store { flex-shrink: 0; }
+  .content app-today .kpis > .kpi { flex: 1 1 130px; }
+}
