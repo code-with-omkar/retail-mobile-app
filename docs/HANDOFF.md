@@ -44,7 +44,8 @@ Store offers a replacement for an out-of-stock line (portal: Change items, Repla
 - M5 done (not committed, with M4): Orders:PlatformAdminCanOperate (default false; true in this PC's user-secrets); orders/paged returns canOperate; portal hides buttons. Next: M6 (UAT data, needs client input), M7.
 - M4+M5 committed ad6794a. M6 (not committed): Bootstrap:SampleAccounts:Disable; templates docs/uat-data (client to fill by 11 Dec; *.filled.csv ignored). Next: M7.
 - S1 done (not committed): core/services/new-orders.service.ts, header sound switch, phone and tablet CSS at the end of index.css. Push waits until the repo is private.
-- S1 committed a148508. F1 done: FestivalsController (api/admin/festivals*, api/festivals, api/offers/festivals), migration AddFestivals NOT applied to the dev DB (ask first, back up). Setting Festivals:PreviewDate for testing. Next: F2 portal screen.
+- S1 committed a148508. F1 done: FestivalsController (api/admin/festivals*, api/festivals, api/offers/festivals), migration AddFestivals (applied later, see below). Setting Festivals:PreviewDate for testing. Next: F2 portal screen.
+- F2 done: portal features/festivals (route /festivals, admins), drawings moved to shared offer-card/motif.component.ts. AddFestivals applied to the dev DB on 30 Nov (backup retail-mobile-app_pre_festivals_20261130.bak); API restarted. app-confirmation-dialog/app-dialog does not compile (unused; duplicate closeOnBackdrop). Next: F3.
 - USER RULE: development/testing-only behaviour must be a setting, recorded in docs/CONFIGURATION.md (keep updating it with every item). M1 reworked to follow it.
 
 ## Product photos 2026-11-28 (dev database)

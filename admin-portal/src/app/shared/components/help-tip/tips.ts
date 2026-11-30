@@ -12,6 +12,7 @@ export const TIPS: Record<string, { en: string; mr: string }> = {
   stores: { en: 'Your shops, where they are and how far they deliver.', mr: 'तुमची दुकाने, त्यांचा पत्ता आणि ती किती दूर पोहोचवतात.' },
   campaigns: { en: 'Send offers to customers and give discounts.', mr: 'ग्राहकांना ऑफर पाठवा आणि सवलत द्या.' },
   ads: { en: 'Pictures shown in the customer app, with views and taps.', mr: 'ग्राहक अॅपमध्ये दिसणाऱ्या जाहिराती, किती वेळा पाहिल्या व दाबल्या.' },
+  festivals: { en: 'Festival dates and how the customer app looks on them.', mr: 'सणांच्या तारखा आणि त्या दिवशी ग्राहक अॅप कसे दिसेल.' },
   coupons: { en: 'Codes that give customers money off.', mr: 'ग्राहकांना सवलत देणारे कूपन कोड.' },
   placement: { en: 'Bid to show your store first to nearby customers.', mr: 'जवळच्या ग्राहकांना तुमचे दुकान आधी दिसण्यासाठी बोली लावा.' },
   reports: { en: 'Sales and ratings for the dates you choose.', mr: 'निवडलेल्या तारखांची विक्री आणि रेटिंग.' },

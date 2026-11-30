@@ -163,6 +163,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'festivals',
+        canActivate: [RoleGuard],
+        data: { roles: [Role.ApplicationAdmin, Role.Admin] },
+        loadComponent: () =>
+          import('./features/festivals/festivals.component').then(
+            m => m.FestivalsComponent
+          ),
+      },
+      {
         path: 'commission',
         canActivate: [RoleGuard],
         data: { roles: [Role.ApplicationAdmin, Role.Admin] },
