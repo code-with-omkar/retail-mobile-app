@@ -24,8 +24,8 @@ Notes on the date:
 
 | # | Item | Why | Days |
 |---|---|---|---|
-| M1 | Create the first administrator on a hosted server | Passwords are set only in development, so nobody can sign in on a new server | 1 |
-| M2 | Allow the server to run without a text-message account, and hide phone sign-in | Outside development the server refuses to start without MSG91 | 1 |
+| M1 | **Done:** first administrator on a new server, from settings | Nobody could sign in on a new server | 1 |
+| M2 | **Done:** phone sign-in switchable by setting, using the MSG91 OTP widget (tested live on 30 November) | Testers sign in with their phone number or email | 1 |
 | M3 | Set the portal's server address at deployment | The portal must call the hosted API | 0.5 |
 | M4 | Release signing and build settings for the delivery app | It is signed with the debug key and points to `localhost` | 0.5 |
 | M5 | Decide whether the platform administrator may act on orders, then apply it | `admin` gets "Forbidden" when accepting | 0.5 |
@@ -33,7 +33,7 @@ Notes on the date:
 | M7 | Commit and push pending changes; get the automated build passing on GitHub | Recent portal changes, the complaint access fix and notes are uncommitted | 1 |
 | M8 | **Owner:** make the code repository private and change the leaked database password | Noted as public with an old password exposed | 0.5 (not in developer total) |
 
-M1 to M7: **5.5 days**.
+M1 to M7: **5.5 days**, of which M1 and M2 (2 days) are done as of 30 November.
 
 ### F: festival calendar and themes (new, details in section 2)
 
@@ -139,8 +139,10 @@ Total: **4.5 days**.
 | Users, stores, temporary passwords, reports | **Yes** | Administrator setup |
 | Online payment (test mode) | Optional, second UAT week | Needs Razorpay methods enabled |
 | Ads, paid placement, offer fees, delivery times, ratings | Optional | After the core passes |
-| Phone code and Google sign-in | Leave out | Needs outside accounts |
-| WhatsApp, text and push alerts | Leave out | Not built |
+| Phone code sign-in (MSG91 widget) | **Yes** | Working since 30 November; each code uses MSG91 balance |
+| Google sign-in | Leave out | Needs outside accounts |
+| WhatsApp order alerts | Later (section 6A) | To be configured in MSG91 |
+| Text and push alerts | Leave out | Not built |
 | Several organizations and registration | Leave out | Registration not built; products are shared |
 | iPhone app | Leave out | Never built; delivery app has no iPhone project |
 | Live map tracking, rejection penalty, partner reports | Leave out | Later |
@@ -153,10 +155,10 @@ Total: **4.5 days**.
 | Check | Last result |
 |---|---|
 | Portal automated tests | 312 passed (28 November) |
-| Server tests | About 1,300 passed during the last feature build; run again |
-| Customer app tests | 677 passed, 17 skipped (same time); run again |
+| Server tests | 1349 passed (30 November) |
+| Customer app tests | 684 passed, 17 skipped (30 November) |
 | Delivery app tests | 30 passed (same time); run again |
-| Live on the phone | Order placed, accepted, ready, assigned and picked up |
+| Live on the phone | Order placed, accepted, ready, assigned and picked up; phone sign-in through MSG91 |
 | Manual lists | `docs/test-cases.md` (sections A to AC) and `docs/testing-notes.md` (most items unticked) |
 | Not yet tried live | Cancel after acceptance, failed delivery, complaints, temporary passwords |
 
@@ -208,8 +210,8 @@ Each problem report needs: tester, date and time, screen, steps, expected result
 | Sentry | Crash reports | Recommended | Free developer plan (one user) | 7 December |
 | Firebase App Distribution | Sending test builds | Recommended (or share files) | No charge expected; confirm | 11 December |
 | Razorpay test mode | Online payment | Optional | Confirm with Razorpay | 18 December |
-| MSG91 + DLT registration | Text codes | Only if phone sign-in is required | About ₹5,900 once for DLT, about ₹0.15 to 0.25 per message plus tax | Immediately if needed |
-| WhatsApp Business Platform | WhatsApp alerts | **No** (not built) | About ₹0.115 utility, ₹0.86 marketing per message plus tax | Later |
+| MSG91 (OTP widget) | Phone sign-in codes | **Yes** (account and widget set up) | Per message; keep balance topped up. Ask MSG91 whether production needs DLT (about ₹5,900 once) | Check by 7 December |
+| WhatsApp Business through MSG91 | Order alerts (later) | Not for the UAT release | About ₹0.115 utility, ₹0.86 marketing per message plus tax | Start approvals early |
 | Google Play developer | Store distribution | Not for UAT | About US$25 once | Before launch |
 | Apple developer | iPhone | No | Yearly fee | Later |
 
@@ -222,6 +224,20 @@ Each problem report needs: tester, date and time, screen, steps, expected result
 **Not for UAT.** The web portal covers accept, pack, assign, change items and cancel, limited to the staff member's stores. The order list refreshes every 15 seconds. S1 adds a sound alert and checks the screens on phone and tablet.
 
 **Decide after UAT.** Build a small orders-only app if staff work mainly from phones, miss orders when the screen is off, or need scanning or printing. It would need push notifications and a separate estimate.
+
+## 6A. WhatsApp alerts (later, through MSG91)
+
+Not built, and not part of the 25 December release unless the client asks for it.
+
+| Step | Who |
+|---|---|
+| Choose a business phone number not already used in WhatsApp | Client |
+| Connect WhatsApp in MSG91 and complete Meta business verification | Owner |
+| Write message templates (order placed, accepted, out for delivery, delivered, cancelled, refund) in English and Marathi, and get them approved | Owner, with developer input |
+| Ask customers to opt in, and let them switch alerts off | Development |
+| Send alerts from the server, with an on/off setting per message and a log of failures (settings recorded in `docs/CONFIGURATION.md`) | Development |
+
+Estimate: about **3 to 4 development days** after the number and templates are approved. Approval time is outside our control.
 
 ## 7. Hosting for UAT
 
@@ -282,14 +298,14 @@ About 22 days of work does not fit in the 15 coding days. Choose one:
 |---|---|---|
 | Server or accounts late | Testing slips | Order by 2 December |
 | Client data late | Testing with demo data | Needed by 11 December |
-| Phone sign-in required | DLT approval may miss the date | Decide on 1 December |
+| MSG91 balance runs out, or the server address is not allowed on the auth key | Nobody can sign in by phone | Check balance daily in UAT; add the UAT server address; email sign-in still works |
 | Year-end holidays | Slow fixes during UAT | Agree who is available |
 
 ## Decisions needed by 1 December
 
 1. Is a second developer available?
 2. Release on 25 December, or hand over on 24 and start testing on 28?
-3. Android only, cash only, email sign-in?
+3. Android only and cash only? (Phone and email sign-in are both on.)
 4. May the platform administrator act on orders?
 5. Festival offers: store managers only, or all store staff?
 6. Do store managers need coupons, or offer discounts only?

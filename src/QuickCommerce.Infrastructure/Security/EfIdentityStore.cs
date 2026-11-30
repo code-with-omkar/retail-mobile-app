@@ -30,6 +30,20 @@ public sealed class EfIdentityStore(QuickCommerceDbContext db) : IIdentityStore
         db.ChangeTracker.Clear();
     }
 
+    public async Task<bool> TryUseAccessTokenAsync(string phone, string purpose, string tokenHash, DateTime nowUtc, string? ipAddress, CancellationToken cancellationToken = default)
+    {
+        // Kept as an already used code, so old ones are cleared away with the rest.
+        if (await db.OtpChallenges.AnyAsync(item => item.Phone == phone && item.Purpose == purpose && item.CodeHash == tokenHash, cancellationToken))
+        {
+            return false;
+        }
+
+        db.OtpChallenges.Add(new OtpChallenge { Phone = phone, Purpose = purpose, CodeHash = tokenHash, CreatedAt = nowUtc, ExpiresAt = nowUtc, UsedAt = nowUtc, RequestedFromIp = ipAddress });
+        await db.SaveChangesAsync(cancellationToken);
+        db.ChangeTracker.Clear();
+        return true;
+    }
+
     public Task RecordFailedOtpAttemptAsync(Guid id, CancellationToken cancellationToken = default) =>
         db.OtpChallenges.Where(item => item.Id == id).ExecuteUpdateAsync(set => set.SetProperty(item => item.FailedAttempts, item => item.FailedAttempts + 1), cancellationToken);
 

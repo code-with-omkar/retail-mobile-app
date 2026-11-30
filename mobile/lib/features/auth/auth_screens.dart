@@ -52,6 +52,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     final p = context.pal;
     final next = widget.next;
     final googleOn = ref.watch(googleSignInServiceProvider).isConfigured;
+    final phoneOn = ref.watch(signInOptionsProvider).value?.phone ?? true;
     return AppScaffold(
       body: SafeArea(
         child: LayoutBuilder(
@@ -92,14 +93,17 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   const Spacer(),
                   const SizedBox(height: 24),
                   if (_error != null) ErrorBanner(_error!),
-                  PillButton(context.tr('Continue with phone'), arrow: true, onPressed: _busy ? null : () => context.push(withNext('/phone', next))),
+                  if (phoneOn)
+                    PillButton(context.tr('Continue with phone'), arrow: true, onPressed: _busy ? null : () => context.push(withNext('/phone', next)))
+                  else
+                    PillButton(context.tr('Log in'), arrow: true, onPressed: _busy ? null : () => context.push(withNext('/login', next))),
                   if (googleOn) ...[
                     const SizedBox(height: 12),
                     SoftPillButton(context.tr(_busy ? 'Please wait…' : 'Continue with Google'), height: 60, onPressed: _google),
                   ],
                   const SizedBox(height: 4),
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Flexible(child: TextButton(onPressed: () => context.push(withNext('/login', next)), child: Text(context.tr('Log in'), maxLines: 1, overflow: TextOverflow.ellipsis))),
+                    if (phoneOn) Flexible(child: TextButton(onPressed: () => context.push(withNext('/login', next)), child: Text(context.tr('Log in'), maxLines: 1, overflow: TextOverflow.ellipsis))),
                     Flexible(child: TextButton(onPressed: () => context.push(withNext('/register', next)), child: Text(context.tr('Create account'), maxLines: 1, overflow: TextOverflow.ellipsis))),
                   ]),
                   Center(child: TextButton(onPressed: () => context.go('/'), child: Text(context.tr('Browse as guest'), style: TextStyle(color: context.pal.mutedOnGround)))),

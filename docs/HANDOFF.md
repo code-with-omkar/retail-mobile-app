@@ -30,6 +30,15 @@ Store offers a replacement for an out-of-stock line (portal: Change items, Repla
 
 - Plan: docs/UAT_PLAN.md (committed 308adb2): release 25 Dec, coding items M1-M8, festival calendar F1-F5, S1-S6.
 - M1 done, not committed: first administrator on a new server from Bootstrap:Administrator settings (FirstAdministratorSeedService; steps in deploy/iis/README.md). Server tests 1308 passed. Next: M2.
+- M2 done: Otp:Sender Off/Log/Msg91 (empty = Log in Development, Off on a server); GET api/auth/options; app hides phone sign-in. M1 committed cf422ea. Next: M3.
+- MSG91 widget (user created it): server done (Otp:Sender=Msg91Widget, POST api/auth/otp/widget and api/account/phone/otp/widget; 1348 tests). PENDING: app support (package sendotp_flutter_sdk 0.0.2, needs user approval), values in user-secrets, live test to confirm MSG91 response shape.
+- MSG91 app support added (sendotp_flutter_sdk 0.0.2; lib/data/otp_widget_client.dart). New widget "QuickCart" created in MSG91. Waiting: user to save its id and a QuickCart token, then set Otp:Sender=Msg91Widget, restart API, live test.
+- 30 Nov evening: Otp:Sender=Msg91Widget set in user-secrets, QuickCart widget + token (throttle 10/300s, block 900s), API on 5000/5067 rebuilt, app installed. Waiting for the live sign-in test. M2 + widget NOT committed.
+- Live test 30 Nov: SMS and code check worked; server verify refused by MSG91 with code 418 AuthenticationFailure (auth key IP not whitelisted). User to allow the IP, then retry.
+- 30 Nov: this PC's IPv4 and temporary IPv6 added to the CartApp auth key (IP security on). MSG91 check now answers 701 for a fake token = key accepted. If code 418 returns, the home address changed. Awaiting live sign-in retest.
+- 30 Nov: LIVE phone sign-in through the MSG91 widget SUCCEEDED on the phone. Next: commit M2 + widget, then M3.
+- User: use phone sign-in now; configure WhatsApp alerts in MSG91 later (UAT_PLAN section 6A).
+- 30 Nov: M2 and MSG91 widget committed; tests server 1349, customer app 684. Next: M3 (portal server address setting).
 - USER RULE: development/testing-only behaviour must be a setting, recorded in docs/CONFIGURATION.md (keep updating it with every item). M1 reworked to follow it.
 
 ## Product photos 2026-11-28 (dev database)

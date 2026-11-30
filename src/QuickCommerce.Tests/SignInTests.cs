@@ -34,6 +34,11 @@ public sealed class SignInTests
         public Task<int> CountOtpRequestsSinceAsync(string phone, DateTime sinceUtc, CancellationToken cancellationToken = default) =>
             Task.FromResult(Codes.Count(item => item.Phone == phone && item.Created >= sinceUtc));
 
+        public HashSet<string> UsedTokens { get; } = [];
+
+        public Task<bool> TryUseAccessTokenAsync(string phone, string purpose, string tokenHash, DateTime nowUtc, string? ipAddress, CancellationToken cancellationToken = default) =>
+            Task.FromResult(UsedTokens.Add(tokenHash));
+
         public Task<OtpRecord?> GetOpenOtpAsync(string phone, string purpose, Guid? userId, DateTime nowUtc, int maxAttempts, CancellationToken cancellationToken = default)
         {
             var open = Codes.Where(item => item.Phone == phone && item.Purpose == purpose && item.UserId == userId && !item.Used && item.Expires > nowUtc && item.Failed < maxAttempts).OrderByDescending(item => item.Created).FirstOrDefault();
@@ -200,8 +205,19 @@ public sealed class SignInTests
         public Task<UserContext?> ResolveAsync(CancellationToken cancellationToken = default) => Task.FromResult(Context);
     }
 
+    /// <summary>Stands in for MSG91: each known token proves one number.</summary>
+    private sealed class Tokens : IPhoneTokenVerifier
+    {
+        public Dictionary<string, string> Known { get; } = new() { ["good"] = "+919876543210", ["other"] = "+916000000000" };
+        public bool Down { get; set; }
+
+        public Task<string?> VerifiedPhoneAsync(string accessToken, CancellationToken cancellationToken = default) =>
+            Down ? throw new HttpRequestException("down") : Task.FromResult(Known.GetValueOrDefault(accessToken));
+    }
+
     private sealed class Rig
     {
+        public required Tokens Tokens { get; init; }
         public required FakeStore Store { get; init; }
         public required Sender Sender { get; init; }
         public required Google Google { get; init; }
@@ -215,6 +231,107 @@ public sealed class SignInTests
     private const string Phone = "9876543210";
     private const string Plus = "+919876543210";
 
+    [Theory]
+    [InlineData("", true, "Log", true)]
+    [InlineData("", false, "Off", false)]
+    [InlineData("off", true, "Off", false)]
+    [InlineData("msg91", false, "Msg91", true)]
+    [InlineData(" LOG ", true, "Log", true)]
+    public void The_sender_follows_the_setting_and_the_environment(string written, bool development, string used, bool enabled)
+    {
+        var settings = new OtpSettings { Sender = written };
+
+        settings.ResolveSender(development);
+
+        Assert.Equal(used, settings.Sender);
+        Assert.Equal(enabled, settings.Enabled);
+    }
+
+    [Theory]
+    [InlineData("Log", false)]
+    [InlineData("None", true)]
+    [InlineData("Twilio", false)]
+    public void A_log_sender_on_a_server_or_an_unknown_one_stops_the_start(string written, bool development) =>
+        Assert.Throws<InvalidOperationException>(() => new OtpSettings { Sender = written }.ResolveSender(development));
+
+    [Fact]
+    public async Task Phone_sign_in_switched_off_refuses_every_step_and_sends_nothing()
+    {
+        var rig = Create(tune: settings => settings.Sender = OtpSettings.Off);
+
+        var asked = await rig.Service.RequestOtpAsync(new OtpRequest("9876543210"), null);
+        var verified = await rig.Service.VerifyOtpAsync(new OtpVerifyRequest("9876543210", "123456"), null);
+
+        Assert.Equal(SignInStatus.NotConfigured, asked.Status);
+        Assert.Equal(SignInStatus.NotConfigured, verified.Status);
+        Assert.Contains("email", asked.Message);
+    }
+
+    private static Rig Widget() => Create(tune: settings => settings.Sender = OtpSettings.Msg91Widget);
+
+    [Fact]
+    public async Task A_widget_token_for_the_number_signs_in_once_and_makes_the_account()
+    {
+        var rig = Widget();
+
+        var first = await rig.Service.WidgetSignInAsync(new WidgetSignInRequest(Phone, "good", "Asha"), "1.2.3.4");
+        var again = await rig.Service.WidgetSignInAsync(new WidgetSignInRequest(Phone, "good"), "1.2.3.4");
+
+        Assert.Equal(SignInStatus.Succeeded, first.Status);
+        Assert.Equal(SignInStatus.Unauthorized, again.Status);
+        Assert.Single(rig.Store.Users);
+    }
+
+    [Theory]
+    [InlineData(Phone, "other")]
+    [InlineData(Phone, "unknown")]
+    [InlineData(Phone, "")]
+    [InlineData("12345", "good")]
+    public async Task A_token_that_does_not_prove_that_number_is_refused(string phone, string token)
+    {
+        var rig = Widget();
+
+        var result = await rig.Service.WidgetSignInAsync(new WidgetSignInRequest(phone, token), null);
+
+        Assert.Equal(SignInStatus.Unauthorized, result.Status);
+        Assert.Empty(rig.Store.Users);
+    }
+
+    [Fact]
+    public async Task When_the_provider_cannot_be_reached_nothing_is_decided()
+    {
+        var rig = Widget();
+        rig.Tokens.Down = true;
+
+        var result = await rig.Service.WidgetSignInAsync(new WidgetSignInRequest(Phone, "good"), null);
+
+        Assert.Equal(SignInStatus.Unavailable, result.Status);
+        Assert.Empty(rig.Store.UsedTokens);
+    }
+
+    [Fact]
+    public async Task Each_way_of_confirming_a_number_refuses_the_other()
+    {
+        var widget = Widget();
+        var ownCodes = Create();
+
+        Assert.Equal(SignInStatus.NotConfigured, (await widget.Service.RequestOtpAsync(new OtpRequest(Phone), null)).Status);
+        Assert.Equal(SignInStatus.NotConfigured, (await widget.Service.VerifyOtpAsync(new OtpVerifyRequest(Phone, "123456"), null)).Status);
+        Assert.Equal(SignInStatus.NotConfigured, (await ownCodes.Service.WidgetSignInAsync(new WidgetSignInRequest(Phone, "good"), null)).Status);
+        Assert.Equal(SignInStatus.NotConfigured, (await ownCodes.Service.WidgetVerifyPhoneAsync(new WidgetPhoneRequest(Phone, "good"), null)).Status);
+    }
+
+    [Fact]
+    public async Task Verifying_a_number_with_the_widget_needs_a_signed_in_customer()
+    {
+        var rig = Widget();
+
+        var result = await rig.Service.WidgetVerifyPhoneAsync(new WidgetPhoneRequest(Phone, "good"), null);
+
+        Assert.Equal(SignInStatus.Forbidden, result.Status);
+        Assert.Empty(rig.Store.UsedTokens);
+    }
+
     private static Rig Create(Guid? organization = null, Action<OtpSettings>? tune = null, bool noOrganization = false)
     {
         var store = new FakeStore();
@@ -226,8 +343,9 @@ public sealed class SignInTests
         var clock = new TestClock(new DateTimeOffset(2026, 10, 13, 9, 0, 0, TimeSpan.Zero));
         var otp = new OtpSettings();
         tune?.Invoke(otp);
-        var service = new SignInService(store, new OrganizationOnly(noOrganization ? null : org), sender, google, issuer, who, otp, new AccountSettings { ResetCodeKey = new string('k', 40) }, new RegistrationSettings(), clock, NullLogger<SignInService>.Instance);
-        return new Rig { Store = store, Sender = sender, Google = google, Issuer = issuer, Who = who, Clock = clock, Service = service, Organization = org };
+        var tokens = new Tokens();
+        var service = new SignInService(store, new OrganizationOnly(noOrganization ? null : org), sender, google, issuer, who, otp, new AccountSettings { ResetCodeKey = new string('k', 40) }, new RegistrationSettings(), clock, NullLogger<SignInService>.Instance, tokens);
+        return new Rig { Tokens = tokens, Store = store, Sender = sender, Google = google, Issuer = issuer, Who = who, Clock = clock, Service = service, Organization = org };
     }
 
     private static async Task<string> Ask(Rig rig, string phone = Phone)
@@ -1014,4 +1132,5 @@ public sealed class SignInEfIntegrationTests
             await CleanAsync(world, [phone, otherPhone], []);
         }
     }
+
 }

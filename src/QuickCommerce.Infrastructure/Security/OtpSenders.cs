@@ -84,3 +84,10 @@ public sealed class GoogleTokenValidator(GoogleSettings settings, ILogger<Google
         }
     }
 }
+
+/// <summary>Phone sign-in is switched off: the service refuses before a code is made, so nothing should ever reach this.</summary>
+public sealed class OffOtpSender : IOtpSender
+{
+    public Task SendAsync(string phone, string code, CancellationToken cancellationToken = default) =>
+        throw new InvalidOperationException("Phone sign-in is switched off.");
+}

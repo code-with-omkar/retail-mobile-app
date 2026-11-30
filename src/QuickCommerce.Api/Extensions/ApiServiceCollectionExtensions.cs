@@ -46,22 +46,32 @@ public static class ApiServiceCollectionExtensions
         services.AddSingleton(configuration.GetSection(RegistrationSettings.SectionName).Get<RegistrationSettings>() ?? new RegistrationSettings());
         var otp = configuration.GetSection(OtpSettings.SectionName).Get<OtpSettings>() ?? new OtpSettings();
         otp.Validate();
+        otp.ResolveSender(environment.IsDevelopment());
         services.AddSingleton(otp);
         services.AddSingleton(configuration.GetSection(GoogleSettings.SectionName).Get<GoogleSettings>() ?? new GoogleSettings());
-        if (string.Equals(otp.Sender, "Msg91", StringComparison.OrdinalIgnoreCase))
+        if (otp.Sender == OtpSettings.Msg91)
         {
             var msg91 = configuration.GetSection(QuickCommerce.Infrastructure.Security.Msg91Settings.SectionName).Get<QuickCommerce.Infrastructure.Security.Msg91Settings>() ?? new QuickCommerce.Infrastructure.Security.Msg91Settings();
             msg91.Validate();
             services.AddSingleton(msg91);
             services.AddHttpClient<IOtpSender, QuickCommerce.Infrastructure.Security.Msg91OtpSender>();
         }
-        else if (environment.IsDevelopment())
+        else if (otp.Sender == OtpSettings.Msg91Widget)
+        {
+            var widget = configuration.GetSection(QuickCommerce.Infrastructure.Security.Msg91WidgetSettings.SectionName).Get<QuickCommerce.Infrastructure.Security.Msg91WidgetSettings>() ?? new QuickCommerce.Infrastructure.Security.Msg91WidgetSettings();
+            widget.Validate();
+            services.AddSingleton(widget);
+            services.AddHttpClient<IPhoneTokenVerifier, QuickCommerce.Infrastructure.Security.Msg91WidgetVerifier>(client => client.Timeout = TimeSpan.FromSeconds(15));
+            // The app's widget sends the codes, so the server never does.
+            services.AddSingleton<IOtpSender, QuickCommerce.Infrastructure.Security.OffOtpSender>();
+        }
+        else if (otp.Sender == OtpSettings.Log)
         {
             services.AddSingleton<IOtpSender, QuickCommerce.Infrastructure.Security.LogOtpSender>();
         }
         else
         {
-            throw new InvalidOperationException("Otp:Sender must be Msg91 outside Development: the log sender would write sign-in codes to the log.");
+            services.AddSingleton<IOtpSender, QuickCommerce.Infrastructure.Security.OffOtpSender>();
         }
 
         var email = configuration.GetSection(EmailSettings.SectionName).Get<EmailSettings>() ?? new EmailSettings();

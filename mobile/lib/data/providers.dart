@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import 'google_sign_in_service.dart';
+import 'otp_widget_client.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -79,15 +80,23 @@ final googleSignInServiceProvider = Provider<GoogleSignInService>((ref) {
       : PluginGoogleSignInService(clientId);
 });
 
+/// Sends and checks codes when the server uses the provider's widget.
+final otpWidgetClientProvider = Provider<OtpWidgetClient>((ref) => const Msg91OtpWidgetClient());
+
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final repo = AuthRepository(
     ref.watch(apiClientProvider),
     ref.watch(sessionStoreProvider),
     onSessionEnded: () => ref.read(authProvider.notifier).sessionEnded(),
+    otpWidget: ref.watch(otpWidgetClientProvider),
   );
   ref.read(sessionBindingProvider).attach(repo);
   return repo;
 });
+
+/// Read again each time a screen that needs it opens, so a change on the server shows without a new build.
+final signInOptionsProvider = FutureProvider.autoDispose<SignInOptions>((ref) async =>
+    ref.watch(appConfigProvider).useSeedData ? const SignInOptions() : await ref.watch(authRepositoryProvider).signInOptions());
 
 /// The in-memory shop behind offline seed mode (cart and orders without a server).
 final localShopProvider = Provider<LocalShop>((ref) => LocalShop());

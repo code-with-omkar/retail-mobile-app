@@ -22,7 +22,7 @@ These follow the environment name; they have no separate switch yet.
 | Behaviour | Development | Any hosted server |
 |---|---|---|
 | Sample accounts get passwords from `Authentication:Development*Password` | Yes | No |
-| Phone sign-in codes written to the log | Allowed | Not allowed; MSG91 required (**M2 will make this a setting**) |
+| Phone sign-in (`Otp:Sender`, section 4) | `Log` unless set | `Off` unless set; `Log` is refused |
 | Email written to the log (`Email:Mode=Log`) | Allowed | Not allowed |
 | Swagger and OpenAPI pages | On | Off |
 | Browser access from any website | Yes | Only `Cors:AllowedOrigins` |
@@ -51,7 +51,36 @@ Restart the API after a change.
 - Remove the email and password after the first sign-in.
 - Steps: `deploy/iis/README.md`.
 
-## 4. Development-only sample passwords
+## 4. Phone sign-in (M2)
+
+| `Otp:Sender` | What happens | Where |
+|---|---|---|
+| empty (default) | `Log` in Development, `Off` on a server | everywhere |
+| `Off` | Phone sign-in and number verification are refused; the app shows email sign-in only | everywhere; **use for UAT** |
+| `Log` | The code is written to the API log; no message is sent | Development only |
+| `Msg91` | The API makes the code and MSG91 texts it; needs `Otp:Msg91:*` and DLT registration | when an account exists |
+| `Msg91Widget` | The app sends and checks the code with the MSG91 OTP widget; the API checks the access token. Needs a customer app built on or after 30 November 2026 | UAT and production |
+
+### MSG91 OTP widget (`Otp:Msg91Widget:`)
+
+| Setting | Secret? | Value |
+|---|---|---|
+| `WidgetId` | No (sent to the app) | The widget's ID from the MSG91 dashboard |
+| `TokenAuth` | Sent to the app | The widget token generated and enabled in the dashboard. Never the auth key |
+| `AuthKey` | **Yes, server only** | The MSG91 account auth key |
+
+QuickCart uses its own widget, named `QuickCart`; the other widgets and tokens in the account belong to other apps and are left alone.
+
+**Allowed server addresses:** MSG91 can limit an auth key to listed IP addresses. Each server that runs the API (this computer, the UAT server, production) must be allowed for the key, under **Authkey** in the MSG91 dashboard; otherwise MSG91 answers code 418 and every code is refused. A home connection's address can change.
+
+All three are required with `Msg91Widget`. In the MSG91 widget settings: Mobile Integration on, captcha off, 6-digit code, and sending limits
+(codes are sent straight from the app, so the API's hourly limit does not apply to sending). A token is accepted once, and only for the number
+MSG91 reports for it.
+
+- The customer app asks `GET /api/auth/options`, so switching needs only an API restart, not a new app build.
+- With `Off`, an account that was created by phone only cannot sign in.
+
+## 5. Development-only sample passwords
 
 | Setting | Account |
 |---|---|
@@ -62,7 +91,7 @@ Restart the API after a change.
 
 Read only in `Development`, and only for accounts that have no password yet.
 
-## 5. Other API settings
+## 6. Other API settings
 
 | Setting | Default | Development | UAT and production |
 |---|---|---|---|
@@ -70,7 +99,6 @@ Read only in `Development`, and only for accounts that have no password yet.
 | `Jwt:SigningKey` (secret), `Jwt:Issuer`, `Jwt:Audience` | issuer and audience in `appsettings.json` | development key | own long random key |
 | `Account:ResetCodeKey` (secret, 32+ characters) | none | development value | own value |
 | `Email:Mode`, `Host`, `Port`, `UseSsl`, `From`, `UserName`, password | `Smtp`, no host | `Log` | `Smtp` with a real server |
-| `Otp:Sender` | `Log` | `Log` | `Msg91` with `Otp:Msg91:*` |
 | `Otp:CodeKey` (secret) | uses `Account:ResetCodeKey` | not needed | optional own value |
 | `Google:ClientIds` | none | optional | only with Google sign-in |
 | `Payments:Enabled`, `KeyId`, `KeySecret`, `WebhookSecret` | `false` | Razorpay test keys | test keys in UAT, live keys in production |
@@ -83,7 +111,7 @@ Read only in `Development`, and only for accounts that have no password yet.
 | `Caching:RedisConnectionString` | none | not needed | not needed for one server |
 | `Sentry:Dsn` | none (off) | off | optional |
 
-## 6. Apps and portal
+## 7. Apps and portal
 
 | Part | Setting | Development | UAT and production |
 |---|---|---|---|
@@ -98,10 +126,9 @@ Read only in `Development`, and only for accounts that have no password yet.
 
 App values are fixed when the app is built: change them and build again.
 
-## 7. Not yet configurable
+## 8. Not yet configurable
 
 | Item | Today | Planned |
 |---|---|---|
 | Festival dates | Fixed list in the customer app; the Diwali end date was moved for testing | F1 to F4: managed in the portal |
-| Phone sign-in on a hosted server | Cannot be switched off | M2 |
 | Delivery app signing | Debug key | M4 |

@@ -61,6 +61,11 @@ It acts only while the organization has no administrator who can sign in. It ref
 and a wrong setting stops the start with a message saying what to correct. The sample accounts that come with the database
 (`...@example.test`) have no password outside development.
 
+## Phone sign-in
+
+Without a text-message account nothing needs setting: on a server phone sign-in is off (`Otp__Sender=Off`) and customers use email.
+To turn it on set `Otp__Sender=Msg91` and the `Otp__Msg91__*` settings, then restart.
+
 ## Pipeline usage
 
 1. Push or open a pull request to run restore, build, and test validation.

@@ -13,6 +13,17 @@ public sealed record OtpSentResponse(int ResendAfterSeconds, int ExpiresInSecond
 
 public sealed record GoogleSignInRequest(string IdToken);
 
+/// <param name="AccessToken">What the MSG91 widget gave the app after the right code was typed.</param>
+public sealed record WidgetSignInRequest(string Phone, string AccessToken, string? FullName = null);
+
+public sealed record WidgetPhoneRequest(string Phone, string AccessToken);
+
+/// <summary>Asks the code provider which number an access token proves. Null = it proves none. Throws when the provider cannot be reached.</summary>
+public interface IPhoneTokenVerifier
+{
+    Task<string?> VerifiedPhoneAsync(string accessToken, CancellationToken cancellationToken = default);
+}
+
 /// <summary>A person Google vouches for. Only a token that passed every check becomes one of these.</summary>
 public sealed record GoogleIdentity(string Subject, string Email, bool EmailVerified, string? Name);
 
@@ -50,6 +61,12 @@ public interface ISignInService
     /// <summary>Marks the number verified for the signed-in customer's account, so they can use it to sign in.</summary>
     Task<SignInResult<bool>> VerifyPhoneAsync(OtpVerifyRequest request, string? ipAddress, CancellationToken cancellationToken = default);
 
+    /// <summary>Signs in with a widget access token, in the same way as with a code.</summary>
+    Task<SignInResult<AuthenticationResponse>> WidgetSignInAsync(WidgetSignInRequest request, string? ipAddress, CancellationToken cancellationToken = default);
+
+    /// <summary>Marks the number a widget access token proves as verified for the signed-in customer.</summary>
+    Task<SignInResult<bool>> WidgetVerifyPhoneAsync(WidgetPhoneRequest request, string? ipAddress, CancellationToken cancellationToken = default);
+
     Task<SignInResult<AuthenticationResponse>> GoogleSignInAsync(GoogleSignInRequest request, string? ipAddress, CancellationToken cancellationToken = default);
 }
 
@@ -84,6 +101,9 @@ public interface IIdentityStore
 
     /// <summary>Closes the open codes for this number and purpose and stores the new one.</summary>
     Task CreateOtpAsync(string phone, string purpose, Guid? userId, string codeHash, DateTime createdUtc, DateTime expiresUtc, string? ipAddress, CancellationToken cancellationToken = default);
+
+    /// <summary>Records an access token as used, by its hash. False when it was used before.</summary>
+    Task<bool> TryUseAccessTokenAsync(string phone, string purpose, string tokenHash, DateTime nowUtc, string? ipAddress, CancellationToken cancellationToken = default);
 
     Task RecordFailedOtpAttemptAsync(Guid id, CancellationToken cancellationToken = default);
 

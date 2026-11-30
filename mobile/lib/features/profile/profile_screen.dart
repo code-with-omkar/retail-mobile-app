@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/providers.dart';
 import '../../core/l10n.dart';
 import '../../core/language_toggle.dart';
 import '../../core/prefs.dart';
@@ -167,7 +168,7 @@ class ProfileScreen extends ConsumerWidget {
                     user.phoneNumber,
                     () => context.push('/account/profile'),
                   ),
-                  if (!user.phoneVerified)
+                  if (!user.phoneVerified && (ref.watch(signInOptionsProvider).value?.phone ?? true))
                     _Tile(
                       LucideIcons.shieldCheck,
                       context.tr('Verify phone number'),

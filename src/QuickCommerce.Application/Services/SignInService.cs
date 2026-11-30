@@ -14,8 +14,36 @@ public sealed class OtpSettings
 {
     public const string SectionName = "Otp";
 
-    /// <summary>"Log" writes the code to the API log (Development only) and "Msg91" sends a real text message.</summary>
-    public string Sender { get; set; } = "Log";
+    /// <summary>
+    /// "Off" switches phone sign-in off, "Log" writes the code to the API log (Development only), "Msg91" sends a real text message with our own
+    /// code, and "Msg91Widget" lets the app use the MSG91 OTP widget, whose access token the API checks.
+    /// Left empty, it is "Log" in Development and "Off" everywhere else (the API decides at start).
+    /// </summary>
+    public string Sender { get; set; } = "";
+
+    public const string Off = "Off";
+    public const string Log = "Log";
+    public const string Msg91 = "Msg91";
+    public const string Msg91Widget = "Msg91Widget";
+
+    /// <summary>The app sends and checks codes with the provider; the API only checks the token it is given.</summary>
+    public bool UsesWidget => string.Equals(Sender?.Trim(), Msg91Widget, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether customers can sign in and verify numbers with a text-message code.</summary>
+    public bool Enabled => !string.Equals(Sender?.Trim(), Off, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Settles which sender is in use. An unknown name, or the log sender outside Development, stops the start.</summary>
+    public void ResolveSender(bool development)
+    {
+        var wanted = Sender?.Trim() ?? "";
+        Sender = wanted.Length == 0 ? (development ? Log : Off)
+            : new[] { Off, Log, Msg91, Msg91Widget }.FirstOrDefault(name => string.Equals(name, wanted, StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidOperationException("Otp:Sender must be Off, Log, Msg91 or Msg91Widget.");
+        if (Sender == Log && !development)
+        {
+            throw new InvalidOperationException("Otp:Sender cannot be Log outside Development: it would write sign-in codes to the log. Use Msg91, or Off to switch phone sign-in off.");
+        }
+    }
 
     /// <summary>Server secret for hashing codes. When empty, the account reset-code secret is used.</summary>
     public string CodeKey { get; set; } = "";
@@ -84,12 +112,15 @@ public sealed partial class SignInService(
     AccountSettings account,
     RegistrationSettings registration,
     TimeProvider clock,
-    ILogger<SignInService> log) : ISignInService
+    ILogger<SignInService> log,
+    IPhoneTokenVerifier? tokens = null) : ISignInService
 {
     private const string SignIn = "SignIn";
     private const string VerifyPhone = "VerifyPhone";
     private const string InvalidCode = "Invalid or expired code.";
     private const string NotPossible = "Sign-in is not possible with these details.";
+    private const string OtherWay = "This server confirms numbers differently. Update the app and try again.";
+    private const string PhoneOff = "Phone sign-in is not available. Use your email and password.";
 
     [GeneratedRegex("^[0-9]{6}$")]
     private static partial Regex SixDigits();
@@ -123,6 +154,11 @@ public sealed partial class SignInService(
 
     private async Task<SignInResult<OtpSentResponse>> SendCodeAsync(OtpRequest request, string purpose, Guid? userId, string? ipAddress, CancellationToken cancellationToken)
     {
+        if (!otp.Enabled || otp.UsesWidget)
+        {
+            return SignInResult<OtpSentResponse>.Fail(SignInStatus.NotConfigured, otp.Enabled ? OtherWay : PhoneOff);
+        }
+
         var phone = Phones.ToE164(request.Phone);
         if (phone is null)
         {
@@ -179,12 +215,23 @@ public sealed partial class SignInService(
 
     public async Task<SignInResult<AuthenticationResponse>> VerifyOtpAsync(OtpVerifyRequest request, string? ipAddress, CancellationToken cancellationToken = default)
     {
+        if (!otp.Enabled || otp.UsesWidget)
+        {
+            return SignInResult<AuthenticationResponse>.Fail(SignInStatus.NotConfigured, otp.Enabled ? OtherWay : PhoneOff);
+        }
+
         var phone = Phones.ToE164(request.Phone);
         if (phone is null || !await CheckCodeAsync(phone, request.Code, SignIn, null, cancellationToken))
         {
             return SignInResult<AuthenticationResponse>.Fail(SignInStatus.Unauthorized, InvalidCode);
         }
 
+        return await SignInByPhoneAsync(phone, request.FullName, ipAddress, cancellationToken);
+    }
+
+    /// <summary>For a number that has just been proven: its account, or a new one.</summary>
+    private async Task<SignInResult<AuthenticationResponse>> SignInByPhoneAsync(string phone, string? fullName, string? ipAddress, CancellationToken cancellationToken)
+    {
         var userId = await store.FindActiveCustomerByVerifiedPhoneAsync(phone, cancellationToken);
         if (userId is null)
         {
@@ -194,7 +241,7 @@ public sealed partial class SignInService(
                 return SignInResult<AuthenticationResponse>.Fail(SignInStatus.NotConfigured, organization.Error ?? "Sign-up is not configured.");
             }
 
-            var name = string.IsNullOrWhiteSpace(request.FullName) ? "Customer" : request.FullName.Trim();
+            var name = string.IsNullOrWhiteSpace(fullName) ? "Customer" : fullName.Trim();
             userId = await store.CreatePhoneCustomerAsync(organizationId, phone, name.Length > 120 ? name[..120] : name, Now, cancellationToken);
         }
 
@@ -203,6 +250,11 @@ public sealed partial class SignInService(
 
     public async Task<SignInResult<bool>> VerifyPhoneAsync(OtpVerifyRequest request, string? ipAddress, CancellationToken cancellationToken = default)
     {
+        if (!otp.Enabled || otp.UsesWidget)
+        {
+            return SignInResult<bool>.Fail(SignInStatus.NotConfigured, otp.Enabled ? OtherWay : PhoneOff);
+        }
+
         var userId = await CurrentCustomerAsync(cancellationToken);
         if (userId is null)
         {
@@ -215,10 +267,13 @@ public sealed partial class SignInService(
             return SignInResult<bool>.Fail(SignInStatus.Unauthorized, InvalidCode);
         }
 
-        return await store.TryMarkPhoneVerifiedAsync(userId.Value, phone, Now, cancellationToken)
+        return await MarkVerifiedAsync(userId.Value, phone, cancellationToken);
+    }
+
+    private async Task<SignInResult<bool>> MarkVerifiedAsync(Guid userId, string phone, CancellationToken cancellationToken) =>
+        await store.TryMarkPhoneVerifiedAsync(userId, phone, Now, cancellationToken)
             ? SignInResult<bool>.Ok(true)
             : SignInResult<bool>.Fail(SignInStatus.Conflict, "This number cannot be verified for your account.");
-    }
 
     public async Task<SignInResult<AuthenticationResponse>> GoogleSignInAsync(GoogleSignInRequest request, string? ipAddress, CancellationToken cancellationToken = default)
     {

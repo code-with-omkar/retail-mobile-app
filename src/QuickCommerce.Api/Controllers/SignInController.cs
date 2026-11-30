@@ -3,13 +3,43 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using QuickCommerce.Api.Security;
 using QuickCommerce.Application.Interfaces;
+using QuickCommerce.Application.Services;
+using QuickCommerce.Infrastructure.Security;
 
 namespace QuickCommerce.Api.Controllers;
 
 /// <summary>Signing in with a text-message code or with Google, and verifying a phone number for an account that already exists.</summary>
 [ApiController]
-public sealed class SignInController(ISignInService signIn) : ControllerBase
+public sealed class SignInController(ISignInService signIn, OtpSettings otp, GoogleSettings google) : ControllerBase
 {
+    /// <summary>Which ways of signing in this server offers, so the apps show only those. The widget id and token are meant for the app.</summary>
+    [HttpGet("api/auth/options")]
+    [AllowAnonymous]
+    public IActionResult Options([FromServices] IServiceProvider services)
+    {
+        var widget = otp.UsesWidget ? services.GetService<Msg91WidgetSettings>() : null;
+        return Ok(new
+        {
+            success = true,
+            data = new
+            {
+                phone = otp.Enabled,
+                google = google.ClientIds.Length > 0,
+                widget = widget is null ? null : new { widgetId = widget.WidgetId, tokenAuth = widget.TokenAuth }
+            }
+        });
+    }
+
+    [HttpPost("api/auth/otp/widget")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.OtpVerify)]
+    public async Task<IActionResult> WidgetSignIn(WidgetSignInRequest request, CancellationToken cancellationToken) => Respond(await signIn.WidgetSignInAsync(request, Ip, cancellationToken));
+
+    [HttpPost("api/account/phone/otp/widget")]
+    [Authorize]
+    [EnableRateLimiting(RateLimitPolicies.OtpVerify)]
+    public async Task<IActionResult> WidgetVerifyPhone(WidgetPhoneRequest request, CancellationToken cancellationToken) => Respond(await signIn.WidgetVerifyPhoneAsync(request, Ip, cancellationToken));
+
     private string? Ip => HttpContext.Connection.RemoteIpAddress?.ToString();
 
     [HttpPost("api/auth/otp/request")]

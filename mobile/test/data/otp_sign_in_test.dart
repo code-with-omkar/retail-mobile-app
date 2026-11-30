@@ -8,6 +8,7 @@ import 'package:quickcart_customer/core/riverpod_config.dart';
 import 'package:quickcart_customer/data/api/api_exception.dart';
 import 'package:quickcart_customer/data/google_sign_in_service.dart';
 import 'package:quickcart_customer/data/providers.dart';
+import 'package:quickcart_customer/data/repositories/auth_repository.dart';
 import 'package:quickcart_customer/data/session_store.dart';
 import 'package:quickcart_customer/features/auth/auth_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -40,7 +41,7 @@ class _Google implements GoogleSignInService {
   }
 }
 
-Future<void> _pump(WidgetTester tester, AuthHarness auth, {GoogleSignInService? google, Map<String, Object> prefs = const {}}) async {
+Future<void> _pump(WidgetTester tester, AuthHarness auth, {GoogleSignInService? google, Map<String, Object> prefs = const {}, bool? phone}) async {
   SharedPreferences.setMockInitialValues(prefs);
   final sp = await SharedPreferences.getInstance();
   tester.view.physicalSize = const Size(390 * 3, 900 * 3);
@@ -50,6 +51,7 @@ Future<void> _pump(WidgetTester tester, AuthHarness auth, {GoogleSignInService? 
     sharedPrefsProvider.overrideWithValue(sp),
     sessionStoreProvider.overrideWithValue(MemorySessionStore()),
     authRepositoryProvider.overrideWithValue(auth.repo),
+    if (phone != null) signInOptionsProvider.overrideWith((ref) async => SignInOptions(phone: phone)),
     googleSignInServiceProvider.overrideWithValue(google ?? _Google(configured: false)),
     appConfigProvider.overrideWithValue(const AppConfig(env: AppEnv.dev, apiBaseUrl: 'http://test.invalid', useSeedData: true)),
   ], child: const QuickCartApp()));
@@ -133,6 +135,16 @@ void main() {
       expect(await auth.store.readRefreshToken(), isNull);
     });
 
+    test('the sign-in options come from the server, and everything is offered when it cannot say', () async {
+      final auth = AuthHarness()
+        ..adapter.replyJson({'success': true, 'data': {'phone': false, 'google': false}})
+        ..adapter.replyJson(failureBody('Not found'), status: 404);
+
+      expect((await auth.repo.signInOptions()).phone, false);
+      expect((await auth.repo.signInOptions()).phone, true);
+      expect(auth.paths, ['GET /api/auth/options', 'GET /api/auth/options']);
+    });
+
     test('Google sends only the ID token and starts the same kind of session', () async {
       final auth = AuthHarness()
         ..adapter.replyJson(sessionBody(refresh: 'r-google'))
@@ -158,6 +170,15 @@ void main() {
   });
 
   group('the screens', () {
+    testWidgets('with phone sign-in switched off on the server, welcome offers email only', (tester) async {
+      await _pump(tester, AuthHarness(), phone: false);
+      await _openWelcome(tester);
+
+      expect(find.text('Continue with phone'), findsNothing);
+      expect(find.text('Log in'), findsOneWidget);
+      expect(find.text('Create account'), findsOneWidget);
+    });
+
     testWidgets('welcome offers the phone, with email and registration still there and no Google button when it is not configured', (tester) async {
       await _pump(tester, AuthHarness());
       await _openWelcome(tester);
