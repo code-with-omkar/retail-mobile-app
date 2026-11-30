@@ -20,6 +20,29 @@ All committed on `mobile-app` (latest `65dd7b1`). Unpushed: `d3c1c5a` (CI fix: `
 ## P25 replacement products (built, tested, migration not applied)
 Store offers a replacement for an out-of-stock line (portal: Change items, Replace); the customer accepts or declines in the app within 5 minutes; no answer removes the item and refunds. Dearer replacements allowed for cash orders only. Migration `AddReplacementProposals` generated, **not applied**. Cases: section S. Backend 1003, customer app 535. NEXT (user asked): Google Maps; the user has created a Maps key (never print it; ask where to put it).
 
+## P58 Today stores and access screens (portal only; not committed)
+
+- Today shows every store as a button with its open-order count; with no earlier choice it opens the first store that has orders. A new order at another store was not visible before.
+- Today with more than 10 stores: the 5 with most open orders on one row, an "All stores" button with a searchable list and the hidden open-order count.
+- Roles and Permissions redrawn: coloured groups with icons, full height, no minimize/maximize there.
+
+## UAT plan and M1, 2026-11-30
+
+- Plan: docs/UAT_PLAN.md (committed 308adb2): release 25 Dec, coding items M1-M8, festival calendar F1-F5, S1-S6.
+- M1 done, not committed: first administrator on a new server from Bootstrap:Administrator settings (FirstAdministratorSeedService; steps in deploy/iis/README.md). Server tests 1308 passed. Next: M2.
+- USER RULE: development/testing-only behaviour must be a setting, recorded in docs/CONFIGURATION.md (keep updating it with every item). M1 reworked to follow it.
+
+## Product photos 2026-11-28 (dev database)
+
+- 30 Unsplash photos uploaded to the products that had none; sources in docs/product-photos-review. Files live in src/QuickCommerce.Api/media (ignored by git: copy that folder when moving or restoring).
+- Weaker matches to replace with own photos: Cheese Slices, Iodised Salt, Paneer, Sunflower Oil, Toor Dal. The other 5 products still link to Unsplash.
+
+## Go live 2026-11-27 (dev database)
+
+- Backup retail-mobile-app_pre_features1to5_20261127.bak taken and verified (SQL Server backup folder).
+- Applied AddStaffPasswords, AddOrderCancellation, AddOrderIssues. APIs on 5000/5067 rebuilt from commit 7ba8525 plus one fix (not committed): complaint endpoints refused the platform administrator.
+- Stock list still takes about 25 s: SQL Server waits for memory on this computer (RESOURCE_SEMAPHORE).
+
 ## P57 Portal icons, card controls and fresh buttons (portal only; built, 309 tests; not committed)
 
 - Buttons are solid orange (no gradient, red for delete), on Reports too; menu highlight yellow; selected states orange; gradient thin scrollbar shown on hover; clearer table header and row lines.

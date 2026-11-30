@@ -80,6 +80,7 @@ public static class InfrastructureServiceRegistration
             ? ActivatorUtilities.CreateInstance<SmtpEmailSender>(provider)
             : ActivatorUtilities.CreateInstance<LoggingEmailSender>(provider));
         services.AddHostedService<DevelopmentAuthenticationSeedService>();
+        services.AddHostedService<FirstAdministratorSeedService>();
         services.AddScoped<ICurrentUserContextResolver, CurrentUserContextResolver>();
         return services;
     }

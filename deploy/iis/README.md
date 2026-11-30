@@ -41,6 +41,26 @@ Every instance must define the same database, JWT, and Redis settings. Redis is 
 
 Secrets must be supplied by the GitHub Environment, IIS machine-level environment, or an approved secret store. They must not be placed in workflow YAML, source control, or the artifact.
 
+## First sign-in on a new server
+
+A new database has no passwords, so nobody can sign in to the portal. Create the first administrator once:
+
+1. Apply the database updates.
+2. Set these on the server (environment or secret store, never in a file in source control):
+   - `Bootstrap__Administrator__Email`: the administrator's real email address.
+   - `Bootstrap__Administrator__Password`: a temporary password of at least 12 characters.
+   - `Bootstrap__Administrator__FirstName` and `Bootstrap__Administrator__LastName` (optional).
+   - `Bootstrap__Administrator__OrganizationId` (only when there is more than one active organization).
+3. Start the API. The log says that the first administrator was created.
+4. Sign in to the portal with that email and password, and choose a new password when asked.
+5. Remove the `Bootstrap__Administrator__*` settings and restart.
+
+All the switches, and their values for testing and production, are in `docs/CONFIGURATION.md`.
+
+It acts only while the organization has no administrator who can sign in. It refuses an email that belongs to a customer or staff account,
+and a wrong setting stops the start with a message saying what to correct. The sample accounts that come with the database
+(`...@example.test`) have no password outside development.
+
 ## Pipeline usage
 
 1. Push or open a pull request to run restore, build, and test validation.

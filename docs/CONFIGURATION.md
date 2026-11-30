@@ -1,0 +1,107 @@
+# QuickCart configuration
+
+Change behaviour between development, testing (UAT) and production **by configuration only**.
+
+**Rule for every change:** anything that exists for development or testing is a setting with a safe default, and is added to this file in the same change.
+
+Last updated 30 November 2026.
+
+## 1. Choosing the environment
+
+| Part | Setting | Values |
+|---|---|---|
+| API | `ASPNETCORE_ENVIRONMENT` | `Development`, `Uat` (or any other name), `Production` |
+| Customer app (at build) | `--dart-define=APP_ENV=` | `dev`, `staging`, `prod` |
+
+The API treats every name except `Development` as a hosted server. Only `Production` adds the stricter checks marked below.
+
+### What `Development` switches on by itself
+
+These follow the environment name; they have no separate switch yet.
+
+| Behaviour | Development | Any hosted server |
+|---|---|---|
+| Sample accounts get passwords from `Authentication:Development*Password` | Yes | No |
+| Phone sign-in codes written to the log | Allowed | Not allowed; MSG91 required (**M2 will make this a setting**) |
+| Email written to the log (`Email:Mode=Log`) | Allowed | Not allowed |
+| Swagger and OpenAPI pages | On | Off |
+| Browser access from any website | Yes | Only `Cors:AllowedOrigins` |
+| HTTPS redirect and HSTS | Off | On |
+
+## 2. How to set an API setting
+
+On a server use environment variables or the host's secret store; replace `:` with `__`, for example `Bootstrap__Administrator__Email`. On a development computer use .NET user secrets. **Never put passwords or keys in `appsettings*.json` or any file in source control.**
+
+Restart the API after a change.
+
+## 3. First administrator of a new server (M1)
+
+| Setting | Default | Development | UAT | Production |
+|---|---|---|---|---|
+| `Bootstrap:Administrator:Enabled` | `true` | any | `true` for the first start | `true` for the first start, then `false` |
+| `Bootstrap:Administrator:Email` | none | not needed | administrator's email | administrator's email |
+| `Bootstrap:Administrator:Password` (secret) | none | not needed | temporary password | temporary password |
+| `Bootstrap:Administrator:FirstName`, `LastName` | `Application`, `Administrator` | optional | optional | optional |
+| `Bootstrap:Administrator:RequirePasswordChange` | `true` | `false` allowed | `true`; `false` for quick resets | must be `true` |
+| `Bootstrap:Administrator:MinPasswordLength` | `12` (8 to 128) | `8` allowed | `12` | at least `12` |
+| `Bootstrap:Administrator:OrganizationId` | `Registration:OrganizationId`, else the only active one | not needed | only with several organizations | same |
+
+- It does nothing without an email and password, or while an administrator of the organization can already sign in.
+- In `Production`, a weaker value together with an email or password stops the start.
+- Remove the email and password after the first sign-in.
+- Steps: `deploy/iis/README.md`.
+
+## 4. Development-only sample passwords
+
+| Setting | Account |
+|---|---|
+| `Authentication:DevelopmentAdminPassword` | `admin` |
+| `Authentication:DevelopmentStoreManagerPassword` | `storemanager` |
+| `Authentication:DevelopmentStoreEmployeePassword` | `storeemployee` |
+| `Authentication:DevelopmentDeliveryPartnerPassword` | `deliverypartner` |
+
+Read only in `Development`, and only for accounts that have no password yet.
+
+## 5. Other API settings
+
+| Setting | Default | Development | UAT and production |
+|---|---|---|---|
+| `ConnectionStrings:QuickCommerceDb` (secret) | none | local database | server database |
+| `Jwt:SigningKey` (secret), `Jwt:Issuer`, `Jwt:Audience` | issuer and audience in `appsettings.json` | development key | own long random key |
+| `Account:ResetCodeKey` (secret, 32+ characters) | none | development value | own value |
+| `Email:Mode`, `Host`, `Port`, `UseSsl`, `From`, `UserName`, password | `Smtp`, no host | `Log` | `Smtp` with a real server |
+| `Otp:Sender` | `Log` | `Log` | `Msg91` with `Otp:Msg91:*` |
+| `Otp:CodeKey` (secret) | uses `Account:ResetCodeKey` | not needed | optional own value |
+| `Google:ClientIds` | none | optional | only with Google sign-in |
+| `Payments:Enabled`, `KeyId`, `KeySecret`, `WebhookSecret` | `false` | Razorpay test keys | test keys in UAT, live keys in production |
+| `Pricing:DeliveryFee`, `HandlingFee`, `FreeDeliveryThreshold` | 25, 5, 199 | as is | business values |
+| `RateLimits:Auth:*` | see `appsettings.json` | may be raised for testing | defaults |
+| `Cors:AllowedOrigins` | none | not needed | portal address |
+| `Proxy:KnownProxies` | none | not needed | load balancer address, if any |
+| `Media:RootPath` | `media` in the application folder | not needed | folder outside the application |
+| `Registration:OrganizationId` | none | not needed | only with several organizations |
+| `Caching:RedisConnectionString` | none | not needed | not needed for one server |
+| `Sentry:Dsn` | none (off) | off | optional |
+
+## 6. Apps and portal
+
+| Part | Setting | Development | UAT and production |
+|---|---|---|---|
+| Customer app | `API_BASE_URL` | local default | HTTPS address (required) |
+| Customer app | `USE_SEED_DATA` | optional | off |
+| Customer app | `DEFAULT_LAT`, `DEFAULT_LNG` | optional | business area |
+| Customer app | `SENTRY_DSN`, `GOOGLE_SERVER_CLIENT_ID` | off | optional |
+| Customer app | `MAPS_API_KEY` in `android/local.properties` (secret) | optional | restricted key |
+| Customer app | `android/key.properties`; `RELEASE_REQUIRE_SIGNING=true` | not needed | required for release builds |
+| Delivery app | `API_BASE_URL` | `http://localhost:5067` | HTTPS address (**M4**) |
+| Portal | `window.__API_BASE_URL__` | `http://localhost:5000/api` | hosted address (**M3**) |
+
+App values are fixed when the app is built: change them and build again.
+
+## 7. Not yet configurable
+
+| Item | Today | Planned |
+|---|---|---|
+| Festival dates | Fixed list in the customer app; the Diwali end date was moved for testing | F1 to F4: managed in the portal |
+| Phone sign-in on a hosted server | Cannot be switched off | M2 |
+| Delivery app signing | Debug key | M4 |
