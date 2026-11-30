@@ -52,7 +52,7 @@ class _Body extends ConsumerWidget {
     final here = offer.stores.isEmpty ? serviceable : serviceable.where((s) => offer.stores.any((o) => o.id == s.id)).toList();
     final selectedHasIt = selected != null && (offer.stores.isEmpty || offer.stores.any((s) => s.id == selected.id));
     return ListView(padding: const EdgeInsets.fromLTRB(QC.gutter, 8, QC.gutter, 24), children: [
-      CelebrateOnce(offer.animation, child: Ribbon(offer.ribbon, child: festivalThemeOf(offer.cardDesign) != null ? FestivalCard(offer, height: 176) : OfferImage(offer.imageUrl, height: 190))),
+      CelebrateOnce(offer.animation, child: Ribbon(offer.ribbon, child: themeOfOffer(offer) != null ? FestivalCard(offer, height: 176) : OfferImage(offer.imageUrl, height: 190))),
       const SizedBox(height: 14),
       Text(offer.titleIn(marathi), style: TextStyle(color: context.pal.onGround, fontSize: 24, fontWeight: FontWeight.w900, height: 1.15)),
       const SizedBox(height: 8),

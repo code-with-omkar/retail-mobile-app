@@ -74,6 +74,3 @@ final shownLoadOffersProvider = NotifierProvider<ShownLoadOffers, Set<String>>(S
 
 /// Product id -> festival design for the products of running festival offers (empty while loading or on failure).
 final festivalProductThemesProvider = Provider.autoDispose<Map<String, FestivalTheme>>((ref) => festivalProductThemes(ref.watch(activeOffersProvider).value ?? const []));
-
-/// The festival greeting for Home, or null.
-final festivalGreetingProvider = Provider.autoDispose<FestivalTheme?>((ref) => festivalGreetingTheme(ref.watch(activeOffersProvider).value ?? const []));

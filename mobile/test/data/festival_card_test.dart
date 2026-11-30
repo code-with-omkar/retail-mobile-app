@@ -2,12 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quickcart_customer/core/l10n.dart';
 import 'package:quickcart_customer/data/repositories/offers_repository.dart';
 import 'package:quickcart_customer/features/offers/festival_card.dart';
-import 'package:quickcart_customer/features/offers/offers_controller.dart';
 
 Offer _offer({String? design = 'diwali', String title = 'Up to 20% off sweets', String? titleMr = 'मिठाईवर २०% सूट', String? image, DateTime? endsAt}) =>
     Offer(id: 'o1', title: title, titleMr: titleMr, cardDesign: design, imageUrl: image, endsAt: endsAt, discountPercent: 20);
@@ -153,24 +151,20 @@ void main() {
   });
 
   group('festive touches', () {
-    test('every festival design has a product tag and a Marathi greeting', () {
+    test('every festival design has a product tag', () {
       for (final t in festivalThemes.where((t) => t.festive)) {
         expect(festivalTags[t.key], isNotEmpty, reason: t.key);
-        expect(RegExp(r'[ऀ-ॿ]').hasMatch(festivalGreetings[t.key] ?? ''), isTrue, reason: t.key);
       }
     });
 
-    test('everyday designs add no product tags and no Home greeting', () {
+    test('everyday designs add no product tags', () {
       final offers = [
         Offer(id: 'a', title: 'Sale', cardDesign: 'bigsaver', productIds: const ['p1']),
         Offer(id: 'b', title: 'Fresh', cardDesign: 'fresh', productIds: const ['p2']),
       ];
       expect(festivalProductThemes(offers), isEmpty);
-      expect(festivalGreetingTheme(offers), isNull);
       // A festival offer after them still counts.
-      final mixed = [...offers, Offer(id: 'c', title: 'Diwali', cardDesign: 'diwali', productIds: const ['p3'])];
-      expect(festivalProductThemes(mixed).keys, ['p3']);
-      expect(festivalGreetingTheme(mixed)?.key, 'diwali');
+      expect(festivalProductThemes([...offers, Offer(id: 'c', title: 'Diwali', cardDesign: 'diwali', productIds: const ['p3'])]).keys, ['p3']);
     });
 
     test('products of festival offers map to their design; plain offers add none; the first offer wins', () {
@@ -183,32 +177,49 @@ void main() {
       expect(map.keys.toSet(), {'p2', 'p3', 'p4'});
       expect(map['p3']?.key, 'diwali');
       expect(map['p4']?.key, 'holi');
-      expect(festivalGreetingTheme(offers)?.key, 'diwali');
-      expect(festivalGreetingTheme([offers.first]), isNull);
     });
 
-    testWidgets('the tag and the greeting chip show their text without overflow', (tester) async {
-      final t = festivalThemeOf('ganesh')!;
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Column(children: [SizedBox(width: 90, child: FestivalProductTag(t)), FestivalGreetingChip(t)]))));
+    testWidgets('the tag shows its text without overflow', (tester) async {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: SizedBox(width: 90, child: FestivalProductTag(festivalThemeOf('ganesh')!)))));
       expect(find.text('BAPPA SPECIAL'), findsOneWidget);
-      expect(find.text('गणपती बाप्पा मोरया'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('a festival theme from the portal', () {
+    final json = {
+      'id': 'o1', 'titleEn': 'Sale', 'cardDesign': 'christmas', 'productIds': ['p1'],
+      'festival': {
+        'id': 'f1', 'nameEnglish': 'Winter Fest', 'nameMarathi': 'हिवाळी सण', 'startDate': '2026-12-20', 'endDate': '2026-12-31',
+        'backgroundColor': '#003366', 'textColor': '#FFFFFF', 'accentColor': '#FFD400', 'motif': 'christmas', 'effect': 'confetti', 'imageUrl': '/media/offers/w.jpg',
+      },
+    };
+
+    test('gives the offer its names, colours, drawing, picture and product tag', () {
+      final offer = offerFromJson(json, imageBase: 'http://host');
+      final theme = themeOfOffer(offer)!;
+
+      expect((theme.name, theme.mr, theme.key), ('Winter Fest', 'हिवाळी सण', 'christmas'));
+      expect(theme.bg, const Color(0xFF003366));
+      expect(theme.ctaInk, const Color(0xFF141118));
+      expect(offer.festival?.imageUrl, 'http://host/media/offers/w.jpg');
+      expect(festivalProductThemes([offer])['p1']?.tag, 'WINTER FEST');
+    });
+
+    testWidgets('without a drawing or a card design the card still shows the festival', (tester) async {
+      final festival = Map<String, dynamic>.from(json['festival']! as Map)..remove('motif')..remove('imageUrl');
+
+      await _pump(tester, offerFromJson({...json, 'cardDesign': null, 'festival': festival}));
+
+      expect(_nameLine('Winter Fest', 'हिवाळी सण'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the glow over Home shows only while a festival offer runs', (tester) async {
-      Future<void> pump(List<Offer> offers) => tester.pumpWidget(ProviderScope(
-            overrides: [activeOffersProvider.overrideWith((ref) async => offers)],
-            key: UniqueKey(),
-            child: const MaterialApp(home: Scaffold(body: SizedBox(height: 300, child: FestivalGlow()))),
-          ));
+    test('an unusable festival leaves the offer with its card design', () {
+      final offer = offerFromJson({...json, 'festival': {'id': 'f1'}});
 
-      await pump([Offer(id: 'a', title: 'Plain')]);
-      await tester.pumpAndSettle();
-      expect(find.byType(DecoratedBox), findsNothing);
-
-      await pump([Offer(id: 'b', title: 'Diwali', cardDesign: 'diwali')]);
-      await tester.pumpAndSettle();
-      expect(find.descendant(of: find.byType(FestivalGlow), matching: find.byType(DecoratedBox)), findsOneWidget);
+      expect(offer.festival, isNull);
+      expect(themeOfOffer(offer)?.key, 'christmas');
     });
   });
 

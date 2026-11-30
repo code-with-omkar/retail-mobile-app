@@ -2,6 +2,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -139,14 +140,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       onTick: ref.read(unreadCountProvider.notifier).poll,
       child: Stack(
         children: [
-          if (!_searching)
-            const Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: 320,
-              child: FestivalGlow(),
-            ),
           SafeArea(
             top: hero == null,
             bottom: false,
@@ -186,20 +179,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ),
                 ],
-                if (!_searching)
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: QC.gutter),
-                    sliver: SliverToBoxAdapter(
-                      child: Consumer(
-                        builder: (_, ref, _) {
-                          final t = ref.watch(festivalGreetingProvider);
-                          return t == null
-                              ? const SizedBox.shrink()
-                              : FestivalGreetingChip(t);
-                        },
-                      ),
-                    ),
-                  ),
                 if (hero == null)
                   SliverPadding(
                     padding: const EdgeInsets.symmetric(horizontal: QC.gutter),
@@ -521,10 +500,13 @@ class _FestivalHero extends StatelessWidget {
   );
 
   Widget _body(BuildContext context) {
-    final on = festival.onColor;
+    final on = festival.textColor;
+    final theme = themeOfFestival(festival);
+    final title = festival.titleIn(context.isMarathi);
+    final line = festival.lineIn(context.isMarathi);
     return Semantics(
       container: true,
-      label: '${context.tr(festival.title)}. ${context.tr(festival.subtitle)}',
+      label: line == null ? title : '$title. $line',
       child: Container(
         padding: EdgeInsets.fromLTRB(
           QC.gutter,
@@ -534,7 +516,7 @@ class _FestivalHero extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: festival.colors,
+            colors: [festival.background, Color.lerp(festival.background, Colors.black, .18)!],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -542,14 +524,26 @@ class _FestivalHero extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // The header reads its colours from the palette; the dark palette is the one with white text.
+            // The header reads its colours from the palette: white text on a dark festival colour, dark text on a light one.
             Theme(
-              data: Theme.of(context).copyWith(extensions: const [Pal.darkPal]),
+              data: Theme.of(context).copyWith(extensions: [on.computeLuminance() > .4 ? Pal.darkPal : Pal.light]),
               child: const _Header(),
             ),
             const SizedBox(height: 14),
             search,
             const SizedBox(height: 18),
+            if (festival.imageUrl != null) ...[
+              ExcludeSemantics(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(QC.rCard),
+                  child: AspectRatio(
+                    aspectRatio: 700 / 352,
+                    child: CachedNetworkImage(imageUrl: festival.imageUrl!, fit: BoxFit.cover, errorWidget: (_, _, _) => ColoredBox(color: festival.background)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -569,18 +563,20 @@ class _FestivalHero extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        context.tr(festival.title),
+                        title,
                         style: QC.display(30, color: on, height: 1.05),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        context.tr(festival.subtitle),
-                        style: TextStyle(
-                          color: on.withValues(alpha: .85),
-                          fontSize: 13,
-                          height: 1.3,
+                      if (line != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          line,
+                          style: TextStyle(
+                            color: on.withValues(alpha: .88),
+                            fontSize: 13,
+                            height: 1.3,
+                          ),
                         ),
-                      ),
+                      ],
                       const SizedBox(height: 12),
                       GestureDetector(
                         onTap: onShop,
@@ -589,7 +585,7 @@ class _FestivalHero extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 18),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: Pal.yellow,
+                            color: theme.ctaBg,
                             borderRadius: BorderRadius.circular(QC.rPill),
                           ),
                           child: Row(
@@ -600,17 +596,17 @@ class _FestivalHero extends StatelessWidget {
                                   context.tr('Shop now'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Pal.ink,
+                                  style: TextStyle(
+                                    color: theme.ctaInk,
                                     fontWeight: FontWeight.w800,
                                     fontSize: 14,
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 6),
-                              const Icon(
+                              Icon(
                                 LucideIcons.chevronRight,
-                                color: Pal.ink,
+                                color: theme.ctaInk,
                                 size: 20,
                               ),
                             ],
@@ -620,13 +616,13 @@ class _FestivalHero extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                ExcludeSemantics(
-                  child: Text(
-                    festival.emoji,
-                    style: const TextStyle(fontSize: 64, height: 1),
+                // The drawing, unless a picture takes its place.
+                if (festival.imageUrl == null && theme.key != 'custom') ...[
+                  const SizedBox(width: 12),
+                  ExcludeSemantics(
+                    child: SizedBox(width: 84, height: 84, child: CustomPaint(painter: FestivalMotifPainter(theme))),
                   ),
-                ),
+                ],
               ],
             ),
           ],
@@ -814,7 +810,8 @@ class _CategoryRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.pal;
     final cats = ref.watch(categoriesProvider);
-    final festive = ref.watch(festivalGreetingProvider);
+    final today = ref.watch(activeFestivalProvider);
+    final festive = today == null ? null : themeOfFestival(today);
     return cats.when(
       loading: () => Row(
         children: [

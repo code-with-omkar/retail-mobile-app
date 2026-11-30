@@ -444,15 +444,6 @@ const marathi = <String, String>{
   'View cart': 'कार्ट पहा',
   'We do not deliver to your location yet. Choose another address.':
       'आम्ही अजून तुमच्या ठिकाणी डिलिव्हरी करत नाही. दुसरा पत्ता निवडा.',
-  'Happy Navratri & Dussehra!': 'नवरात्री आणि दसऱ्याच्या हार्दिक शुभेच्छा!',
-  'Happy Diwali!': 'दिवाळीच्या हार्दिक शुभेच्छा!',
-  'Merry Christmas!': 'नाताळच्या शुभेच्छा!',
-  'Happy New Year!': 'नववर्षाच्या हार्दिक शुभेच्छा!',
-  'Happy Makar Sankranti!': 'मकर संक्रांतीच्या हार्दिक शुभेच्छा!',
-  'Happy Republic Day!': 'प्रजासत्ताक दिनाच्या शुभेच्छा!',
-  'Happy Holi!': 'होळीच्या हार्दिक शुभेच्छा!',
-  'Fresh groceries for your festive table':
-      'तुमच्या सणासुदीच्या जेवणासाठी ताजा किराणा',
   'Festival animations': 'सणांचे अॅनिमेशन',
   'Falling lights and petals on Home during festivals':
       'सणांच्या दिवसांत होमवर पडणारे दिवे आणि पाकळ्या',

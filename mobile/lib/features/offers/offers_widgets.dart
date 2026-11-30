@@ -92,7 +92,7 @@ class OffersRail extends ConsumerWidget {
                     child: SizedBox(
                       width: width,
                       height: _offerCardHeight(offer),
-                      child: Ribbon(offer.ribbon, child: festivalThemeOf(offer.cardDesign) != null
+                      child: Ribbon(offer.ribbon, child: themeOfOffer(offer) != null
                           ? FestivalCard(offer)
                           : slim
                           ? _SlimOffer(offer, i)
@@ -182,7 +182,7 @@ class OffersRail extends ConsumerWidget {
 
 const _slimHeight = 68.0;
 
-double _offerCardHeight(Offer o) => festivalThemeOf(o.cardDesign) != null
+double _offerCardHeight(Offer o) => themeOfOffer(o) != null
     ? 176
     : (o.imageUrl != null ? 150 : _slimHeight);
 

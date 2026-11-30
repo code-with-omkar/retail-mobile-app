@@ -1,12 +1,11 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n.dart';
 import '../../core/theme.dart';
+import '../../data/repositories/festival_repository.dart';
 import '../../data/repositories/offers_repository.dart';
-import 'offers_controller.dart';
 
 /// One festival's look on an offer card, from the QuickCart design file (Festival offer cards). The key is what the API stores on the offer;
 /// the portal draws the same eight.
@@ -26,6 +25,7 @@ class FestivalTheme {
     required this.m2,
     required this.m3,
     this.festive = true,
+    this.tag,
   });
 
   final String key, name, mr, cta;
@@ -33,7 +33,35 @@ class FestivalTheme {
 
   /// A festival design (tags, greeting and glow on Home go with it). The others are everyday offer designs: card only.
   final bool festive;
+
+  /// The product tag of a festival set up in the portal; the built-in designs have their own.
+  final String? tag;
 }
+
+/// The look of a festival set up in the portal: its names and colours, with the chosen drawing in that drawing's own accent colours.
+FestivalTheme themeOfFestival(Festival festival) {
+  final drawing = festivalThemeOf(festival.motif);
+  final lightAccent = festival.accent.computeLuminance() > .35;
+  return FestivalTheme(
+    key: drawing?.key ?? 'custom',
+    name: festival.name,
+    mr: festival.nameMr,
+    bg: festival.background,
+    ink: festival.textColor,
+    muted: festival.textColor.withValues(alpha: .88),
+    chipBg: festival.textColor.withValues(alpha: .16),
+    cta: 'Shop now',
+    ctaBg: festival.accent,
+    ctaInk: lightAccent ? _ink : Colors.white,
+    m1: drawing?.m1 ?? festival.accent,
+    m2: drawing?.m2 ?? festival.textColor,
+    m3: drawing?.m3 ?? festival.accent,
+    tag: festival.name.toUpperCase(),
+  );
+}
+
+/// How an offer's card looks: its festival's theme, else the card design chosen for it, else null (a plain banner).
+FestivalTheme? themeOfOffer(Offer offer) => offer.festival != null ? themeOfFestival(offer.festival!) : festivalThemeOf(offer.cardDesign);
 
 const _y = Color(0xFFFFD400);
 const _ink = Color(0xFF141118);
@@ -286,10 +314,10 @@ class FestivalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = festivalThemeOf(offer.cardDesign);
+    final theme = themeOfOffer(offer);
     if (theme == null) return const SizedBox.shrink();
     final marathi = context.isMarathi;
-    final picture = offer.imageUrl;
+    final picture = offer.imageUrl ?? offer.festival?.imageUrl;
     final chip = Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
@@ -779,37 +807,17 @@ const festivalTags = <String, String>{
   'christmas': 'XMAS DEAL',
 };
 
-const festivalGreetings = <String, String>{
-  'diwali': 'शुभ दीपावली',
-  'ganesh': 'गणपती बाप्पा मोरया',
-  'navratri': 'शुभ नवरात्री',
-  'holi': 'होळीच्या शुभेच्छा',
-  'sankranti': 'तिळगूळ घ्या, गोड गोड बोला',
-  'padwa': 'गुढीपाडव्याच्या शुभेच्छा',
-  'eid': 'ईद मुबारक',
-  'christmas': 'नाताळच्या शुभेच्छा',
-};
-
 /// Product id -> festival design, from the running offers that have a festival card design (the first offer wins).
 Map<String, FestivalTheme> festivalProductThemes(Iterable<Offer> offers) {
   final out = <String, FestivalTheme>{};
   for (final o in offers) {
-    final t = festivalThemeOf(o.cardDesign);
+    final t = themeOfOffer(o);
     if (t == null || !t.festive) continue;
     for (final id in o.productIds) {
       out.putIfAbsent(id, () => t);
     }
   }
   return out;
-}
-
-/// The design of the first running festival offer, for the Home greeting; null when there is none.
-FestivalTheme? festivalGreetingTheme(Iterable<Offer> offers) {
-  for (final o in offers) {
-    final t = festivalThemeOf(o.cardDesign);
-    if (t != null && t.festive) return t;
-  }
-  return null;
 }
 
 /// A small festive tag drawn on a product picture.
@@ -826,74 +834,13 @@ class FestivalProductTag extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        festivalTags[theme.key] ?? '',
+        theme.tag ?? festivalTags[theme.key] ?? '',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           color: theme.ink,
           fontSize: 9,
           fontWeight: FontWeight.w900,
-        ),
-      ),
-    );
-  }
-}
-
-/// The Home greeting chip, in Marathi.
-class FestivalGreetingChip extends StatelessWidget {
-  const FestivalGreetingChip(this.theme, {super.key});
-  final FestivalTheme theme;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = festivalGreetings[theme.key] ?? '';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Semantics(
-          label: text,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: theme.bg,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: ExcludeSemantics(
-              child: Text(
-                text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: theme.ink,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A soft wash of the festival's colour behind the top of Home while a festival offer runs. Nothing when there is none.
-class FestivalGlow extends ConsumerWidget {
-  const FestivalGlow({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(festivalGreetingProvider);
-    if (t == null) return const SizedBox.shrink();
-    return IgnorePointer(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [t.bg.withValues(alpha: .55), t.bg.withValues(alpha: 0)],
-          ),
         ),
       ),
     );

@@ -1,6 +1,7 @@
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import '../dto/catalog_dto.dart';
+import 'festival_repository.dart';
 
 /// A store an offer is for.
 class OfferStore {
@@ -23,7 +24,7 @@ class Offer {
     this.running = true,
     this.productIds = const [],
     this.stores = const [],
-    this.cardDesign, this.ribbon, this.animation,
+    this.cardDesign, this.ribbon, this.animation, this.festival,
   });
 
   final String id, title;
@@ -44,6 +45,9 @@ class Offer {
 
   /// The festival card design the administrator chose (diwali, ganesh, ...); null is the plain banner.
   final String? cardDesign;
+
+  /// The festival whose theme the offer wears, while that festival is published.
+  final Festival? festival;
 
   /// A few words across the corner of its card.
   final String? ribbon;
@@ -92,6 +96,7 @@ Offer offerFromJson(Map<String, dynamic> j, {String? imageBase}) {
     showOnLoad: j['showOnLoad'] == true,
     running: j['running'] != false,
     cardDesign: (j['cardDesign'] as String?)?.isEmpty == true ? null : j['cardDesign'] as String?,
+    festival: Festival.fromJson(j['festival'], imageBase: imageBase),
     ribbon: j['ribbon'] as String?,
     animation: j['animation'] as String?,
     productIds: [for (final id in (j['productIds'] as List? ?? const [])) '$id'],

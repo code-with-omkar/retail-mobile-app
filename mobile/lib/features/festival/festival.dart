@@ -1,192 +1,24 @@
 import 'dart:async';
+import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/prefs.dart';
+import '../../data/providers.dart';
+import '../../data/repositories/festival_repository.dart';
 
-/// What falls over the Home screen during a festival.
-enum FestivalParticle {
-  /// Small golden four-point sparkles (lamps and lights).
-  sparkle,
-
-  /// Orange and yellow marigold petals.
-  petal,
-
-  /// Small coloured paper pieces.
-  confetti,
-}
-
-/// A festival the app celebrates on Home, between [start] and [end] (both days included).
-///
-/// The titles are English UI strings (translated with `context.tr`); every one of them needs a Marathi translation.
-class Festival {
-  const Festival({
-    required this.id,
-    required this.title,
-    required this.subtitle,
-    required this.emoji,
-    required this.start,
-    required this.end,
-    required this.colors,
-    required this.onColor,
-    required this.particle,
-    required this.particleColors,
-  });
-
-  final String id, title, subtitle, emoji;
-  final DateTime start, end;
-
-  /// Banner gradient, and the text colour that reads on it.
-  final List<Color> colors;
-  final Color onColor;
-  final FestivalParticle particle;
-  final List<Color> particleColors;
-
-  bool includes(DateTime day) {
-    final d = DateTime(day.year, day.month, day.day);
-    return !d.isBefore(start) && !d.isAfter(end);
-  }
-}
-
-const _festiveSubtitle = 'Fresh groceries for your festive table';
-
-/// The festivals, in date order. Dates are inclusive. Festivals that follow the moon (Navratri, Diwali, Holi) move each year:
-/// check them against the calendar when adding the next year. Change this list, and nothing else, to add or move a festival.
-final festivals = <Festival>[
-  Festival(
-    id: 'navratri-dussehra-2026',
-    title: 'Happy Navratri & Dussehra!',
-    subtitle: _festiveSubtitle,
-    emoji: '🌼',
-    start: DateTime(2026, 10, 09),
-    end: DateTime(2026, 10, 21),
-    colors: const [Color(0xFFE91E63), Color(0xFFFF8F00)],
-    onColor: Colors.white,
-    particle: FestivalParticle.petal,
-    particleColors: const [
-      Color(0xFFFF9800),
-      Color(0xFFFFC107),
-      Color(0xFFFFB300),
-      Color(0xFFFF6F00),
-    ],
-  ),
-  Festival(
-    id: 'diwali-2026',
-    title: 'Happy Diwali!',
-    subtitle: _festiveSubtitle,
-    emoji: '🪔',
-    start: DateTime(2026, 11, 1),
-    end: DateTime(2026, 11, 30), // moved from 12 Nov so the Diwali look and animation can be seen; set it back to 12 Nov when no longer wanted
-    colors: const [Color(0xFF3A0A4A), Color(0xFF6E0F55), Color(0xFFB4321F)],
-    onColor: Colors.white,
-    particle: FestivalParticle.sparkle,
-    particleColors: const [
-      Color(0xFFFFD54F),
-      Color(0xFFFFE082),
-      Color(0xFFFFB300),
-      Colors.white,
-    ],
-  ),
-  Festival(
-    id: 'christmas-2026',
-    title: 'Merry Christmas!',
-    subtitle: _festiveSubtitle,
-    emoji: '🎄',
-    start: DateTime(2026, 12, 20),
-    end: DateTime(2026, 12, 26),
-    colors: const [Color(0xFFC62828), Color(0xFF1B5E20)],
-    onColor: Colors.white,
-    particle: FestivalParticle.confetti,
-    particleColors: const [
-      Color(0xFFEF5350),
-      Color(0xFF66BB6A),
-      Colors.white,
-      Color(0xFFFFD54F),
-    ],
-  ),
-  Festival(
-    id: 'new-year-2027',
-    title: 'Happy New Year!',
-    subtitle: _festiveSubtitle,
-    emoji: '🎆',
-    start: DateTime(2026, 12, 29),
-    end: DateTime(2027, 1, 2),
-    colors: const [Color(0xFF283593), Color(0xFF7E57C2)],
-    onColor: Colors.white,
-    particle: FestivalParticle.sparkle,
-    particleColors: const [
-      Color(0xFFFFD54F),
-      Colors.white,
-      Color(0xFF80DEEA),
-      Color(0xFFF48FB1),
-    ],
-  ),
-  Festival(
-    id: 'sankranti-2027',
-    title: 'Happy Makar Sankranti!',
-    subtitle: _festiveSubtitle,
-    emoji: '🪁',
-    start: DateTime(2027, 1, 12),
-    end: DateTime(2027, 1, 16),
-    colors: const [Color(0xFFFFCA28), Color(0xFFFF7043)],
-    onColor: Color(0xFF14111E),
-    particle: FestivalParticle.confetti,
-    particleColors: const [
-      Color(0xFFE53935),
-      Color(0xFF1E88E5),
-      Color(0xFF43A047),
-      Color(0xFFFFFFFF),
-    ],
-  ),
-  Festival(
-    id: 'republic-day-2027',
-    title: 'Happy Republic Day!',
-    subtitle: _festiveSubtitle,
-    emoji: '🇮🇳',
-    start: DateTime(2027, 1, 25),
-    end: DateTime(2027, 1, 26),
-    colors: const [Color(0xFFFF9933), Color(0xFF138808)],
-    onColor: Colors.white,
-    particle: FestivalParticle.confetti,
-    particleColors: const [
-      Color(0xFFFF9933),
-      Colors.white,
-      Color(0xFF138808),
-      Color(0xFF1E3A8A),
-    ],
-  ),
-  Festival(
-    id: 'holi-2027',
-    title: 'Happy Holi!',
-    subtitle: _festiveSubtitle,
-    emoji: '🎨',
-    start: DateTime(2027, 3, 20),
-    end: DateTime(2027, 3, 23),
-    colors: const [Color(0xFFEC407A), Color(0xFF7E57C2)],
-    onColor: Colors.white,
-    particle: FestivalParticle.confetti,
-    particleColors: const [
-      Color(0xFFEC407A),
-      Color(0xFFFFEB3B),
-      Color(0xFF29B6F6),
-      Color(0xFF66BB6A),
-      Color(0xFFAB47BC),
-    ],
-  ),
-];
+export '../../data/repositories/festival_repository.dart' show Festival, FestivalParticle;
 
 /// The festival on [day], or null outside every festival.
-Festival? festivalOn(DateTime day, [List<Festival>? calendar]) {
-  for (final f in calendar ?? festivals) {
+Festival? festivalOn(DateTime day, List<Festival> calendar) {
+  for (final f in calendar) {
     if (f.includes(day)) return f;
   }
   return null;
 }
 
-/// Where "now" comes from for festivals. The test setup (`test/flutter_test_config.dart`) points it at a day with no festival, so the
-/// falling animation (which never stops) cannot keep an unrelated test from settling; a test that wants a festival overrides
-/// [festivalClockProvider].
+/// Where "now" comes from for festivals. The test setup (`test/flutter_test_config.dart`) fixes it, so tests do not depend on the date.
 DateTime Function() festivalNow = DateTime.now;
 
 /// Where "now" comes from; tests replace it.
@@ -194,10 +26,92 @@ final festivalClockProvider = Provider<DateTime Function()>(
   (ref) => festivalNow,
 );
 
+/// The festivals known to the app, and the day the server counted with when it sent them.
+@immutable
+class FestivalCalendar {
+  const FestivalCalendar({this.festivals = const [], this.serverDay, this.receivedOn});
+
+  final List<Festival> festivals;
+  final DateTime? serverDay, receivedOn;
+
+  /// Today for the festivals: the server's day, moved on by the days that passed on the phone since it was received. (They are the same
+  /// date, except when the server is set to preview another day for testing.)
+  DateTime today(DateTime now) {
+    final server = serverDay, received = receivedOn;
+    if (server == null || received == null) return now;
+    final passed = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(received.year, received.month, received.day)).inDays;
+    return DateTime(server.year, server.month, server.day + passed);
+  }
+
+  /// Reads a server answer; null when it holds no calendar.
+  static FestivalCalendar? read(Map<String, dynamic> data, DateTime receivedOn, {String? imageBase}) {
+    final day = DateTime.tryParse('${data['today'] ?? ''}');
+    if (day == null) return null;
+    final entries = [data['current'], ...(data['upcoming'] is List ? data['upcoming'] as List : const [])];
+    return FestivalCalendar(
+      festivals: [for (final entry in entries) ?Festival.fromJson(entry, imageBase: imageBase)],
+      serverDay: day,
+      receivedOn: receivedOn,
+    );
+  }
+}
+
+/// The selected store's festivals. The last answer is kept on the phone and used at once, and when the server cannot be reached; a newer one
+/// is asked for when the store changes and when the app comes back to the front.
+class FestivalCalendarNotifier extends Notifier<FestivalCalendar> {
+  static const _key = 'festival_calendar';
+
+  @override
+  FestivalCalendar build() {
+    final storeId = ref.watch(selectedStoreProvider.select((s) => s.value?.id));
+    final saved = _saved(storeId);
+    if (storeId != null) {
+      final resumed = AppLifecycleListener(onResume: () => unawaited(_fetch(storeId)));
+      ref.onDispose(resumed.dispose);
+      Future.microtask(() => _fetch(storeId));
+    }
+    return saved;
+  }
+
+  /// What was kept for this store. Before the store is known (a launch without a connection) the last one kept is used.
+  FestivalCalendar _saved(String? storeId) {
+    try {
+      final text = ref.read(sharedPrefsProvider).getString(_key);
+      if (text == null) return const FestivalCalendar();
+      final kept = jsonDecode(text) as Map<String, dynamic>;
+      if (storeId != null && kept['store'] != storeId) return const FestivalCalendar();
+      return FestivalCalendar.read(kept['data'] as Map<String, dynamic>, DateTime.parse(kept['receivedOn'] as String),
+              imageBase: ref.read(festivalRepositoryProvider).imageBase) ??
+          const FestivalCalendar();
+    } catch (_) {
+      return const FestivalCalendar();
+    }
+  }
+
+  Future<void> _fetch(String storeId) async {
+    if (!ref.mounted) return;
+    try {
+      final repository = ref.read(festivalRepositoryProvider);
+      final data = await repository.calendar(storeId);
+      if (!ref.mounted) return;
+      final now = ref.read(festivalClockProvider)();
+      final fresh = FestivalCalendar.read(data, now, imageBase: repository.imageBase);
+      if (fresh == null) return;
+      state = fresh;
+      await ref.read(sharedPrefsProvider).setString(_key, jsonEncode({'store': storeId, 'receivedOn': now.toIso8601String(), 'data': data}));
+    } catch (_) {
+      // Keep what is already shown.
+    }
+  }
+}
+
+final festivalCalendarProvider = NotifierProvider<FestivalCalendarNotifier, FestivalCalendar>(FestivalCalendarNotifier.new);
+
 /// Today's festival, or null.
-final activeFestivalProvider = Provider<Festival?>(
-  (ref) => festivalOn(ref.watch(festivalClockProvider)()),
-);
+final activeFestivalProvider = Provider<Festival?>((ref) {
+  final calendar = ref.watch(festivalCalendarProvider);
+  return festivalOn(calendar.today(ref.watch(festivalClockProvider)()), calendar.festivals);
+});
 
 /// The customer's choice to see festival animations (a switch in Profile). The greeting banner stays either way; only motion stops.
 class FestivalAnimationNotifier extends Notifier<bool> {

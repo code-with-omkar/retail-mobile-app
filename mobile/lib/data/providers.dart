@@ -13,6 +13,7 @@ import '../features/address/address_controller.dart';
 import '../features/auth/auth_controller.dart';
 import 'models.dart';
 import 'session_store.dart';
+import 'repositories/festival_repository.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/cart_repository.dart';
 import 'repositories/coupon_repository.dart';
@@ -127,6 +128,13 @@ final trackingRepositoryProvider = Provider<TrackingRepository>((ref) {
   return config.useSeedData
       ? LocalTrackingRepository()
       : ApiTrackingRepository(ref.watch(apiClientProvider));
+});
+
+final festivalRepositoryProvider = Provider<FestivalRepository>((ref) {
+  final config = ref.watch(appConfigProvider);
+  return config.useSeedData
+      ? LocalFestivalRepository()
+      : ApiFestivalRepository(ref.watch(apiClientProvider));
 });
 
 final offersRepositoryProvider = Provider<OffersRepository>((ref) {

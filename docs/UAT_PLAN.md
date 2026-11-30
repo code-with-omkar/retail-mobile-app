@@ -42,7 +42,7 @@ M1 to M7: **5.5 days**, of which M1 to M5 (3.5 days) are done as of 30 November.
 | F1 | **Done:** festival calendar and themes on the server, access rules, current and upcoming lists, database update, tests | 2 |
 | F2 | **Done:** administrator's Festivals screen with date selection, theme editor, preview, copy to next year | 2.5 |
 | F3 | **Done:** Offers and discounts: store manager chooses a published festival theme; date checks | 1.5 |
-| F4 | Customer app: read festivals from the server and apply the theme; remove the built-in list | 2.5 |
+| F4 | **Done:** Customer app: read festivals from the server and apply the theme; remove the built-in list | 2.5 |
 | F5 | Move existing designs into the new calendar; test cases; testing | 1.5 |
 
 Total: **10 days**.
