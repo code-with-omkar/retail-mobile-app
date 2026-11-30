@@ -56,7 +56,7 @@ Total: **10 days**.
 | S3 | **Done** (live checks SK1 to SK4 in `docs/test-cases.md` to be ticked): Pages for the Stock list | 0.5 |
 | S4 | **Done**: Reports error when no dates are given | 0.5 |
 | S5 | App icon, splash screen, version number | 0.5 (+ artwork) |
-| S6 | Crash reporting for both apps | 0.5 |
+| S6 | **Code done**; needs the Sentry key (checks CR1 to CR3 in `docs/test-cases.md`): Crash reporting for both apps | 0.5 |
 
 Total: **4.5 days**.
 

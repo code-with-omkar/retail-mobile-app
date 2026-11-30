@@ -33,4 +33,26 @@ void main() {
     expect(scrubbed.serverName, isNull);
     expect(scrubbed.throwable, isA<StateError>());
   });
+
+  test('error texts lose request values, email addresses and phone numbers, and keep the rest', () {
+    expect(
+      scrubText('GET https://api.test/api/offers?lat=19.07&phone=9876543210 failed for a.b+c@mail.co.in, call +919876543210 (code 404)'),
+      'GET https://api.test/api/offers?[removed] failed for [email], call [number] (code 404)',
+    );
+    expect(scrubText('Order 30000000-0000-0000-0000-000000000001 of 250.50'), 'Order 30000000-0000-0000-0000-000000000001 of 250.50');
+  });
+
+  test('the error and message texts of an event are scrubbed', () {
+    final event = SentryEvent(
+      exceptions: [SentryException(type: 'StateError', value: 'No account for 9876543210')],
+      message: SentryMessage('Sign-in failed for a@b.test'),
+    );
+
+    final scrubbed = scrubCrashEvent(event, Hint())!;
+
+    expect(scrubbed.exceptions!.single.value, 'No account for [number]');
+    expect(scrubbed.message!.formatted, 'Sign-in failed for [email]');
+  });
+
+  test('the test event is off unless asked for', () => expect(crashTestEvent, isFalse));
 }

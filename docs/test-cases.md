@@ -525,3 +525,13 @@ Set-up: administrator and a store manager in the portal; a store carrying more t
 | SK2 | Search part of a product name; turn on "Only what we sell". | Results from all pages, starting at page 1; "Nothing matches." when there is none. | ☐ | |
 | SK3 | Change a quantity, do not save, go to page 2 and back. | The typed value is still there, marked, with "1 change is not saved". Save clears the note. | ☐ | |
 | SK4 | Change the store (administrator or manager of two stores). | The other store's figures from page 1; saving changes only that store. | ☐ | |
+
+## Crash reporting (30 November)
+
+Set-up: a Sentry account with a Flutter project; its key. Steps in `docs/CONFIGURATION.md` (Crash reporting).
+
+| ID | Steps | Expected | Pass | Note |
+| --- | --- | --- | --- | --- |
+| CR1 | Build the customer app with the key and `SENTRY_TEST_EVENT=true`; open it. | Within a few minutes Sentry shows "QuickCart crash reporting test" with the chosen environment, and no user, phone number or address. | ☐ | |
+| CR2 | The same for the delivery app. | As CR1. | ☐ | |
+| CR3 | Build again without the test value; open both apps. | No new test error. | ☐ | |

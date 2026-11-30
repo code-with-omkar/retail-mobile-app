@@ -142,15 +142,33 @@ Read only in `Development`, and only for accounts that have no password yet.
 | Customer app | `USE_SEED_DATA` | optional | off |
 | Customer app | `DEFAULT_LAT`, `DEFAULT_LNG` | optional | business area |
 | Customer app | `SENTRY_DSN`, `GOOGLE_SERVER_CLIENT_ID` | off | optional |
+| Customer app | `SENTRY_ENVIRONMENT`, `SENTRY_TEST_EVENT` | off | see Crash reporting below |
 | Customer app | `MAPS_API_KEY` in `android/local.properties` (secret) | optional | restricted key |
 | Customer app | `android/key.properties`; `RELEASE_REQUIRE_SIGNING=true` | not needed | required for release builds |
 | Delivery app | `APP_ENV` | `dev` (default) | `staging` for UAT, `prod` for production |
 | Delivery app | `API_BASE_URL` | optional; `http://localhost:5067` | required, not local; `prod` needs https (`config/*.local.json`) |
 | Delivery app | `SENTRY_DSN` | off | optional |
+| Delivery app | `SENTRY_ENVIRONMENT`, `SENTRY_TEST_EVENT` | off | see Crash reporting below |
 | Delivery app | `android/key.properties`; `RELEASE_REQUIRE_SIGNING=true` | not needed | required for builds given to others |
 | Portal | `app-config.js`: `window.__API_BASE_URL__` | empty (uses `http://localhost:5000/api`) | set with `deploy/portal/Set-PortalApiAddress.ps1`; empty means `/api` on the portal's own site |
 
 App values are fixed when the app is built: change them and build again. The portal address is different: change `app-config.js` on the server, no new build (steps in `deploy/portal/README.md`). The API must also list the portal in `Cors:AllowedOrigins`.
+
+### Crash reporting (both apps)
+
+Nothing is sent until the app is built with a Sentry key (DSN). Reports carry the error and its stack, never the signed-in person, screenshots or the trail of taps; email addresses, phone numbers and request values inside error texts are blanked.
+
+| Value | Meaning | Default |
+|---|---|---|
+| `SENTRY_DSN` | The project's key from Sentry (Project settings, Client Keys). One project per app keeps them apart. | empty: off |
+| `SENTRY_ENVIRONMENT` | A label to filter by, for example `uat` | delivery app: `APP_ENV`; customer app: Sentry's own (`production` for release builds) |
+| `SENTRY_TEST_EVENT` | `true` sends one test error ("QuickCart crash reporting test") at each start. Use for one check build only. | `false` |
+
+Set-up: create a free account at sentry.io and a Flutter project, build once with the key and the test value, open the app, see the test error in Sentry, then build again without `SENTRY_TEST_EVENT`.
+
+    flutter run --release --dart-define=API_BASE_URL=<address> --dart-define=SENTRY_DSN=<key> --dart-define=SENTRY_ENVIRONMENT=uat --dart-define=SENTRY_TEST_EVENT=true
+
+The delivery app can keep these in its `config/*.local.json` file (`--dart-define-from-file`).
 
 ## 8. Not yet configurable
 

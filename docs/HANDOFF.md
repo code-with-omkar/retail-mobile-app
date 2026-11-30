@@ -52,6 +52,7 @@ Store offers a replacement for an out-of-stock line (portal: Change items, Repla
 - S2 done (30 Nov): a delivery partner serves the primary store plus any active store assignment (`User.ServesStore`, `EfDeliveryStore.PartnersOf`); portal Users form ticks several stores for partners; Orders says when a store has no partner or the list failed to load. No migration. Server tests 1377, portal 339. Live checks DP1 to DP5 not ticked.
 - S3 done (30 Nov): `GET api/stock/paged` (search, carriedOnly, page, pageSize up to 100); portal Stock uses it with the shared pagination and keeps unsaved edits across pages. On the dev DB a page takes 0.1 to 0.6 s; the old full `api/stock` (kept, unused by the portal) took 15.7 s. No migration. Server tests 1378, portal 341. Live checks SK1 to SK4 not ticked.
 - S4 done (30 Nov): reports, orders.csv, ratings and behaviour answer 400 with a message (not 500) for a missing date or a year outside 2000-2100 (`ReportMath.Check`). Server tests 1385. Next: S5 (needs icon/splash artwork), S6.
+- S6 (30 Nov): crash reporting already existed (P36); added error-text scrubbing, `SENTRY_ENVIRONMENT` and `SENTRY_TEST_EVENT` to both apps, release builds of both checked. Waiting for a Sentry key from the user (nothing ever sent yet); checks CR1 to CR3. Apps: 691 customer tests, 37 delivery. Next: S5 (artwork).
 - USER RULE: development/testing-only behaviour must be a setting, recorded in docs/CONFIGURATION.md (keep updating it with every item). M1 reworked to follow it.
 
 ## Product photos 2026-11-28 (dev database)
