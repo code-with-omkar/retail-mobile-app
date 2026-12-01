@@ -21,6 +21,17 @@ public sealed class FestivalRulesTests
     private static SaveFestivalRequest Christmas() => new("Christmas", "ख्रिसमस", new DateOnly(2026, 12, 20), new DateOnly(2026, 12, 31), "#B71C1C", "#FFFFFF", "#FFD400", "confetti", "christmas");
 
     [Fact]
+    public void The_welcome_screen_choice_reaches_the_app_and_is_off_unless_ticked()
+    {
+        var festival = new Festival { NameEnglish = "a", NameMarathi = "अ", BackgroundColor = "#000000", TextColor = "#FFFFFF", AccentColor = "#FFFFFF", Effect = "none" };
+
+        Assert.False(Christmas().ShowOnWelcome);
+        Assert.False(FestivalMapping.Public(festival).ShowOnWelcome);
+        festival.ShowOnWelcome = true;
+        Assert.True(FestivalMapping.Public(festival).ShowOnWelcome);
+    }
+
+    [Fact]
     public void A_complete_festival_is_accepted() => Assert.Null(FestivalRules.Problem(Christmas()));
 
     [Fact]

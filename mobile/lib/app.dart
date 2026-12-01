@@ -40,6 +40,7 @@ import 'features/profile/profile_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'data/providers.dart';
 import 'features/stores/stores_screen.dart';
+import 'features/welcome/welcome_screen.dart';
 
 /// Screens that need a signed-in customer. The API enforces this too; this only saves a guest from a dead end.
 const _signInRequired = ['/checkout', '/account'];
@@ -218,5 +219,6 @@ class _QuickCartAppState extends ConsumerState<QuickCartApp> with WidgetsBinding
         localizationsDelegates: const [AppStrings.delegate, GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
         routerConfig: _router,
         scaffoldMessengerKey: _messenger,
+        builder: (_, child) => WelcomeGate(onOpenOffer: (id) => _router.push('/offer/$id'), child: child ?? const SizedBox.shrink()),
       );
 }

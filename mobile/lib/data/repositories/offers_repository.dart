@@ -25,6 +25,7 @@ class Offer {
     this.productIds = const [],
     this.stores = const [],
     this.cardDesign, this.ribbon, this.animation, this.festival,
+    this.showOnWelcome = false, this.source, this.imageBase,
   });
 
   final String id, title;
@@ -48,6 +49,15 @@ class Offer {
 
   /// The festival whose theme the offer wears, while that festival is published.
   final Festival? festival;
+
+  /// The app opens with a welcome screen for this offer.
+  final bool showOnWelcome;
+
+  /// The server\'s answer this was read from, so it can be kept on the phone.
+  final Map<String, dynamic>? source;
+
+  /// The start of picture links in [source].
+  final String? imageBase;
 
   /// A few words across the corner of its card.
   final String? ribbon;
@@ -94,6 +104,9 @@ Offer offerFromJson(Map<String, dynamic> j, {String? imageBase}) {
     discountPercent: (j['discountPercent'] as num?)?.toInt() ?? 0,
     endsAt: j['endsAt'] is String ? DateTime.parse(j['endsAt'] as String).toLocal() : null,
     showOnLoad: j['showOnLoad'] == true,
+    showOnWelcome: j['showOnWelcome'] == true,
+    source: j,
+    imageBase: imageBase,
     running: j['running'] != false,
     cardDesign: (j['cardDesign'] as String?)?.isEmpty == true ? null : j['cardDesign'] as String?,
     festival: Festival.fromJson(j['festival'], imageBase: imageBase),

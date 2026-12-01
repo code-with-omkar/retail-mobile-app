@@ -28,7 +28,8 @@ public sealed record CampaignRequest(
     string? CardDesign = null,
     string? Ribbon = null,
     string? Animation = null,
-    Guid? FestivalId = null);
+    Guid? FestivalId = null,
+    bool ShowOnWelcome = false);
 
 public sealed record CampaignStoreInfo(Guid Id, string Name);
 
@@ -61,7 +62,8 @@ public sealed record CampaignResponse(
     string? Ribbon = null,
     string? Animation = null,
     Guid? FestivalId = null,
-    string? FestivalName = null);
+    string? FestivalName = null,
+    bool ShowOnWelcome = false);
 
 /// <summary>Where a campaign is: waiting for its start time, sent (to <see cref="CampaignResponse.RecipientCount"/> customers) or cancelled before it was sent.</summary>
 public static class CampaignStatuses
@@ -160,7 +162,7 @@ public interface ICampaignStore
 public sealed record NotificationPreferences(bool Offers);
 
 /// <summary>An offer that is running at a store, for the customer's Home banner.</summary>
-public sealed record ActiveOffer(Guid Id, string TitleEn, string? BodyEn, string? TitleMr, string? BodyMr, string? ImageUrl, int DiscountPercent, DateTime? EndsAt, IReadOnlyList<Guid> ProductIds, bool ShowOnLoad = false, string? CardDesign = null, string? Ribbon = null, string? Animation = null, PublicFestival? Festival = null);
+public sealed record ActiveOffer(Guid Id, string TitleEn, string? BodyEn, string? TitleMr, string? BodyMr, string? ImageUrl, int DiscountPercent, DateTime? EndsAt, IReadOnlyList<Guid> ProductIds, bool ShowOnLoad = false, string? CardDesign = null, string? Ribbon = null, string? Animation = null, PublicFestival? Festival = null, bool ShowOnWelcome = false);
 
 /// <summary>One offer opened from a notification or a banner. Anyone can read an offer that has started and was not cancelled; its fee state is never shown.</summary>
 public sealed record OfferDetail(

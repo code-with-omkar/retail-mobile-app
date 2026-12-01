@@ -84,6 +84,7 @@ import { EFFECTS, Festival, FestivalForm, MAX_DAYS, PRESETS, contrast, dayCount,
               </div>
               <p class="warn" *ngIf="hardToRead() as ratio">The text colour is hard to read on this background (contrast {{ ratio }}, aim for 4.5 or more).</p>
             </fieldset>
+            <label class="check"><input type="checkbox" name="showOnWelcome" [(ngModel)]="form.showOnWelcome" /> Show a welcome screen when the app opens during this festival (once a day)</label>
             <app-file-upload label="Banner picture (optional)" hint="700 × 352 px works best. JPEG, PNG or WebP up to 2 MB. It replaces the drawing." [previewUrl]="form.imageUrl ? img(form.imageUrl) : null" [busy]="busy()" (fileSelected)="takeImage($event)" (removed)="form.imageUrl = null"></app-file-upload>
             <p class="warn" *ngIf="problem() as missing">{{ missing }}</p>
           </form>
@@ -99,6 +100,8 @@ import { EFFECTS, Festival, FestivalForm, MAX_DAYS, PRESETS, contrast, dayCount,
   `,
   styles: [`
     :host{display:flex;flex-direction:column;font-family:'Plus Jakarta Sans',sans-serif;color:var(--ink)}
+    .check{display:flex;gap:8px;align-items:center}
+    .check input{width:18px;height:18px}
     .page{flex:1;min-height:0;max-width:1280px;display:flex;flex-direction:column;gap:12px}
     .top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
     h2{font-family:'Bricolage Grotesque',sans-serif;font-size:28px;letter-spacing:-1px;margin:0 0 4px;color:var(--ink)}

@@ -556,6 +556,24 @@ public sealed class OfferDiscountTests
     }
 
     [Fact]
+    public async Task Only_an_administrator_puts_an_offer_with_a_discount_or_picture_on_the_welcome_screen()
+    {
+        var rig = Create();
+
+        var staff = await rig.StaffOfHarbor.CreateAsync(rig.Discount(20, stores: [rig.Harbor.Id]) with { ShowOnWelcome = true });
+        var words = await rig.Admin.CreateAsync(new CampaignRequest("Plain", "No picture.", ShowOnWelcome: true));
+        var featured = (await rig.Admin.CreateAsync(rig.Discount(20, stores: [rig.Harbor.Id]) with { ShowOnWelcome = true })).Value!;
+        var ordinary = (await rig.Admin.CreateAsync(rig.Discount(10, stores: [rig.Harbor.Id]))).Value!;
+
+        Assert.Equal(CampaignOperationStatus.Unauthorized, staff.Status);
+        Assert.Equal(CampaignOperationStatus.InvalidRequest, words.Status);
+        Assert.True(featured.ShowOnWelcome);
+        var shown = await rig.Data.GetActiveOffersAsync(rig.Harbor.Id, rig.Now);
+        Assert.True(shown.Single(offer => offer.Id == featured.Id).ShowOnWelcome);
+        Assert.False(shown.Single(offer => offer.Id == ordinary.Id).ShowOnWelcome);
+    }
+
+    [Fact]
     public async Task The_offer_list_shows_the_new_fields_to_the_people_who_may_see_them()
     {
         var rig = Create();

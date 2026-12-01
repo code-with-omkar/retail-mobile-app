@@ -38,6 +38,8 @@ public sealed class Festival
 	/// <summary>A banner picture this API saved under /media/offers; it replaces the drawing.</summary>
 	public string? ImageUrl { get; set; }
 
+	/// <summary>Whether the customer app opens with this festival's welcome screen while it runs.</summary>
+	public bool ShowOnWelcome { get; set; }
 	public string Status { get; set; } = Draft;
 	public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 	public string? CreatedBy { get; set; }

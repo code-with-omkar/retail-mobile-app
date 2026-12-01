@@ -126,7 +126,7 @@ public sealed class FestivalService(
 
         var copy = New(scope, new SaveFestivalRequest(
             source.NameEnglish, source.NameMarathi, source.StartDate.AddYears(1), source.EndDate.AddYears(1), source.BackgroundColor, source.TextColor,
-            source.AccentColor, source.Effect, source.Motif, source.GreetingEnglish, source.GreetingMarathi, source.LineEnglish, source.LineMarathi, source.ImageUrl));
+            source.AccentColor, source.Effect, source.Motif, source.GreetingEnglish, source.GreetingMarathi, source.LineEnglish, source.LineMarathi, source.ImageUrl, source.ShowOnWelcome));
         await festivals.AddAsync(copy, cancellationToken);
         return new(FestivalStatus.Succeeded, Map(copy, Today));
     }
@@ -214,18 +214,19 @@ public sealed class FestivalService(
         festival.Motif = FestivalRules.Key(request.Motif);
         festival.Effect = FestivalRules.Key(request.Effect) ?? "none";
         festival.ImageUrl = Optional(request.ImageUrl);
+        festival.ShowOnWelcome = request.ShowOnWelcome;
     }
 
     private static FestivalResponse Map(Festival item, DateOnly today) => new(
         item.Id, item.NameEnglish, item.NameMarathi, item.GreetingEnglish, item.GreetingMarathi, item.LineEnglish, item.LineMarathi, item.StartDate, item.EndDate,
         item.BackgroundColor, item.TextColor, item.AccentColor, item.Motif, item.Effect, item.ImageUrl, item.Status,
         item.EndDate < today ? "Past" : item.StartDate > today ? "Upcoming" : "Running",
-        FestivalRules.Warnings(item.BackgroundColor, item.TextColor));
+        FestivalRules.Warnings(item.BackgroundColor, item.TextColor), item.ShowOnWelcome);
 }
 
 public static class FestivalMapping
 {
     public static PublicFestival Public(Festival item) => new(
         item.Id, item.NameEnglish, item.NameMarathi, item.GreetingEnglish, item.GreetingMarathi, item.LineEnglish, item.LineMarathi, item.StartDate, item.EndDate,
-        item.BackgroundColor, item.TextColor, item.AccentColor, item.Motif, item.Effect, item.ImageUrl);
+        item.BackgroundColor, item.TextColor, item.AccentColor, item.Motif, item.Effect, item.ImageUrl, item.ShowOnWelcome);
 }

@@ -1,22 +1,36 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models.dart';
+import '../../core/prefs.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/catalog_repository.dart';
 import '../../data/repositories/offers_repository.dart';
 import '../auth/auth_controller.dart';
 import 'festival_card.dart';
+import '../welcome/welcome_store.dart';
 
 /// Running discounts and picture messages at the store being shopped in. A failure just means no banners.
 final activeOffersProvider = FutureProvider.autoDispose<List<Offer>>((ref) async {
   final storeId = ref.watch(selectedStoreProvider).value?.id;
   if (storeId == null) return const [];
   try {
-    return await ref.watch(offersRepositoryProvider).active(storeId);
+    final offers = await ref.watch(offersRepositoryProvider).active(storeId);
+    await _keepWelcome(ref, offers);
+    return offers;
   } catch (_) {
     return const [];
   }
 });
+
+/// Keeps the welcome screen's offer for the next start. Never gets in the way of showing the offers.
+Future<void> _keepWelcome(Ref ref, List<Offer> offers) async {
+  try {
+    if (!ref.mounted) return;
+    await WelcomeStore(ref.read(sharedPrefsProvider)).rememberOffer(offers);
+  } catch (_) {
+    // Only the welcome screen goes without.
+  }
+}
 
 /// One offer by id (null when it is gone). Errors surface to the screen so it can offer a retry.
 final offerProvider = FutureProvider.autoDispose.family<Offer?, String>((ref, id) => ref.watch(offersRepositoryProvider).offer(id));

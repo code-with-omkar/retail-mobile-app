@@ -146,6 +146,7 @@ Read only in `Development`, and only for accounts that have no password yet.
 | Customer app | `USE_SEED_DATA` | optional | off |
 | Customer app | `DEFAULT_LAT`, `DEFAULT_LNG` | optional | business area |
 | Customer app | `SENTRY_DSN`, `GOOGLE_SERVER_CLIENT_ID` | off | optional |
+| Customer app | `WELCOME_EVERY_TIME` | `true` shows the welcome screen at every start instead of once a day (testing) | off |
 | Customer app | `SENTRY_ENVIRONMENT`, `SENTRY_TEST_EVENT` | off | see Crash reporting below |
 | Customer app | `MAPS_API_KEY` in `android/local.properties` (secret) | optional | restricted key |
 | Customer app | `android/key.properties`; `RELEASE_REQUIRE_SIGNING=true` | not needed | required for release builds |

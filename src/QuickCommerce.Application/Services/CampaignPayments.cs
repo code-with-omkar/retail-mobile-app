@@ -31,7 +31,8 @@ public static class CampaignMapping
         campaign.Ribbon,
         campaign.Animation,
         campaign.FestivalId,
-        campaign.Festival?.NameEnglish);
+        campaign.Festival?.NameEnglish,
+        campaign.ShowOnWelcome);
 
     public static string StatusOf(Campaign campaign) =>
         !campaign.IsActive ? CampaignStatuses.Cancelled

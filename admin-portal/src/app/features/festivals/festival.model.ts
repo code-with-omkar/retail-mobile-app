@@ -10,7 +10,7 @@ export interface Festival {
   lineEnglish: string | null; lineMarathi: string | null;
   startDate: string; endDate: string;
   backgroundColor: string; textColor: string; accentColor: string;
-  motif: string | null; effect: Effect; imageUrl: string | null;
+  motif: string | null; effect: Effect; imageUrl: string | null; showOnWelcome?: boolean;
   status: 'Draft' | 'Published' | 'Off';
   when: 'Running' | 'Upcoming' | 'Past';
   warnings: string[];
@@ -33,7 +33,7 @@ export const PRESETS: (OfferCardDesign & { effect: Effect })[] = OFFER_CARD_DESI
 
 export const emptyForm = (): FestivalForm => ({
   nameEnglish: '', nameMarathi: '', greetingEnglish: '', greetingMarathi: '', lineEnglish: '', lineMarathi: '', startDate: '', endDate: '',
-  backgroundColor: '#4A0E2E', textColor: '#FFFFFF', accentColor: '#FFC94D', motif: null, effect: 'none', imageUrl: null,
+  backgroundColor: '#4A0E2E', textColor: '#FFFFFF', accentColor: '#FFC94D', motif: null, effect: 'none', imageUrl: null, showOnWelcome: false,
 });
 
 export const isColor = (value: string): boolean => /^#[0-9a-f]{6}$/i.test(value);

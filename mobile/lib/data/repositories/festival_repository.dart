@@ -34,6 +34,7 @@ class Festival {
     this.motif,
     this.particle,
     this.imageUrl,
+    this.showOnWelcome = false,
   });
 
   final String id, name, nameMr;
@@ -49,6 +50,9 @@ class Festival {
 
   /// A banner picture, already a full link; it replaces the drawing.
   final String? imageUrl;
+
+  /// The app opens with a welcome screen while this festival runs.
+  final bool showOnWelcome;
 
   bool includes(DateTime day) {
     final d = DateTime(day.year, day.month, day.day);
@@ -97,6 +101,7 @@ class Festival {
         _ => null,
       },
       imageUrl: image,
+      showOnWelcome: json['showOnWelcome'] == true,
     );
   }
 }

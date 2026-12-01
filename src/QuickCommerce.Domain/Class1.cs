@@ -764,6 +764,9 @@ public sealed class Campaign
 
 	/// <summary>Also shown as a pop-up when a customer opens the app. Costs the extra "app open" fee the administrator sets.</summary>
 	public bool ShowOnLoad { get; set; }
+
+	/// <summary>Whether the customer app opens with this offer's welcome screen while it runs. Only an administrator sets it.</summary>
+	public bool ShowOnWelcome { get; set; }
 }
 
 /// <summary>The latest known position of the partner delivering an order. One row per order, replaced on every update and erased when the delivery ends. No route is kept.</summary>

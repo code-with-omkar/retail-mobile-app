@@ -549,3 +549,18 @@ Set-up: steps in `docs/PUSH_NOTIFICATIONS.md` done; both apps installed.
 | PN5 | Portal: give a Ready order to the partner, delivery app in the background. | "New delivery" with the order number; tapping shows it. | ☐ | |
 | PN6 | Sign out of each app; repeat the actions. | Nothing arrives on that phone. | ☐ | |
 | PN7 | Publish an offer. | Customers with offers switched on get it; others do not. | ☐ | |
+
+## Welcome screen (1 December)
+
+Set-up: administrator in the portal; the customer app. A festival shows only on its days (or with `Festivals:PreviewDate`). Build the app with `--dart-define=WELCOME_EVERY_TIME=true` to repeat a check.
+
+| ID | Steps | Expected | Pass | Note |
+| --- | --- | --- | --- | --- |
+| WS1 | Portal: tick "Show a welcome screen" on a published festival running today. Open the app, close it fully, open it again. | The first start may show nothing (the app is learning of it); the next shows the festival's colours, drawing or banner, greeting and falling effect for 3 seconds. | ☐ | |
+| WS2 | Open the app again the same day (without the testing setting). | No welcome screen. | ☐ | |
+| WS3 | Tap Skip at once. | Home, ready to use. | ☐ | |
+| WS4 | No marked festival: make an administrator offer with a discount, ticked "Show on the welcome screen". Open the app twice. | The offer with its percent; "View offer" opens it. | ☐ | |
+| WS5 | Marathi; then Profile: Festival animations off. | Marathi words; the screen stands still, nothing falls. | ☐ | |
+| WS6 | Close the app and tap a notification. | The order opens with no welcome screen. | ☐ | |
+| WS7 | Store manager: New offer. | No welcome screen tick. | ☐ | |
+| WS8 | Cancel the offer; open the app twice. | Gone by the second start. | ☐ | |

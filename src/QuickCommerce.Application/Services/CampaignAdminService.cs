@@ -169,6 +169,20 @@ public sealed class CampaignAdminService(
             return new(CampaignOperationStatus.Unauthorized, Message: "Only an administrator can add a ribbon or an animation");
         }
 
+        if (request.ShowOnWelcome)
+        {
+            if (!actor.Admin)
+            {
+                return new(CampaignOperationStatus.Unauthorized, Message: "Only an administrator can put an offer on the welcome screen");
+            }
+
+            // The app learns of offers from its list of banners, which holds discounts and picture messages.
+            if (request.DiscountPercent <= 0 && request.ImageUrl is null)
+            {
+                return new(CampaignOperationStatus.InvalidRequest, Message: "An offer on the welcome screen needs a discount or a picture");
+            }
+        }
+
         if (request.ImageUrl is not null && !OfferImages.IsOwnPath(request.ImageUrl))
         {
             return new(CampaignOperationStatus.InvalidRequest, Message: "Upload the picture first and use the path it returns");
@@ -221,6 +235,7 @@ public sealed class CampaignAdminService(
             PaymentStatus = fee > 0 ? PaymentState.Created : PaymentState.NotRequired,
             Notify = request.Notify,
             ShowOnLoad = request.ShowOnLoad,
+            ShowOnWelcome = request.ShowOnWelcome,
             DiscountPercent = request.DiscountPercent,
             EndsAt = endsAt,
             ImageUrl = request.ImageUrl,

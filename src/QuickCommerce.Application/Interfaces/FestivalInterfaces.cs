@@ -17,7 +17,8 @@ public sealed record SaveFestivalRequest(
     string? GreetingMarathi = null,
     string? LineEnglish = null,
     string? LineMarathi = null,
-    string? ImageUrl = null);
+    string? ImageUrl = null,
+    bool ShowOnWelcome = false);
 
 /// <summary>A festival as the portal shows it.</summary>
 /// <param name="Status">Draft, Published or Off.</param>
@@ -41,7 +42,8 @@ public sealed record FestivalResponse(
     string? ImageUrl,
     string Status,
     string When,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    bool ShowOnWelcome = false);
 
 /// <summary>A published festival as the apps show it.</summary>
 public sealed record PublicFestival(
@@ -59,7 +61,8 @@ public sealed record PublicFestival(
     string AccentColor,
     string? Motif,
     string Effect,
-    string? ImageUrl);
+    string? ImageUrl,
+    bool ShowOnWelcome = false);
 
 /// <summary>
 /// What a store's customers see. <see cref="Today"/> is the date the server counts with, <see cref="Current"/> the festival on that day, and
