@@ -26,7 +26,7 @@ public sealed class SlotEfTests
         await new EfSlotStore(db).SetAsync(world.Store.Id, settings, "test", DateTime.UtcNow);
     }
 
-    private static Task<DateTime> NextWindow(World world, int skip = 0, int cutoff = 0) => Task.FromResult(SlotRules.Windows(Settings(cutoff: cutoff), DateTime.UtcNow, _ => 0)[skip].StartUtc);
+    private static Task<DateTime> NextWindow(World world, int skip = 0, int cutoff = 0, DateTime? now = null) => Task.FromResult(SlotRules.Windows(Settings(cutoff: cutoff), now ?? DateTime.UtcNow, _ => 0)[skip].StartUtc);
 
     private static CheckoutCommit WithSlot(DateTime? start, string? key = null, string method = PaymentMethods.CashOnDelivery) =>
         Commit(key ?? "k" + Guid.NewGuid().ToString("N")[..12]) with { SlotStart = start, PaymentMethod = method };
@@ -251,8 +251,14 @@ public sealed class SlotEfTests
         await Assert.ThrowsAnyAsync<Exception>(() => db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DeliverySlotSettings (Id, StoreId, Enabled, OpenMinutes, CloseMinutes, WindowMinutes, Capacity, CutoffMinutes, DaysAhead, AsapAllowed, UpdatedAt) VALUES ({Guid.NewGuid()}, {world.Store.Id}, 1, 600, 540, 60, 5, 0, 2, 1, {DateTime.UtcNow})"));
     }
 
-    [Fact]
-    public async Task The_service_saves_the_default_and_store_overrides_checks_them_and_lists_windows_for_a_customer()
+    // The clock is fixed (India time) because how many of today's windows are left depends on it. With no cut-off, a window starting
+    // exactly now is still offered, and after 23:00 only tomorrow's are.
+    [Theory]
+    [InlineData(0, 0, 48)]
+    [InlineData(12, 0, 36)]
+    [InlineData(23, 0, 25)]
+    [InlineData(23, 30, 24)]
+    public async Task The_service_saves_the_default_and_store_overrides_checks_them_and_lists_windows_for_a_customer(int hour, int minute, int offered)
     {
         if (ConnectionString is null) { return; }
         await using var world = await World.CreateAsync(1, 10);
@@ -260,11 +266,13 @@ public sealed class SlotEfTests
         var organizationId = await db.Stores.Where(store => store.Id == world.Store.Id).Select(store => store.OrganizationId).SingleAsync();
         var (userId, _) = await UserOf(world, world.CustomerIds[0]);
         var store = new EfSlotStore(db);
+        var now = new DateTime(2026, 11, 2, hour, minute, 0, DateTimeKind.Utc) - SlotRules.India;
+        var clock = new TestClock(new DateTimeOffset(now));
         var original = await store.GetDefaultAsync();
         try
         {
-            var admin = new SlotService(store, new EfCommerceStore(db), new FixedScope(true, organizationId), new FixedContext(null), TimeProvider.System);
-            var customer = new SlotService(store, new EfCommerceStore(db), new FixedScope(false, organizationId), new FixedContext(new UserContext(userId, organizationId, null, Role.Customer)));
+            var admin = new SlotService(store, new EfCommerceStore(db), new FixedScope(true, organizationId), new FixedContext(null), clock);
+            var customer = new SlotService(store, new EfCommerceStore(db), new FixedScope(false, organizationId), new FixedContext(new UserContext(userId, organizationId, null, Role.Customer)), clock);
 
             Assert.Equal(SlotServiceStatus.Forbidden, (await customer.GetRulesAsync()).Status);
             Assert.Equal(SlotServiceStatus.Invalid, (await admin.SetDefaultAsync(new SlotSettingsDto(true, "9am", "21:00", 60, 5, 60, 2, true))).Status);
@@ -281,14 +289,14 @@ public sealed class SlotEfTests
             Assert.Equal(SlotServiceStatus.Succeeded, own.Status);
             Assert.NotNull(own.Value!.Stores.Single(item => item.StoreId == world.Store.Id).Override);
 
-            var start = await NextWindow(world);
-            await world.Checkout(world.CustomerIds[0], WithSlot(start));
+            var start = await NextWindow(world, now: now);
+            Assert.Equal(CheckoutCommitStatus.Succeeded, (await world.Checkout(world.CustomerIds[0], WithSlot(start) with { Now = now })).Status);
             var listed = (await customer.ListAsync(world.Store.Id)).Value!;
             Assert.True(listed.Enabled);
             Assert.False(listed.AsapAllowed);
             var window = listed.Windows.Single(item => item.StartUtc == start);
             Assert.Equal(1, window.Left); // capacity 2, one taken
-            Assert.InRange(listed.Windows.Count, 25, 48); // today's remaining hourly windows plus all 24 of tomorrow
+            Assert.Equal(offered, listed.Windows.Count); // today's remaining hourly windows plus all 24 of tomorrow
             Assert.All(listed.Windows, item => Assert.False(string.IsNullOrEmpty(item.TimeLabel)));
 
             var cleared = await admin.SetStoreAsync(world.Store.Id, null);
