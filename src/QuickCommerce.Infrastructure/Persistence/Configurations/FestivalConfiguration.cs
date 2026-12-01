@@ -23,6 +23,10 @@ public sealed class FestivalConfiguration : IEntityTypeConfiguration<Festival>
         builder.Property(festival => festival.Motif).HasMaxLength(20);
         builder.Property(festival => festival.Effect).HasMaxLength(16).IsRequired();
         builder.Property(festival => festival.ImageUrl).HasMaxLength(200);
+        builder.Property(festival => festival.WelcomeAnimationUrl).HasMaxLength(300);
+        builder.Property(festival => festival.WelcomeAnimationColor).HasMaxLength(7);
+        builder.Property(festival => festival.HeaderAnimationUrl).HasMaxLength(300);
+        builder.Property(festival => festival.HeaderAnimationColor).HasMaxLength(7);
         builder.Property(festival => festival.Status).HasMaxLength(10).IsRequired();
         builder.Property(festival => festival.CreatedAt).HasColumnType("datetime2");
         builder.Property(festival => festival.UpdatedAt).HasColumnType("datetime2");

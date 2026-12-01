@@ -8,12 +8,13 @@ public sealed partial class LocalImageStore(string rootPath) : IImageStore
 {
     public const string RequestPath = "/media";
     private const string Folder = "products";
-    private static readonly string[] Folders = [Folder, "offers"];
+    private const string Animations = "animations";
+    private static readonly string[] Folders = [Folder, "offers", Animations];
 
     [GeneratedRegex("^[a-z0-9-]{1,80}$")]
     private static partial Regex SafeName();
 
-    [GeneratedRegex("^/media/(products|offers)/([a-z0-9-]{1,80})\\.(jpg|png|webp)$")]
+    [GeneratedRegex("^/media/(products|offers|animations)/([a-z0-9-]{1,80})\\.(jpg|png|webp|json)$")]
     private static partial Regex OwnPath();
 
     public string RootPath { get; } = Path.GetFullPath(rootPath);
@@ -23,7 +24,7 @@ public sealed partial class LocalImageStore(string rootPath) : IImageStore
 
     public async Task<string> SaveAsync(string folder, string name, string extension, byte[] content, CancellationToken cancellationToken = default)
     {
-        if (!Folders.Contains(folder) || !SafeName().IsMatch(name) || extension is not ("jpg" or "png" or "webp"))
+        if (!Folders.Contains(folder) || !SafeName().IsMatch(name) || (folder == Animations ? extension != "json" : extension is not ("jpg" or "png" or "webp")))
         {
             throw new ArgumentException("Unsafe picture name.");
         }

@@ -37,6 +37,21 @@ public sealed class FestivalsController(IFestivalService festivals) : Controller
     [Authorize(Policy = SecurityPolicies.AdminManagement)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken) => Respond(await festivals.DeleteAsync(id, cancellationToken));
 
+    /// <summary>Keeps a Lottie (.json) animation for a festival or an offer's welcome screen.</summary>
+    [HttpPost("api/admin/festivals/animation")]
+    [Authorize(Policy = SecurityPolicies.OfferManagement)]
+    [RequestSizeLimit(1_000_000)]
+    public async Task<IActionResult> UploadAnimation(IFormFile? file, CancellationToken cancellationToken)
+    {
+        if (file is null)
+        {
+            return BadRequest(new { success = false, message = "Choose an animation file.", errors = Array.Empty<string>() });
+        }
+
+        await using var stream = file.OpenReadStream();
+        return Respond(await festivals.UploadAnimationAsync(stream, file.Length, cancellationToken));
+    }
+
     /// <summary>For staff choosing a theme: published festivals running now or starting soon.</summary>
     [HttpGet("api/festivals")]
     [Authorize(Policy = SecurityPolicies.OfferManagement)]

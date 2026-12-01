@@ -183,6 +183,16 @@ public sealed class CampaignAdminService(
             }
         }
 
+        if (!string.IsNullOrWhiteSpace(request.WelcomeAnimationUrl) && !request.ShowOnWelcome)
+        {
+            return new(CampaignOperationStatus.InvalidRequest, Message: "An animation is for an offer shown on the welcome screen");
+        }
+
+        if (AnimationFiles.Problem(request.WelcomeAnimationUrl, request.WelcomeAnimationColor) is { } animationProblem)
+        {
+            return new(CampaignOperationStatus.InvalidRequest, Message: animationProblem);
+        }
+
         if (request.ImageUrl is not null && !OfferImages.IsOwnPath(request.ImageUrl))
         {
             return new(CampaignOperationStatus.InvalidRequest, Message: "Upload the picture first and use the path it returns");
@@ -236,6 +246,8 @@ public sealed class CampaignAdminService(
             Notify = request.Notify,
             ShowOnLoad = request.ShowOnLoad,
             ShowOnWelcome = request.ShowOnWelcome,
+            WelcomeAnimationUrl = Clean(request.WelcomeAnimationUrl),
+            WelcomeAnimationColor = Clean(request.WelcomeAnimationUrl) is null ? null : Clean(request.WelcomeAnimationColor),
             DiscountPercent = request.DiscountPercent,
             EndsAt = endsAt,
             ImageUrl = request.ImageUrl,

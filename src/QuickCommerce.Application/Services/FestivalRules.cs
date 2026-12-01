@@ -77,6 +77,11 @@ public static partial class FestivalRules
 
     public static string? Problem(SaveFestivalRequest request)
     {
+        if ((AnimationFiles.Problem(request.WelcomeAnimationUrl, request.WelcomeAnimationColor) ?? AnimationFiles.Problem(request.HeaderAnimationUrl, request.HeaderAnimationColor)) is { } animation)
+        {
+            return animation + ".";
+        }
+
         if (Text(request.NameEnglish, MaxName, required: true) is false || Text(request.NameMarathi, MaxName, required: true) is false)
         {
             return $"Give the name in English and Marathi, up to {MaxName} characters, without < or >.";

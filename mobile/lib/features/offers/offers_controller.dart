@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models.dart';
@@ -8,6 +10,7 @@ import '../../data/repositories/offers_repository.dart';
 import '../auth/auth_controller.dart';
 import 'festival_card.dart';
 import '../welcome/welcome_store.dart';
+import '../animation/animation_cache.dart';
 
 /// Running discounts and picture messages at the store being shopped in. A failure just means no banners.
 final activeOffersProvider = FutureProvider.autoDispose<List<Offer>>((ref) async {
@@ -27,6 +30,8 @@ Future<void> _keepWelcome(Ref ref, List<Offer> offers) async {
   try {
     if (!ref.mounted) return;
     await WelcomeStore(ref.read(sharedPrefsProvider)).rememberOffer(offers);
+    final file = offers.where((o) => o.showOnWelcome).firstOrNull?.welcomeAnimation;
+    if (file != null && ref.mounted) unawaited(ref.read(animationCacheProvider).fetch(file.url));
   } catch (_) {
     // Only the welcome screen goes without.
   }

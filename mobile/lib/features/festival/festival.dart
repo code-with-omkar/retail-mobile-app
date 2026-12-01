@@ -7,8 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/prefs.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/festival_repository.dart';
+import '../animation/animation_cache.dart';
 
-export '../../data/repositories/festival_repository.dart' show Festival, FestivalParticle;
+export '../../data/repositories/festival_repository.dart' show Festival, FestivalAnimationFile, FestivalParticle, readableOn;
 
 /// The festival on [day], or null outside every festival.
 Festival? festivalOn(DateTime day, List<Festival> calendar) {
@@ -98,6 +99,11 @@ class FestivalCalendarNotifier extends Notifier<FestivalCalendar> {
       final fresh = FestivalCalendar.read(data, now, imageBase: repository.imageBase);
       if (fresh == null) return;
       state = fresh;
+      // The welcome screen plays only what is already on the phone.
+      for (final festival in fresh.festivals) {
+        final file = festival.welcomeAnimation;
+        if (festival.showOnWelcome && file != null && festival.includes(fresh.today(now))) unawaited(ref.read(animationCacheProvider).fetch(file.url));
+      }
       await ref.read(sharedPrefsProvider).setString(_key, jsonEncode({'store': storeId, 'receivedOn': now.toIso8601String(), 'data': data}));
     } catch (_) {
       // Keep what is already shown.

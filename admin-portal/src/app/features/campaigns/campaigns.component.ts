@@ -1,3 +1,4 @@
+import { AnimationFieldComponent } from '../../shared/components/animation-field/animation-field.component';
 import { LoaderComponent } from '../../shared/components/loader/loader.component';
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -61,7 +62,7 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
 @Component({
   selector: 'app-campaigns',
   standalone: true,
-  imports: [CommonModule, FormsModule, OfferCardComponent, FileUploadComponent, PhonePreviewComponent, DataTableComponent, CellDirective, PaginationComponent, SidePanelComponent, LoaderComponent, FilterLayoutComponent, FestivalPreviewComponent],
+  imports: [CommonModule, FormsModule, OfferCardComponent, FileUploadComponent, PhonePreviewComponent, DataTableComponent, CellDirective, PaginationComponent, SidePanelComponent, LoaderComponent, FilterLayoutComponent, FestivalPreviewComponent, AnimationFieldComponent],
   template: `
     <section class="page">
       <div class="top"><div><h2>Offers</h2>
@@ -145,6 +146,7 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
             <div class="fee-row"><label>Ribbon (up to 20 characters)<input name="ribbon" [(ngModel)]="ribbon" maxlength="20" placeholder="e.g. HOT DEAL" /></label><label>Animation when the offer is opened<select name="animation" [(ngModel)]="animation"><option value="">None</option><option *ngFor="let a of animations" [value]="a.key">{{ a.name }}</option></select></label></div>
           </fieldset>
           <label class="check" *ngIf="isAdmin()"><input type="checkbox" name="showOnWelcome" [(ngModel)]="showOnWelcome" /> Show on the welcome screen when the app opens (once a day; needs a discount or a picture)</label>
+          <app-animation-field *ngIf="isAdmin() && showOnWelcome" label="Welcome animation (optional)" hint="Lottie .json, tall: 1080 × 1920. Under 500 KB. Leave the bottom quarter clear for the words and button." shape="9 / 16" [tall]="true" [(url)]="welcomeAnimationUrl" [(color)]="welcomeAnimationColor"></app-animation-field>
           <label class="check"><input type="checkbox" name="showOnLoad" [(ngModel)]="showOnLoad" /> Also show this offer as a pop-up when customers open the app<span *ngIf="fee() && fee()!.loadPaise > 0"> (extra {{ rupees(fee()!.loadPaise) }})</span></label>
           <label>Send at (leave empty to send now)<input type="datetime-local" name="startsAt" [(ngModel)]="startsAt" [min]="earliest()" [max]="latest()" /></label>
           <p class="muted-card" *ngIf="totalFee() > 0">Publishing fee: <strong>{{ rupees(totalFee()) }}</strong>. You pay online first, then the offer goes live at its start time. Cancel before it is sent and the fee is refunded.</p>
@@ -400,6 +402,8 @@ export class CampaignsComponent implements OnInit {
   notify = true;
   showOnLoad = false;
   showOnWelcome = false;
+  welcomeAnimationUrl: string | null = null;
+  welcomeAnimationColor: string | null = null;
   discountPercent: number | null = null;
   endsAt = '';
   productSearch = '';
@@ -565,6 +569,8 @@ export class CampaignsComponent implements OnInit {
       notify: this.notify,
       showOnLoad: this.showOnLoad,
       showOnWelcome: this.isAdmin() && this.showOnWelcome,
+      welcomeAnimationUrl: this.isAdmin() && this.showOnWelcome ? this.welcomeAnimationUrl : null,
+      welcomeAnimationColor: this.isAdmin() && this.showOnWelcome ? this.welcomeAnimationColor : null,
       imageUrl: this.imageUrl(),
       cardDesign: this.isAdmin() && this.cardDesign && !this.festivalId() ? this.cardDesign : null,
       festivalId: this.festivalId() || null,
@@ -586,7 +592,7 @@ export class CampaignsComponent implements OnInit {
         this.notice.set(owes ? 'Offer created. Pay the fee to publish it.' : this.startsAt ? 'Offer scheduled.' : 'Offer created. It is sent within a minute.');
         if (owes && created.data) setTimeout(() => this.pay(created.data!), 0);
         this.titleEn = this.bodyEn = this.titleMr = this.bodyMr = this.startsAt = this.endsAt = this.productSearch = '';
-        this.notify = true; this.showOnLoad = false; this.showOnWelcome = false; this.discountPercent = null;
+        this.notify = true; this.showOnLoad = false; this.showOnWelcome = false; this.welcomeAnimationUrl = null; this.welcomeAnimationColor = null; this.discountPercent = null;
         this.imageUrl.set(null); this.productResults.set([]); this.pickedProducts.set(new Map());
         this.cardDesign = ''; this.ribbon = ''; this.animation = ''; this.festivalId.set('');
         this.picked.set(new Set());

@@ -10,7 +10,8 @@ public sealed class FestivalService(
     IAuthorizationScopeService scopeService,
     FestivalSettings? settings = null,
     TimeProvider? timeProvider = null,
-    ICurrentUserContextResolver? userContext = null) : IFestivalService
+    ICurrentUserContextResolver? userContext = null,
+    IImageStore? files = null) : IFestivalService
 {
     private const string NotAllowed = "Only an administrator can manage festivals.";
     private const string Missing = "Festival not found.";
@@ -24,6 +25,37 @@ public sealed class FestivalService(
     {
         var scope = await scopeService.ResolveAsync(cancellationToken);
         return scope?.IsApplicationAdmin == true ? scope : null;
+    }
+
+    public async Task<FestivalResult<UploadedAnimation>> UploadAnimationAsync(Stream content, long length, CancellationToken cancellationToken = default)
+    {
+        if (await AdministratorAsync(cancellationToken) is null)
+        {
+            return new(FestivalStatus.Forbidden, Message: "Only an administrator can upload an animation.");
+        }
+
+        if (files is null)
+        {
+            return new(FestivalStatus.Conflict, Message: "Animations cannot be saved right now.");
+        }
+
+        if (length is <= 0 or > AnimationFiles.MaxBytes)
+        {
+            return new(FestivalStatus.Invalid, Message: $"The animation must be {AnimationFiles.MaxBytes / 1024} KB or smaller.");
+        }
+
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, cancellationToken);
+        var bytes = buffer.ToArray();
+        var (problem, info) = AnimationFiles.Inspect(bytes);
+        if (info is null)
+        {
+            return new(FestivalStatus.Invalid, Message: problem);
+        }
+
+        // The name is made here, never taken from the upload.
+        var path = await files.SaveAsync(AnimationFiles.Folder, $"{Guid.NewGuid():N}", "json", bytes, cancellationToken);
+        return new(FestivalStatus.Succeeded, new UploadedAnimation(path, info.Width, info.Height, info.Seconds, info.SuggestedColor));
     }
 
     public async Task<FestivalResult<IReadOnlyList<FestivalResponse>>> ListAsync(CancellationToken cancellationToken = default)
@@ -126,7 +158,8 @@ public sealed class FestivalService(
 
         var copy = New(scope, new SaveFestivalRequest(
             source.NameEnglish, source.NameMarathi, source.StartDate.AddYears(1), source.EndDate.AddYears(1), source.BackgroundColor, source.TextColor,
-            source.AccentColor, source.Effect, source.Motif, source.GreetingEnglish, source.GreetingMarathi, source.LineEnglish, source.LineMarathi, source.ImageUrl, source.ShowOnWelcome));
+            source.AccentColor, source.Effect, source.Motif, source.GreetingEnglish, source.GreetingMarathi, source.LineEnglish, source.LineMarathi, source.ImageUrl, source.ShowOnWelcome,
+            source.WelcomeAnimationUrl, source.WelcomeAnimationColor, source.HeaderAnimationUrl, source.HeaderAnimationColor));
         await festivals.AddAsync(copy, cancellationToken);
         return new(FestivalStatus.Succeeded, Map(copy, Today));
     }
@@ -215,18 +248,22 @@ public sealed class FestivalService(
         festival.Effect = FestivalRules.Key(request.Effect) ?? "none";
         festival.ImageUrl = Optional(request.ImageUrl);
         festival.ShowOnWelcome = request.ShowOnWelcome;
+        festival.WelcomeAnimationUrl = Optional(request.WelcomeAnimationUrl);
+        festival.WelcomeAnimationColor = festival.WelcomeAnimationUrl is null ? null : Optional(request.WelcomeAnimationColor)?.ToUpperInvariant();
+        festival.HeaderAnimationUrl = Optional(request.HeaderAnimationUrl);
+        festival.HeaderAnimationColor = festival.HeaderAnimationUrl is null ? null : Optional(request.HeaderAnimationColor)?.ToUpperInvariant();
     }
 
     private static FestivalResponse Map(Festival item, DateOnly today) => new(
         item.Id, item.NameEnglish, item.NameMarathi, item.GreetingEnglish, item.GreetingMarathi, item.LineEnglish, item.LineMarathi, item.StartDate, item.EndDate,
         item.BackgroundColor, item.TextColor, item.AccentColor, item.Motif, item.Effect, item.ImageUrl, item.Status,
         item.EndDate < today ? "Past" : item.StartDate > today ? "Upcoming" : "Running",
-        FestivalRules.Warnings(item.BackgroundColor, item.TextColor), item.ShowOnWelcome);
+        FestivalRules.Warnings(item.BackgroundColor, item.TextColor), item.ShowOnWelcome, item.WelcomeAnimationUrl, item.WelcomeAnimationColor, item.HeaderAnimationUrl, item.HeaderAnimationColor);
 }
 
 public static class FestivalMapping
 {
     public static PublicFestival Public(Festival item) => new(
         item.Id, item.NameEnglish, item.NameMarathi, item.GreetingEnglish, item.GreetingMarathi, item.LineEnglish, item.LineMarathi, item.StartDate, item.EndDate,
-        item.BackgroundColor, item.TextColor, item.AccentColor, item.Motif, item.Effect, item.ImageUrl, item.ShowOnWelcome);
+        item.BackgroundColor, item.TextColor, item.AccentColor, item.Motif, item.Effect, item.ImageUrl, item.ShowOnWelcome, item.WelcomeAnimationUrl, item.WelcomeAnimationColor, item.HeaderAnimationUrl, item.HeaderAnimationColor);
 }

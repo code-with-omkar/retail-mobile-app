@@ -25,7 +25,7 @@ class Offer {
     this.productIds = const [],
     this.stores = const [],
     this.cardDesign, this.ribbon, this.animation, this.festival,
-    this.showOnWelcome = false, this.source, this.imageBase,
+    this.showOnWelcome = false, this.source, this.imageBase, this.welcomeAnimation,
   });
 
   final String id, title;
@@ -58,6 +58,9 @@ class Offer {
 
   /// The start of picture links in [source].
   final String? imageBase;
+
+  /// A Lottie animation for this offer's welcome screen.
+  final FestivalAnimationFile? welcomeAnimation;
 
   /// A few words across the corner of its card.
   final String? ribbon;
@@ -105,6 +108,7 @@ Offer offerFromJson(Map<String, dynamic> j, {String? imageBase}) {
     endsAt: j['endsAt'] is String ? DateTime.parse(j['endsAt'] as String).toLocal() : null,
     showOnLoad: j['showOnLoad'] == true,
     showOnWelcome: j['showOnWelcome'] == true,
+    welcomeAnimation: FestivalAnimationFile.read(j, 'welcome', imageBase: imageBase),
     source: j,
     imageBase: imageBase,
     running: j['running'] != false,

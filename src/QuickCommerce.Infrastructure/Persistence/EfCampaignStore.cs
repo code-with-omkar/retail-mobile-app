@@ -60,7 +60,7 @@ public sealed class EfCampaignStore(QuickCommerceDbContext db) : ICampaignStore,
             .ToListAsync(cancellationToken);
         return candidates
             .Where(campaign => OfferRules.ShowsAsBanner(campaign, now))
-            .Select(campaign => new ActiveOffer(campaign.Id, campaign.TitleEn, string.IsNullOrEmpty(campaign.BodyEn) ? null : campaign.BodyEn, campaign.TitleMr, campaign.BodyMr, campaign.ImageUrl, campaign.DiscountPercent, campaign.EndsAt, campaign.Products.Select(link => link.ProductId).ToArray(), campaign.ShowOnLoad, OfferRules.CardDesign(campaign), campaign.Ribbon, campaign.Animation, OfferRules.Theme(campaign)) { ShowOnWelcome = campaign.ShowOnWelcome })
+            .Select(campaign => new ActiveOffer(campaign.Id, campaign.TitleEn, string.IsNullOrEmpty(campaign.BodyEn) ? null : campaign.BodyEn, campaign.TitleMr, campaign.BodyMr, campaign.ImageUrl, campaign.DiscountPercent, campaign.EndsAt, campaign.Products.Select(link => link.ProductId).ToArray(), campaign.ShowOnLoad, OfferRules.CardDesign(campaign), campaign.Ribbon, campaign.Animation, OfferRules.Theme(campaign)) { ShowOnWelcome = campaign.ShowOnWelcome, WelcomeAnimationUrl = campaign.WelcomeAnimationUrl, WelcomeAnimationColor = campaign.WelcomeAnimationColor })
             .ToArray();
     }
 

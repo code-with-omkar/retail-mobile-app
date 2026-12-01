@@ -1,3 +1,4 @@
+import { AnimationFieldComponent } from '../../shared/components/animation-field/animation-field.component';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -20,7 +21,7 @@ import { EFFECTS, Festival, FestivalForm, MAX_DAYS, PRESETS, contrast, dayCount,
 @Component({
   selector: 'app-festivals',
   standalone: true,
-  imports: [CommonModule, FormsModule, FestivalPreviewComponent, FileUploadComponent, DataTableComponent, CellDirective, PaginationComponent, LoaderComponent, FilterLayoutComponent, SidePanelComponent],
+  imports: [CommonModule, FormsModule, FestivalPreviewComponent, FileUploadComponent, DataTableComponent, CellDirective, PaginationComponent, LoaderComponent, FilterLayoutComponent, SidePanelComponent, AnimationFieldComponent],
   template: `
     <section class="page">
       <div class="top"><div><h2>Festivals</h2>
@@ -85,6 +86,8 @@ import { EFFECTS, Festival, FestivalForm, MAX_DAYS, PRESETS, contrast, dayCount,
               <p class="warn" *ngIf="hardToRead() as ratio">The text colour is hard to read on this background (contrast {{ ratio }}, aim for 4.5 or more).</p>
             </fieldset>
             <label class="check"><input type="checkbox" name="showOnWelcome" [(ngModel)]="form.showOnWelcome" /> Show a welcome screen when the app opens during this festival (once a day)</label>
+            <app-animation-field *ngIf="form.showOnWelcome" label="Welcome animation (optional)" hint="Lottie .json, tall: 1080 × 1920. Under 500 KB. Leave the bottom quarter clear for the words and button." shape="9 / 16" [tall]="true" [(url)]="form.welcomeAnimationUrl" [(color)]="form.welcomeAnimationColor" [fallback]="form.backgroundColor"></app-animation-field>
+            <app-animation-field label="Home header animation (optional)" hint="Lottie .json, 1400 × 704 (about 2:1). Under 500 KB. It replaces the banner picture and drawing." shape="700 / 352" [(url)]="form.headerAnimationUrl" [(color)]="form.headerAnimationColor" [fallback]="form.backgroundColor"></app-animation-field>
             <app-file-upload label="Banner picture (optional)" hint="700 × 352 px works best. JPEG, PNG or WebP up to 2 MB. It replaces the drawing." [previewUrl]="form.imageUrl ? img(form.imageUrl) : null" [busy]="busy()" (fileSelected)="takeImage($event)" (removed)="form.imageUrl = null"></app-file-upload>
             <p class="warn" *ngIf="problem() as missing">{{ missing }}</p>
           </form>

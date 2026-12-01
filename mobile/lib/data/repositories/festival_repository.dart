@@ -35,6 +35,8 @@ class Festival {
     this.particle,
     this.imageUrl,
     this.showOnWelcome = false,
+    this.welcomeAnimation,
+    this.headerAnimation,
   });
 
   final String id, name, nameMr;
@@ -53,6 +55,16 @@ class Festival {
 
   /// The app opens with a welcome screen while this festival runs.
   final bool showOnWelcome;
+
+  /// Lottie animations for the welcome screen and the top of Home.
+  final FestivalAnimationFile? welcomeAnimation, headerAnimation;
+
+  /// This festival on another background, with words that can be read on it.
+  Festival painted(Color color) => Festival(
+        id: id, name: name, nameMr: nameMr, start: start, end: end, background: color, textColor: readableOn(color), accent: accent,
+        greeting: greeting, greetingMr: greetingMr, line: line, lineMr: lineMr, motif: motif, particle: particle, imageUrl: imageUrl,
+        showOnWelcome: showOnWelcome, welcomeAnimation: welcomeAnimation, headerAnimation: headerAnimation,
+      );
 
   bool includes(DateTime day) {
     final d = DateTime(day.year, day.month, day.day);
@@ -102,9 +114,31 @@ class Festival {
       },
       imageUrl: image,
       showOnWelcome: json['showOnWelcome'] == true,
+      welcomeAnimation: FestivalAnimationFile.read(json, 'welcome', imageBase: imageBase),
+      headerAnimation: FestivalAnimationFile.read(json, 'header', imageBase: imageBase),
     );
   }
 }
+
+/// A Lottie animation: where it is, and the colour painted around it.
+@immutable
+class FestivalAnimationFile {
+  const FestivalAnimationFile(this.url, this.color);
+  final String url;
+  final Color? color;
+
+  /// Reads `<place>AnimationUrl` and `<place>AnimationColor`; null without a file.
+  static FestivalAnimationFile? read(Map<dynamic, dynamic> json, String place, {String? imageBase}) {
+    var url = json['${place}AnimationUrl'];
+    if (url is! String || url.isEmpty) return null;
+    if (url.startsWith('/') && imageBase != null) url = '$imageBase$url';
+    final color = json['${place}AnimationColor'];
+    return FestivalAnimationFile(url, hexColor(color is String ? color : null));
+  }
+}
+
+/// Dark or white words, whichever reads better on [background].
+Color readableOn(Color background) => background.computeLuminance() > .4 ? const Color(0xFF141118) : Colors.white;
 
 /// `#RRGGBB` as a colour, or null.
 Color? hexColor(String? value) {

@@ -18,7 +18,11 @@ public sealed record SaveFestivalRequest(
     string? LineEnglish = null,
     string? LineMarathi = null,
     string? ImageUrl = null,
-    bool ShowOnWelcome = false);
+    bool ShowOnWelcome = false,
+    string? WelcomeAnimationUrl = null,
+    string? WelcomeAnimationColor = null,
+    string? HeaderAnimationUrl = null,
+    string? HeaderAnimationColor = null);
 
 /// <summary>A festival as the portal shows it.</summary>
 /// <param name="Status">Draft, Published or Off.</param>
@@ -43,7 +47,11 @@ public sealed record FestivalResponse(
     string Status,
     string When,
     IReadOnlyList<string> Warnings,
-    bool ShowOnWelcome = false);
+    bool ShowOnWelcome = false,
+    string? WelcomeAnimationUrl = null,
+    string? WelcomeAnimationColor = null,
+    string? HeaderAnimationUrl = null,
+    string? HeaderAnimationColor = null);
 
 /// <summary>A published festival as the apps show it.</summary>
 public sealed record PublicFestival(
@@ -62,13 +70,20 @@ public sealed record PublicFestival(
     string? Motif,
     string Effect,
     string? ImageUrl,
-    bool ShowOnWelcome = false);
+    bool ShowOnWelcome = false,
+    string? WelcomeAnimationUrl = null,
+    string? WelcomeAnimationColor = null,
+    string? HeaderAnimationUrl = null,
+    string? HeaderAnimationColor = null);
 
 /// <summary>
 /// What a store's customers see. <see cref="Today"/> is the date the server counts with, <see cref="Current"/> the festival on that day, and
 /// <see cref="Upcoming"/> the ones starting soon, so the app can keep them for a poor connection.
 /// </summary>
 public sealed record FestivalCalendar(DateOnly Today, PublicFestival? Current, IReadOnlyList<PublicFestival> Upcoming);
+
+/// <summary>A saved animation. <paramref name="SuggestedColor"/> is a background taken from the file, or null.</summary>
+public sealed record UploadedAnimation(string Url, int Width, int Height, double Seconds, string? SuggestedColor);
 
 public enum FestivalStatus
 {
@@ -91,6 +106,9 @@ public interface IFestivalService
 
     /// <summary>A draft of the same festival one year later, to correct the dates of.</summary>
     Task<FestivalResult<FestivalResponse>> CopyToNextYearAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Checks and keeps a Lottie file, answering its address and what it is like. Administrators only.</summary>
+    Task<FestivalResult<UploadedAnimation>> UploadAnimationAsync(Stream content, long length, CancellationToken cancellationToken = default);
 
     /// <summary>Only a draft can be deleted.</summary>
     Task<FestivalResult<bool>> DeleteAsync(Guid id, CancellationToken cancellationToken = default);

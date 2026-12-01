@@ -767,6 +767,10 @@ public sealed class Campaign
 
 	/// <summary>Whether the customer app opens with this offer's welcome screen while it runs. Only an administrator sets it.</summary>
 	public bool ShowOnWelcome { get; set; }
+
+	/// <summary>A Lottie animation for this offer's welcome screen, and the colour painted around it.</summary>
+	public string? WelcomeAnimationUrl { get; set; }
+	public string? WelcomeAnimationColor { get; set; }
 }
 
 /// <summary>The latest known position of the partner delivering an order. One row per order, replaced on every update and erased when the delivery ends. No route is kept.</summary>

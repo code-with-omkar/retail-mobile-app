@@ -40,6 +40,14 @@ public sealed class Festival
 
 	/// <summary>Whether the customer app opens with this festival's welcome screen while it runs.</summary>
 	public bool ShowOnWelcome { get; set; }
+
+	/// <summary>A Lottie animation for the welcome screen, and the colour painted around it.</summary>
+	public string? WelcomeAnimationUrl { get; set; }
+	public string? WelcomeAnimationColor { get; set; }
+
+	/// <summary>A Lottie animation for the top of Home, and the colour painted around it.</summary>
+	public string? HeaderAnimationUrl { get; set; }
+	public string? HeaderAnimationColor { get; set; }
 	public string Status { get; set; } = Draft;
 	public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 	public string? CreatedBy { get; set; }

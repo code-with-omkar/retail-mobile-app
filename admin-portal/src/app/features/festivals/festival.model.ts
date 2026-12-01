@@ -11,6 +11,8 @@ export interface Festival {
   startDate: string; endDate: string;
   backgroundColor: string; textColor: string; accentColor: string;
   motif: string | null; effect: Effect; imageUrl: string | null; showOnWelcome?: boolean;
+  welcomeAnimationUrl?: string | null; welcomeAnimationColor?: string | null;
+  headerAnimationUrl?: string | null; headerAnimationColor?: string | null;
   status: 'Draft' | 'Published' | 'Off';
   when: 'Running' | 'Upcoming' | 'Past';
   warnings: string[];
@@ -34,6 +36,7 @@ export const PRESETS: (OfferCardDesign & { effect: Effect })[] = OFFER_CARD_DESI
 export const emptyForm = (): FestivalForm => ({
   nameEnglish: '', nameMarathi: '', greetingEnglish: '', greetingMarathi: '', lineEnglish: '', lineMarathi: '', startDate: '', endDate: '',
   backgroundColor: '#4A0E2E', textColor: '#FFFFFF', accentColor: '#FFC94D', motif: null, effect: 'none', imageUrl: null, showOnWelcome: false,
+  welcomeAnimationUrl: null, welcomeAnimationColor: null, headerAnimationUrl: null, headerAnimationColor: null,
 });
 
 export const isColor = (value: string): boolean => /^#[0-9a-f]{6}$/i.test(value);

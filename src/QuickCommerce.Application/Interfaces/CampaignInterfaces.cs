@@ -29,7 +29,9 @@ public sealed record CampaignRequest(
     string? Ribbon = null,
     string? Animation = null,
     Guid? FestivalId = null,
-    bool ShowOnWelcome = false);
+    bool ShowOnWelcome = false,
+    string? WelcomeAnimationUrl = null,
+    string? WelcomeAnimationColor = null);
 
 public sealed record CampaignStoreInfo(Guid Id, string Name);
 
@@ -162,7 +164,7 @@ public interface ICampaignStore
 public sealed record NotificationPreferences(bool Offers);
 
 /// <summary>An offer that is running at a store, for the customer's Home banner.</summary>
-public sealed record ActiveOffer(Guid Id, string TitleEn, string? BodyEn, string? TitleMr, string? BodyMr, string? ImageUrl, int DiscountPercent, DateTime? EndsAt, IReadOnlyList<Guid> ProductIds, bool ShowOnLoad = false, string? CardDesign = null, string? Ribbon = null, string? Animation = null, PublicFestival? Festival = null, bool ShowOnWelcome = false);
+public sealed record ActiveOffer(Guid Id, string TitleEn, string? BodyEn, string? TitleMr, string? BodyMr, string? ImageUrl, int DiscountPercent, DateTime? EndsAt, IReadOnlyList<Guid> ProductIds, bool ShowOnLoad = false, string? CardDesign = null, string? Ribbon = null, string? Animation = null, PublicFestival? Festival = null, bool ShowOnWelcome = false, string? WelcomeAnimationUrl = null, string? WelcomeAnimationColor = null);
 
 /// <summary>One offer opened from a notification or a banner. Anyone can read an offer that has started and was not cancelled; its fee state is never shown.</summary>
 public sealed record OfferDetail(

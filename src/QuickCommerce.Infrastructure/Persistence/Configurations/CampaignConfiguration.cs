@@ -24,6 +24,8 @@ public sealed class CampaignConfiguration : IEntityTypeConfiguration<Campaign>
         builder.Property(campaign => campaign.DiscountPercent).HasDefaultValue(0);
         builder.Property(campaign => campaign.EndsAt).HasColumnType("datetime2");
         builder.Property(campaign => campaign.ImageUrl).HasMaxLength(200);
+        builder.Property(campaign => campaign.WelcomeAnimationUrl).HasMaxLength(300);
+        builder.Property(campaign => campaign.WelcomeAnimationColor).HasMaxLength(7);
         builder.Property(campaign => campaign.CardDesign).HasMaxLength(20);
         builder.Property(campaign => campaign.Ribbon).HasMaxLength(20);
         builder.Property(campaign => campaign.Animation).HasMaxLength(20);

@@ -564,3 +564,17 @@ Set-up: administrator in the portal; the customer app. A festival shows only on 
 | WS6 | Close the app and tap a notification. | The order opens with no welcome screen. | ☐ | |
 | WS7 | Store manager: New offer. | No welcome screen tick. | ☐ | |
 | WS8 | Cancel the offer; open the app twice. | Gone by the second start. | ☐ | |
+
+## Animations (1 December)
+
+Set-up: `docs/ANIMATIONS.md`; a tall and a 2:1 Lottie file.
+
+| ID | Steps | Expected | Pass | Note |
+| --- | --- | --- | --- | --- |
+| LT1 | Portal, a festival: upload the 2:1 file as Home header animation. | It plays in the preview on a suggested colour; changing the colour repaints it. Save. | ☐ | |
+| LT2 | The same festival: tick the welcome screen, upload the tall file, save. | As LT1 in a tall preview. | ☐ | |
+| LT3 | Try a .gif renamed .json, a file over 500 KB, and one with expressions. | Each refused with its reason. | ☐ | |
+| LT4 | Phone on a festival day: open the app twice. | Welcome animation whole, on its colour to the screen edges, words readable. Home top plays the header animation on its colour. | ☐ | |
+| LT5 | Switch to another tab and back; wait 30 seconds. | It pauses away from Home and stops after 30 seconds. | ☐ | |
+| LT6 | Profile: Festival animations off. | Picture or drawing on the festival's colours; nothing moves. | ☐ | |
+| LT7 | An offer with a welcome animation (no marked festival). | It plays, then View offer opens the offer. | ☐ | |

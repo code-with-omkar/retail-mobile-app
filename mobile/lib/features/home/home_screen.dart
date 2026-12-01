@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../animation/looping_animation.dart';
 import '../../core/l10n.dart';
 import '../../core/analytics.dart';
 import '../../core/polling.dart';
@@ -470,7 +471,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 }
 
 /// The v4 festival hero: the festival gradient holds the delivery place, the search, the festival name and a yellow "Shop now".
-class _FestivalHero extends StatelessWidget {
+class _FestivalHero extends ConsumerWidget {
   const _FestivalHero({
     required this.festival,
     required this.greeting,
@@ -483,9 +484,9 @@ class _FestivalHero extends StatelessWidget {
   final VoidCallback onShop;
 
   @override
-  Widget build(BuildContext context) => Stack(
+  Widget build(BuildContext context, WidgetRef ref) => Stack(
     children: [
-      _body(context),
+      _body(context, ref),
       // The page's own colour rises over the bottom of the hero as a rounded sheet, as in the design.
       Positioned(
         left: 0,
@@ -499,7 +500,10 @@ class _FestivalHero extends StatelessWidget {
     ],
   );
 
-  Widget _body(BuildContext context) {
+  Widget _body(BuildContext context, WidgetRef ref) {
+    // With an animation (and motion wanted) the top of Home takes the animation's own colour; otherwise the festival's.
+    final animation = festivalMotionAllowed(context, ref) ? this.festival.headerAnimation : null;
+    final festival = animation?.color == null ? this.festival : this.festival.painted(animation!.color!);
     final on = festival.textColor;
     final theme = themeOfFestival(festival);
     final title = festival.titleIn(context.isMarathi);
@@ -532,7 +536,19 @@ class _FestivalHero extends StatelessWidget {
             const SizedBox(height: 14),
             search,
             const SizedBox(height: 18),
-            if (festival.imageUrl != null) ...[
+            if (animation != null) ...[
+              AspectRatio(
+                aspectRatio: 700 / 352,
+                child: LoopingAnimation(
+                  animation.url,
+                  playing: ref.watch(festivalMotionProvider),
+                  fallback: festival.imageUrl == null
+                      ? Center(child: SizedBox(width: 120, height: 120, child: CustomPaint(painter: FestivalMotifPainter(theme))))
+                      : CachedNetworkImage(imageUrl: festival.imageUrl!, fit: BoxFit.cover, errorWidget: (_, _, _) => const SizedBox.shrink()),
+                ),
+              ),
+              const SizedBox(height: 14),
+            ] else if (festival.imageUrl != null) ...[
               ExcludeSemantics(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(QC.rCard),
@@ -617,7 +633,7 @@ class _FestivalHero extends StatelessWidget {
                   ),
                 ),
                 // The drawing, unless a picture takes its place.
-                if (festival.imageUrl == null && theme.key != 'custom') ...[
+                if (animation == null && festival.imageUrl == null && theme.key != 'custom') ...[
                   const SizedBox(width: 12),
                   ExcludeSemantics(
                     child: SizedBox(width: 84, height: 84, child: CustomPaint(painter: FestivalMotifPainter(theme))),

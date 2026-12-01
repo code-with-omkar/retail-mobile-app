@@ -55,6 +55,8 @@ dependencies:
   firebase_messaging: ^15.2.10
   lucide_icons_flutter: ^4.0.3
   sendotp_flutter_sdk: 0.0.2
+  lottie: ^3.8.2
+  flutter_cache_manager: ^3.5.0
 
 dev_dependencies:
   flutter_test:
