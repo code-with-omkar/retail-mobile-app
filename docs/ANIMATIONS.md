@@ -1,6 +1,6 @@
 # Animations (Lottie)
 
-Built 1 December 2026: welcome screen and festival header first. Offer cards, offer pages and ads come later. Administrators only.
+Built 1 and 2 December 2026: welcome screen and festival header first. Offer cards, offer pages and ads come later. Administrators only.
 
 | Place | Where it is set | Design size | Plays |
 |---|---|---|---|
@@ -10,10 +10,21 @@ Built 1 December 2026: welcome screen and festival header first. Offer cards, of
 
 The app shows the whole animation without cropping and paints the rest of the space the chosen colour (suggested from the file, changeable). Words are written by the app in English or Marathi, in dark or white to suit the colour.
 
+## Formats
+
+| Format | Limit | Notes |
+|---|---|---|
+| Lottie `.json` | 500 KB, 10 seconds | Colour around it is suggested from the file |
+| Lottie `.lottie` | 500 KB unpacked | Unpacked on upload into one `.json`, with its pictures inside |
+| GIF, animated WebP | 2 MB | Colour taken from the top left corner |
+| PNG, JPEG, WebP (still) | 2 MB | A still picture instead of an animation |
+| MP4 video | 5 MB | Plays without sound; no transparency; the app keeps the file on the phone |
+
+The server decides what a file is from its contents, not its name, and refuses anything else.
+
 ## Rules for the file
 
-- Lottie `.json` (not `.lottie` or `.gif`), 500 KB or less, 10 seconds or less.
-- Everything inside the file: no linked pictures or fonts, no expressions. The server refuses these.
+- A Lottie file: everything inside it, no linked pictures or fonts, no expressions, 10 seconds or less. The server refuses these.
 - A transparent background works best. Keep logos inside the middle 80%; on the welcome screen leave the bottom quarter clear.
 - Little or no text inside the animation, as it cannot change to Marathi.
 - Check that the licence allows business use.

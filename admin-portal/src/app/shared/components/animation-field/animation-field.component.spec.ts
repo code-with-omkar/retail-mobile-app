@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
-import { ANIMATION_PLAYER, AnimationFieldComponent, MAX_ANIMATION_BYTES } from './animation-field.component';
+import { ANIMATION_PLAYER, AnimationFieldComponent, MAX_ANIMATION_BYTES, kindOfName } from './animation-field.component';
 import { ApiService } from '../../../core/services/api.service';
 import { ConfigService } from '../../../core/services/config.service';
 
@@ -25,27 +25,49 @@ function open(post = vi.fn(() => of({ success: true, data: { url: '/media/animat
   return { fixture, c, post, play, stop, urls, colors };
 }
 
+describe('kindOfName', () => {
+  it('knows the formats by their ending and nothing else', () => {
+    expect(['a.JSON', 'a.lottie', 'a.Gif', 'a.webp', 'a.jpeg', 'b.mp4', 'a.exe', 'a'].map(kindOfName)).toEqual(['lottie', 'package', 'picture', 'picture', 'picture', 'video', null, null]);
+  });
+});
+
 describe('AnimationFieldComponent', () => {
   it('uploads the file, takes the suggested colour and plays it from the API address', async () => {
     const { c, post, play, urls, colors } = open();
 
     c.take(file());
-    await Promise.resolve();
+    await new Promise(r => setTimeout(r));
 
     expect(post).toHaveBeenCalledWith('/admin/festivals/animation', expect.any(FormData));
     expect(urls).toEqual(['/media/animations/a.json']);
     expect(colors).toEqual(['#B71C1C']);
+    await new Promise(r => setTimeout(r));
     expect(play).toHaveBeenCalledWith(expect.anything(), 'http://api.test/media/animations/a.json');
     expect(c.note()).toContain('1080 × 1920');
+  });
+
+  it('a picture or video gets its colour from the file when the server names none', async () => {
+    const { c, colors } = open(vi.fn(() => of({ success: true, data: { url: '/media/animations/a.gif', width: 0, height: 0, seconds: 0, suggestedColor: null } })) as never);
+
+    c.take(file('a.gif'));
+    await new Promise(r => setTimeout(r));
+
+    expect(c.url).toBe('/media/animations/a.gif');
+    expect(c.kind()).toBe('picture');
+    expect(colors).toEqual(['#141118']); // no canvas here: the field's own colour
   });
 
   it('refuses another kind of file or a large one without asking the server', () => {
     const { c, post } = open();
 
-    c.take(file('a.gif'));
-    expect(c.error()).toContain('.json');
+    c.take(file('a.exe'));
+    expect(c.error()).toContain('MP4');
     c.take(file('a.json', MAX_ANIMATION_BYTES + 1));
     expect(c.error()).toContain('500 KB');
+    c.take(file('a.gif', 2 * 1024 * 1024 + 1));
+    expect(c.error()).toContain('2 MB');
+    c.take(file('a.mp4', 5 * 1024 * 1024 + 1));
+    expect(c.error()).toContain('5 MB');
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -61,7 +83,7 @@ describe('AnimationFieldComponent', () => {
   it('removing it stops the preview and clears both values', async () => {
     const { c, stop, urls, colors } = open();
     c.take(file());
-    await Promise.resolve();
+    await new Promise(r => setTimeout(r, 5));
 
     c.remove();
 

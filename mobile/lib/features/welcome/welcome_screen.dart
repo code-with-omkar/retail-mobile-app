@@ -4,13 +4,13 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lottie/lottie.dart';
 
 import '../../core/l10n.dart';
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../../data/repositories/offers_repository.dart';
 import '../animation/animation_cache.dart';
+import '../animation/media_view.dart';
 import '../festival/festival.dart';
 import '../festival/festival_widgets.dart';
 import '../notifications/push_registration.dart';
@@ -98,17 +98,17 @@ class _WelcomeGateState extends ConsumerState<WelcomeGate> {
   }
 
   var _visible = false;
-  Uint8List? _animation;
+  KeptMedia? _animation;
 
   Future<void> _countDownOnceVisible() async {
     await ref.read(welcomeVisibleProvider)();
     // Only an animation already on the phone is used: the welcome never waits for the connection.
     final file = _welcome?.animation;
     final wanted = mounted && ref.read(festivalAnimationProvider) && !MediaQuery.of(context).disableAnimations;
-    final bytes = file != null && wanted ? await ref.read(animationCacheProvider).cached(file.url) : null;
+    final kept = file != null && wanted ? await ref.read(animationCacheProvider).cached(file.url) : null;
     if (!mounted || _welcome == null) return;
     setState(() {
-      _animation = bytes;
+      _animation = kept;
       _visible = true;
     });
     _timer = Timer(welcomeDuration, _close);
@@ -181,8 +181,8 @@ class WelcomeSplash extends ConsumerWidget {
   /// False until the screen can be seen: the entrance waits for it.
   final bool visible;
 
-  /// The animation file when there is one on the phone to play.
-  final Uint8List? animation;
+  /// The animation, picture or video when there is one on the phone to show.
+  final KeptMedia? animation;
   final void Function(Duration length)? onAnimationLength;
   final VoidCallback onClose;
   final void Function(String offerId) onOpenOffer;
@@ -200,8 +200,8 @@ class WelcomeSplash extends ConsumerWidget {
           offer.bodyIn(context.isMarathi),
         ),
     };
-    final bytes = animation;
-    final painted = bytes == null ? null : welcome.animation?.color;
+    final kept = animation;
+    final painted = kept == null ? null : welcome.animation?.color;
     final background = painted ?? theme?.bg ?? const Color(0xFF141118);
     final ink = painted != null ? readableOn(painted) : theme?.ink ?? Colors.white;
     final button = theme?.ctaBg ?? const Color(0xFFFFD400);
@@ -241,7 +241,7 @@ class WelcomeSplash extends ConsumerWidget {
       ],
     );
     // The animation takes the room above the words and is shown whole; the colour around it fills the rest.
-    final animated = bytes == null
+    final animated = kept == null
         ? null
         : Padding(
             padding: const EdgeInsets.fromLTRB(28, 44, 28, 24),
@@ -249,15 +249,14 @@ class WelcomeSplash extends ConsumerWidget {
               children: [
                 Expanded(
                   child: ExcludeSemantics(
-                    child: Lottie.memory(
-                      bytes,
+                    child: MediaPlayerView(
+                      kept,
+                      welcome.animation!.url,
                       key: const Key('welcome-animation'),
-                      fit: BoxFit.contain,
-                      width: double.infinity,
-                      repeat: false,
-                      animate: visible,
-                      onLoaded: (loaded) => onAnimationLength?.call(loaded.duration),
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      playing: visible,
+                      loop: false,
+                      onLength: onAnimationLength,
+                      fallback: const SizedBox.shrink(),
                     ),
                   ),
                 ),

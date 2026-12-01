@@ -40,13 +40,13 @@ class _Cache implements AnimationCache {
   final asked = <String>[];
 
   @override
-  Future<Uint8List?> cached(String url) async {
+  Future<KeptMedia?> cached(String url) async {
     asked.add(url);
-    return kept;
+    return kept == null ? null : KeptMedia(kept!);
   }
 
   @override
-  Future<Uint8List?> fetch(String url) async => kept;
+  Future<KeptMedia?> fetch(String url) async => kept == null ? null : KeptMedia(kept!);
 }
 
 class _Tapped extends NoPush {
@@ -127,6 +127,21 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
     expect(_welcome, findsNothing);
+  });
+
+  testWidgets('a kept picture, GIF or video file is shown on its own colour too', (tester) async {
+    // 1 x 1 transparent PNG.
+    final png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+    await _start(tester, festival: Festival.fromJson({
+      'id': 'f1', 'nameEnglish': 'Christmas', 'nameMarathi': 'नाताळ', 'startDate': '2026-12-20', 'endDate': '2026-12-26', 'backgroundColor': '#B71C1C', 'textColor': '#FFFFFF',
+      'accentColor': '#FFD400', 'showOnWelcome': true, 'welcomeAnimationUrl': '/media/animations/a.png', 'welcomeAnimationColor': '#112233',
+    }, imageBase: 'http://host'), cache: _Cache(kept: png));
+
+    expect(find.byKey(const Key('media-picture')), findsOneWidget);
+    expect(find.text('Christmas'), findsOneWidget);
+    final box = tester.widget<DecoratedBox>(find.descendant(of: _welcome, matching: find.byType(DecoratedBox)).first);
+    expect((box.decoration as BoxDecoration).color, const Color(0xFF112233));
+    expect(tester.widget<Text>(find.text('Christmas')).style!.color, Colors.white, reason: 'white words on a dark colour');
   });
 
   testWidgets('a kept animation plays on its own colour, for as long as it lasts', (tester) async {

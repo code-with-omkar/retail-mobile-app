@@ -57,6 +57,7 @@ dependencies:
   sendotp_flutter_sdk: 0.0.2
   lottie: ^3.8.2
   flutter_cache_manager: ^3.5.0
+  video_player: ^2.11.1
 
 dev_dependencies:
   flutter_test:

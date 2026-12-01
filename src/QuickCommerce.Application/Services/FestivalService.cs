@@ -39,22 +39,23 @@ public sealed class FestivalService(
             return new(FestivalStatus.Conflict, Message: "Animations cannot be saved right now.");
         }
 
-        if (length is <= 0 or > AnimationFiles.MaxBytes)
+        if (length is <= 0 or > AnimationFiles.MaxVideoBytes)
         {
-            return new(FestivalStatus.Invalid, Message: $"The animation must be {AnimationFiles.MaxBytes / 1024} KB or smaller.");
+            return new(FestivalStatus.Invalid, Message: $"The file must be {AnimationFiles.MaxVideoBytes / 1024 / 1024} MB or smaller.");
         }
 
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, cancellationToken);
         var bytes = buffer.ToArray();
-        var (problem, info) = AnimationFiles.Inspect(bytes);
-        if (info is null)
+        var (problem, accepted) = AnimationFiles.Accept(bytes);
+        if (accepted is null)
         {
             return new(FestivalStatus.Invalid, Message: problem);
         }
 
         // The name is made here, never taken from the upload.
-        var path = await files.SaveAsync(AnimationFiles.Folder, $"{Guid.NewGuid():N}", "json", bytes, cancellationToken);
+        var path = await files.SaveAsync(AnimationFiles.Folder, $"{Guid.NewGuid():N}", accepted.Extension, accepted.Content, cancellationToken);
+        var info = accepted.Info;
         return new(FestivalStatus.Succeeded, new UploadedAnimation(path, info.Width, info.Height, info.Seconds, info.SuggestedColor));
     }
 

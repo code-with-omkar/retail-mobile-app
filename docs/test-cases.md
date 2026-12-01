@@ -578,3 +578,7 @@ Set-up: `docs/ANIMATIONS.md`; a tall and a 2:1 Lottie file.
 | LT5 | Switch to another tab and back; wait 30 seconds. | It pauses away from Home and stops after 30 seconds. | ☐ | |
 | LT6 | Profile: Festival animations off. | Picture or drawing on the festival's colours; nothing moves. | ☐ | |
 | LT7 | An offer with a welcome animation (no marked festival). | It plays, then View offer opens the offer. | ☐ | |
+
+| LT8 | Upload a GIF, an animated WebP, a PNG and an MP4 in turn (each under its limit) as the welcome animation of a festival. | Each plays in the portal preview on a colour taken from its corner; the phone shows it on that colour; the MP4 has no sound. | ☐ | |
+| LT9 | Upload a .lottie file. | Accepted and plays like a .json. | ☐ | |
+| LT10 | Upload a renamed .exe, a 3 MB GIF and a 6 MB MP4. | Each refused with its reason. | ☐ | |

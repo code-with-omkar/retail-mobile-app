@@ -37,10 +37,10 @@ public sealed class FestivalsController(IFestivalService festivals) : Controller
     [Authorize(Policy = SecurityPolicies.AdminManagement)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken) => Respond(await festivals.DeleteAsync(id, cancellationToken));
 
-    /// <summary>Keeps a Lottie (.json) animation for a festival or an offer's welcome screen.</summary>
+    /// <summary>Keeps an animation, picture or video for a festival or an offer's welcome screen.</summary>
     [HttpPost("api/admin/festivals/animation")]
     [Authorize(Policy = SecurityPolicies.OfferManagement)]
-    [RequestSizeLimit(1_000_000)]
+    [RequestSizeLimit(6_000_000)]
     public async Task<IActionResult> UploadAnimation(IFormFile? file, CancellationToken cancellationToken)
     {
         if (file is null)

@@ -1,24 +1,37 @@
 using System.Globalization;
+using System.IO.Compression;
+using System.Text;
+using System.Text.Json.Nodes;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace QuickCommerce.Application.Services;
 
-/// <summary>What an uploaded animation is like. <paramref name="SuggestedColor"/> is a background taken from the file, or null.</summary>
+/// <summary>
+/// What an uploaded file is like. Width, height and seconds are 0 when they are not read (pictures and video);
+/// <paramref name="SuggestedColor"/> is a background taken from a Lottie file, or null.
+/// </summary>
 public sealed record AnimationInfo(int Width, int Height, double Seconds, string? SuggestedColor);
 
+/// <summary>An accepted upload: what to keep (a .lottie package is unpacked into its .json) and under which extension.</summary>
+public sealed record AcceptedAnimation(byte[] Content, string Extension, AnimationInfo Info);
+
 /// <summary>
-/// Lottie (.json) animations. A file is accepted only when it is complete in itself: no linked pictures or fonts (the apps would fetch them
-/// from elsewhere) and no expressions (script inside the file).
+/// What may move on the welcome screen and the festival header: Lottie (.json or .lottie), GIF, WebP, PNG, JPEG and MP4. A file is known by its
+/// contents, never by its name. A Lottie file is accepted only when it is complete in itself: no linked pictures or fonts (the apps would fetch
+/// them from elsewhere) and no expressions (script inside the file).
 /// </summary>
 public static partial class AnimationFiles
 {
     public const string Folder = "animations";
+    /// <summary>The largest Lottie file (after unpacking a .lottie).</summary>
     public const int MaxBytes = 500 * 1024;
+    public const int MaxPictureBytes = 2 * 1024 * 1024;
+    public const int MaxVideoBytes = 5 * 1024 * 1024;
     public const int MaxSeconds = 10;
     private const int MaxSide = 4096;
 
-    [GeneratedRegex("^/media/animations/[a-z0-9-]{1,80}\\.json$")]
+    [GeneratedRegex("^/media/animations/[a-z0-9-]{1,80}\\.(json|gif|png|jpg|webp|mp4)$")]
     private static partial Regex OwnPath();
 
     [GeneratedRegex("^#[0-9A-Fa-f]{6}$")]
@@ -31,7 +44,128 @@ public static partial class AnimationFiles
         !string.IsNullOrWhiteSpace(url) && !IsOwnPath(url.Trim()) ? "Upload the animation first and use the path it returns" :
         !string.IsNullOrWhiteSpace(color) && !Color().IsMatch(color.Trim()) ? "The animation background must be a colour like #B71C1C" : null;
 
-    /// <summary>Reads a file: either why it is refused, or what it is like.</summary>
+    private const string Unknown = "Use a Lottie (.json or .lottie), GIF, WebP, PNG, JPEG or MP4 file.";
+
+    /// <summary>Decides what an upload is from its contents: either why it is refused, or what to keep.</summary>
+    public static (string? Problem, AcceptedAnimation? File) Accept(byte[] content)
+    {
+        if (content.Length == 0)
+        {
+            return (Unknown, null);
+        }
+
+        if (Starts(content, 0, "PK\u0003\u0004"))
+        {
+            var (unpacked, packed) = Unpack(content);
+            return packed is null ? (unpacked, null) : Lottie(packed);
+        }
+
+        var picture = Starts(content, 0, "GIF87a") || Starts(content, 0, "GIF89a") ? "gif"
+            : Starts(content, 0, "RIFF") && Starts(content, 8, "WEBP") ? "webp"
+            : content.Length > 8 && content[0] == 0x89 && Starts(content, 1, "PNG") ? "png"
+            : content.Length > 3 && content[0] == 0xFF && content[1] == 0xD8 && content[2] == 0xFF ? "jpg"
+            : null;
+        if (picture is not null)
+        {
+            return content.Length > MaxPictureBytes ? ($"A picture or GIF must be {MaxPictureBytes / 1024 / 1024} MB or smaller.", null) : Kept(content, picture);
+        }
+
+        if (Starts(content, 4, "ftyp"))
+        {
+            // The same box starts HEIC pictures, which phones cannot be relied on to show.
+            if (Starts(content, 8, "heic") || Starts(content, 8, "heix") || Starts(content, 8, "mif1") || Starts(content, 8, "avif"))
+            {
+                return (Unknown, null);
+            }
+
+            return content.Length > MaxVideoBytes ? ($"A video must be {MaxVideoBytes / 1024 / 1024} MB or smaller.", null) : Kept(content, "mp4");
+        }
+
+        var first = content.FirstOrDefault(value => value is not (0x20 or 0x09 or 0x0A or 0x0D or 0xEF or 0xBB or 0xBF));
+        return first == '{' ? Lottie(content) : (Unknown, null);
+
+        static (string?, AcceptedAnimation?) Kept(byte[] bytes, string extension) => (null, new AcceptedAnimation(bytes, extension, new AnimationInfo(0, 0, 0, null)));
+
+        static (string?, AcceptedAnimation?) Lottie(byte[] bytes)
+        {
+            var (problem, info) = Inspect(bytes);
+            return info is null ? (problem, null) : (null, new AcceptedAnimation(bytes, "json", info));
+        }
+    }
+
+    private static bool Starts(byte[] content, int at, string text) =>
+        content.Length >= at + text.Length && text.Select((letter, i) => content[at + i] == (byte)letter).All(same => same);
+
+    /// <summary>
+    /// A .lottie file is a zip holding the animation under animations/ and its pictures under images/. The pictures are put inside the
+    /// animation, so one file is kept. Nothing is written to disk and no entry is read past the size limit.
+    /// </summary>
+    private static (string? Problem, byte[]? Content) Unpack(byte[] content)
+    {
+        const string Bad = "That .lottie file could not be read.";
+        if (content.Length > MaxBytes)
+        {
+            return ($"A Lottie file must be {MaxBytes / 1024} KB or smaller.", null);
+        }
+
+        try
+        {
+            using var zip = new ZipArchive(new MemoryStream(content), ZipArchiveMode.Read);
+            var animation = zip.Entries
+                .Where(entry => entry.FullName.EndsWith(".json", StringComparison.OrdinalIgnoreCase) &&
+                    (entry.FullName.StartsWith("animations/", StringComparison.Ordinal) || entry.FullName.StartsWith("a/", StringComparison.Ordinal)))
+                .OrderBy(entry => entry.FullName, StringComparer.Ordinal)
+                .FirstOrDefault();
+            if (animation is null || Read(animation) is not { } json || JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { MaxDepth = 128 }) is not JsonObject root)
+            {
+                return (Bad, null);
+            }
+
+            var total = json.Length;
+            foreach (var asset in (root["assets"] as JsonArray)?.OfType<JsonObject>() ?? [])
+            {
+                if (asset["p"] is not JsonValue value || !value.TryGetValue(out string? name) || name.Length == 0 || name.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var file = Path.GetFileName(name);
+                var type = Path.GetExtension(file).ToLowerInvariant() switch { ".png" => "png", ".jpg" or ".jpeg" => "jpeg", ".webp" => "webp", _ => null };
+                var entry = zip.GetEntry("images/" + file) ?? zip.GetEntry("i/" + file);
+                if (type is null || entry is null || Read(entry) is not { } bytes)
+                {
+                    continue; // left as a link, which the check refuses
+                }
+
+                total += bytes.Length * 4 / 3;
+                if (total > MaxBytes)
+                {
+                    return ($"A Lottie file must be {MaxBytes / 1024} KB or smaller.", null);
+                }
+
+                asset["u"] = string.Empty;
+                asset["p"] = $"data:image/{type};base64,{Convert.ToBase64String(bytes)}";
+                asset["e"] = 1;
+            }
+
+            return (null, Encoding.UTF8.GetBytes(root.ToJsonString()));
+        }
+        catch (Exception ex) when (ex is InvalidDataException or JsonException or IOException)
+        {
+            return (Bad, null);
+        }
+
+        static byte[]? Read(ZipArchiveEntry entry)
+        {
+            // The sizes a zip states cannot be trusted, so reading stops at the limit.
+            using var stream = entry.Open();
+            var buffer = new byte[MaxBytes + 1];
+            var length = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+            return length > MaxBytes ? null : buffer[..length];
+        }
+    }
+
+    /// <summary>Reads a Lottie file: either why it is refused, or what it is like.</summary>
     public static (string? Problem, AnimationInfo? Info) Inspect(byte[] content)
     {
         if (content.Length is 0 or > MaxBytes)

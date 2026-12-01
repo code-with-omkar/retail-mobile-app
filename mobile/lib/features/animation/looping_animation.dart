@@ -1,13 +1,11 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lottie/lottie.dart';
 
 import 'animation_cache.dart';
+import 'media_view.dart';
 
-/// A Lottie animation shown whole inside its space. Until it arrives, and if it cannot be played, [fallback] shows. It pauses by itself
-/// on a tab that is not in front, and stands still when [playing] is false.
+/// An animation, picture or video from a festival, fetched and kept on the phone, shown whole inside its space. Until it arrives, and if it
+/// cannot be played, [fallback] shows.
 class LoopingAnimation extends ConsumerStatefulWidget {
   const LoopingAnimation(this.url, {super.key, required this.playing, required this.fallback});
   final String url;
@@ -19,7 +17,7 @@ class LoopingAnimation extends ConsumerStatefulWidget {
 }
 
 class _LoopingAnimationState extends ConsumerState<LoopingAnimation> {
-  Uint8List? _bytes;
+  KeptMedia? _media;
 
   @override
   void initState() {
@@ -31,25 +29,20 @@ class _LoopingAnimationState extends ConsumerState<LoopingAnimation> {
   void didUpdateWidget(LoopingAnimation old) {
     super.didUpdateWidget(old);
     if (old.url != widget.url) {
-      _bytes = null;
+      _media = null;
       _load();
     }
   }
 
   Future<void> _load() async {
     final url = widget.url;
-    final bytes = await ref.read(animationCacheProvider).fetch(url);
-    if (mounted && url == widget.url) setState(() => _bytes = bytes);
+    final media = await ref.read(animationCacheProvider).fetch(url);
+    if (mounted && url == widget.url) setState(() => _media = media);
   }
 
   @override
   Widget build(BuildContext context) {
-    final bytes = _bytes;
-    if (bytes == null) return widget.fallback;
-    return ExcludeSemantics(
-      child: RepaintBoundary(
-        child: Lottie.memory(bytes, fit: BoxFit.contain, animate: widget.playing, errorBuilder: (_, _, _) => widget.fallback),
-      ),
-    );
+    final media = _media;
+    return media == null ? widget.fallback : MediaPlayerView(media, widget.url, playing: widget.playing, fallback: widget.fallback);
   }
 }
