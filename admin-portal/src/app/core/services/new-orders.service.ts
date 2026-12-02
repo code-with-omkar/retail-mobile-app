@@ -5,7 +5,7 @@ export interface NewOrder { id: string; orderNumber: string; store?: string; }
 
 const SOUND_KEY = 'qc-order-sound';
 /** How often the server is asked for new orders. A browser slows this down for a tab in the background. */
-export const CHECK_EVERY_MS = 15000;
+export const CHECK_EVERY_MS = 5000;
 
 interface Pending { items?: { id: string; orderNumber: string; store?: string; storeName?: string }[]; canOperate?: boolean; }
 

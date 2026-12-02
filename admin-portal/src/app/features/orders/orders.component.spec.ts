@@ -294,19 +294,37 @@ describe('OrdersComponent', () => {
     expect((f.nativeElement as HTMLElement).querySelectorAll('.slot')).toHaveLength(2);
   });
 
-  it('the list is read again every 15 seconds while the page is in front, and stops when it is closed', async () => {
+  it('the list is read again every 5 seconds while the page is in front, and stops when it is closed', async () => {
     vi.useFakeTimers();
     const api = apiWith({ get: { '/orders/paged': [] } });
     const f = await open(api);
     const reads = () => api.get.mock.calls.filter(c => c[0] === '/orders/paged').length;
 
     expect(reads()).toBe(1);
-    vi.advanceTimersByTime(15000);
+    vi.advanceTimersByTime(5000);
     expect(reads()).toBe(2);
 
     f.destroy();
     vi.advanceTimersByTime(60000);
     expect(reads()).toBe(2);
+  });
+
+  it('says when it last read the list, reads it at once on Refresh now, and again when the tab comes back', async () => {
+    vi.useFakeTimers();
+    const api = apiWith({ get: { '/orders/paged': [order()] } });
+    const f = await open(api);
+    const reads = () => api.get.mock.calls.filter(c => c[0] === '/orders/paged').length;
+    f.detectChanges();
+
+    expect(text(f)).toContain('Updated');
+    f.componentInstance.refresh();
+    expect(reads()).toBe(2);
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(reads()).toBe(3);
+    f.destroy();
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(reads()).toBe(3);
   });
 
   it('shows no action buttons when the server says this account may only look', () => {

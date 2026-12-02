@@ -25,6 +25,28 @@ describe('ComplaintsComponent', () => {
     expect(text()).toContain('₹90.00');
   });
 
+  it('reads the complaints again every 30 seconds, except while one is open, and stops when closed', () => {
+    vi.useFakeTimers();
+    try {
+      const { f, c, api } = open([complaint()]);
+      const reads = () => api.get.mock.calls.length;
+
+      expect(reads()).toBe(1);
+      vi.advanceTimersByTime(30000);
+      expect(reads()).toBe(2);
+
+      c.view(complaint() as never);
+      vi.advanceTimersByTime(60000);
+      expect(reads()).toBe(2);
+
+      f.destroy();
+      vi.advanceTimersByTime(60000);
+      expect(reads()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('refusing needs a message; approving sends the amount after a confirmation', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const { c, api } = open([complaint()]);

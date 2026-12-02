@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
@@ -83,7 +83,7 @@ export const KINDS: Record<string, string> = { Missing: 'Missing item', Damaged:
     .hint{font-size:12px;color:var(--muted)}
   `],
 })
-export class ComplaintsComponent implements OnInit {
+export class ComplaintsComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
 
   readonly columns: DataColumn[] = [{ key: 'order', label: 'Order' }, { key: 'who', label: 'Customer and store' }, { key: 'what', label: 'Problem' }, { key: 'amount', label: 'Amount' }, { key: 'status', label: 'Status' }, { key: 'action', label: 'Action' }];
@@ -111,7 +111,15 @@ export class ComplaintsComponent implements OnInit {
     ];
   });
 
-  ngOnInit() { this.loading.set(true); this.load(); }
+  private timer?: ReturnType<typeof setInterval>;
+
+  /** A new complaint appears by itself: read again every 30 seconds while the page is in front and nobody is deciding one. */
+  ngOnInit() {
+    this.loading.set(true);
+    this.load();
+    this.timer = setInterval(() => { if (!this.busy() && !this.open() && document.visibilityState === 'visible') this.load(); }, 30000);
+  }
+  ngOnDestroy() { if (this.timer) clearInterval(this.timer); }
 
   load() {
     this.api.get<Complaint[]>('/issues').subscribe({

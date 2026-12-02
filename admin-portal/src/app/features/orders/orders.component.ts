@@ -9,6 +9,7 @@ import { CellDirective, DataColumn, DataTableComponent } from '../../shared/comp
 import { DEFAULT_PAGE_SIZE, PaginationComponent } from '../../shared/components/pagination/pagination.component';
 import { CANCEL_REASONS, REJECTION_REASONS, cancelName, failureName, rejectionName } from '../../shared/utils/rejections';
 import { SidePanelComponent } from '../../shared/components/side-panel/side-panel.component';
+import { CHECK_EVERY_MS } from '../../core/services/new-orders.service';
 
 // The API sends the order status as the enum's number (0 is Pending); older answers may send the name.
 const STATUS_NAMES = ['Pending','Accepted','Preparing','Ready','Completed','Rejected','Confirmed','OutForDelivery','Delivered','Cancelled','AwaitingPayment'];
@@ -53,6 +54,7 @@ export function keepActive<T extends { id: string }>(shown: T[], fresh: T[], act
     <section class="page">
       <h2>Orders</h2>
       <p class="muted">Newest first. The order you act on is marked and stays in its row.</p>
+      <p class="muted updated" role="status" *ngIf="updatedAt() as at">Updated {{ at | date:'mediumTime' }}, and again every few seconds. <button type="button" class="link" [disabled]="loading()" (click)="refresh()">Refresh now</button></p>
       <p class="muted" *ngIf="!canOperate()">Your account can view orders but not act on them. Store staff accept, pack and assign them.</p>
 
       <app-filter-layout [fill]="true" [groups]="groups()" [selected]="filters.selected()" (selectedChange)="onFilters($event)" (cleared)="clearFilters()">
@@ -182,6 +184,9 @@ export function keepActive<T extends { id: string }>(shown: T[], fresh: T[], act
     .act.danger{background:#FDECEA;border-color:#F5C6C0;color:#9B2414}
     .act:disabled{opacity:.45;cursor:default}
     .pick{max-width:180px}
+    .updated{margin:0 0 8px}
+    .link{border:0;background:none;padding:0;font:700 12px inherit;color:var(--ink);text-decoration:underline;cursor:pointer}
+    .link:disabled{opacity:.5;cursor:default}
     .nopartner{flex-basis:100%}
     .hint{margin:0;font-size:12px;color:var(--muted)}
     .line{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}
@@ -198,6 +203,8 @@ export class OrdersComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
   /** The server says whether this account may act on orders; without that, the list is for looking only. */
   readonly canOperate = signal(true);
+  /** When the list was last read from the server. */
+  readonly updatedAt = signal<Date | null>(null);
 
   readonly columns: DataColumn[] = [
     { key: 'order', label: 'Order' }, { key: 'customer', label: 'Customer' }, { key: 'store', label: 'Store' }, { key: 'date', label: 'Ordered' },
@@ -450,13 +457,23 @@ export class OrdersComponent implements OnInit, OnDestroy {
         this.canOperate.set(r.data?.canOperate !== false);
         this.loadPartners(this.orders());
         this.loading.set(false);
+        this.updatedAt.set(new Date());
         if (quiet) this.error.set(null);
       },
       error: e => { if (request !== this.asked) return; if (!quiet) this.error.set(e.message ?? 'Unable to load orders'); this.loading.set(false); },
     });
   }
 
-  /** New orders appear by themselves: the page is read again every 15 seconds while it is open and in front. */
-  ngOnInit() { this.loading.set(true); this.load(); this.timer = setInterval(() => { if (!this.busyId() && document.visibilityState === 'visible') this.load(true); }, 15000); }
-  ngOnDestroy() { if (this.timer) clearInterval(this.timer); }
+  /** The list is read again now (the person asked, or came back to this tab). */
+  refresh() { if (!this.busyId()) this.load(true); }
+
+  /** New orders and new steps appear by themselves: the page is read again every few seconds while it is open and in front. */
+  ngOnInit() {
+    this.loading.set(true);
+    this.load();
+    this.timer = setInterval(() => { if (!this.busyId() && document.visibilityState === 'visible') this.load(true); }, CHECK_EVERY_MS);
+    document.addEventListener('visibilitychange', this.cameBack);
+  }
+  ngOnDestroy() { if (this.timer) clearInterval(this.timer); document.removeEventListener('visibilitychange', this.cameBack); }
+  private readonly cameBack = () => { if (document.visibilityState === 'visible') this.refresh(); };
 }
