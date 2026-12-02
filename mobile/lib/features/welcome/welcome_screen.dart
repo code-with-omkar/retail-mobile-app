@@ -174,6 +174,13 @@ class _WelcomeGateState extends ConsumerState<WelcomeGate> {
   }
 }
 
+/// " · ENDS IN 3 DAYS", or nothing for an offer with no end.
+String _ends(BuildContext context, DateTime? endsAt) {
+  if (endsAt == null) return '';
+  final days = (endsAt.difference(DateTime.now()).inSeconds / 86400).ceil();
+  return ' · ${days <= 0 ? context.tr('ENDS TODAY') : days == 1 ? context.tr('ENDS IN 1 DAY') : context.tr('ENDS IN {n} DAYS', {'n': '$days'})}';
+}
+
 class WelcomeSplash extends ConsumerWidget {
   const WelcomeSplash(this.welcome, {super.key, required this.onClose, required this.onOpenOffer, this.visible = true, this.animation, this.onAnimationLength});
   final Welcome welcome;
@@ -207,13 +214,26 @@ class WelcomeSplash extends ConsumerWidget {
     final button = theme?.ctaBg ?? const Color(0xFFFFD400);
     final buttonInk = theme?.ctaInk ?? const Color(0xFF141118);
     final percent = switch (welcome) { OfferWelcome(:final offer) => offer.discountPercent, _ => 0 };
+    // An offer wears a small label above its percent: "FEATURED OFFER" and when it ends.
+    final label = switch (welcome) {
+      OfferWelcome(:final offer) => '${context.tr('FEATURED OFFER')}${_ends(context, offer.endsAt)}',
+      _ => null,
+    };
 
     final words = <Widget>[
+        if (label != null) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(color: ink.withValues(alpha: .14), borderRadius: BorderRadius.circular(14)),
+            child: Text(label, textAlign: TextAlign.center, style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: .8)),
+          ),
+          const SizedBox(height: 14),
+        ],
         if (percent > 0) ...[
-          Text(context.tr('{n}% OFF', {'n': '$percent'}), textAlign: TextAlign.center, style: QC.display(48, color: ink, height: 1.05)),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(context.tr('{n}% OFF', {'n': '$percent'}), textAlign: TextAlign.center, style: QC.display(percent >= 100 ? 96 : 120, color: button, height: .95))),
           const SizedBox(height: 8),
         ],
-        Text(title, textAlign: TextAlign.center, style: QC.display(32, color: ink, height: 1.1)),
+        Text(title, textAlign: TextAlign.center, style: QC.display(welcome is OfferWelcome ? 30 : 36, color: ink, height: 1.08)),
         if (line != null && line.isNotEmpty) ...[
           const SizedBox(height: 10),
           Text(line, textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: ink.withValues(alpha: .9), fontSize: 15, height: 1.35)),
@@ -235,7 +255,7 @@ class WelcomeSplash extends ConsumerWidget {
             child: AspectRatio(aspectRatio: 700 / 352, child: CachedNetworkImage(imageUrl: picture, fit: BoxFit.cover, errorWidget: (_, _, _) => ColoredBox(color: background))),
           )
         else if (theme != null && theme.key != 'custom')
-          ExcludeSemantics(child: SizedBox(width: 160, height: 160, child: CustomPaint(painter: FestivalMotifPainter(theme)))),
+          ExcludeSemantics(child: SizedBox(width: welcome is FestivalWelcome ? 230 : 150, height: welcome is FestivalWelcome ? 230 : 150, child: CustomPaint(painter: FestivalMotifPainter(theme)))),
         const SizedBox(height: 24),
         ...words,
       ],
@@ -297,6 +317,26 @@ class WelcomeSplash extends ConsumerWidget {
                 ),
               ),
             ),
+            if (moving && visible)
+              Positioned(
+                left: 32,
+                right: 32,
+                bottom: 44,
+                child: SafeArea(
+                  top: false,
+                  child: ExcludeSemantics(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: TweenAnimationBuilder<double>(
+                        key: const Key('welcome-progress'),
+                        tween: Tween(begin: 0, end: 1),
+                        duration: welcomeDuration,
+                        builder: (_, t, _) => LinearProgressIndicator(value: t, minHeight: 4, color: button, backgroundColor: ink.withValues(alpha: .25)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             SafeArea(
               child: Align(
                 alignment: Alignment.topRight,

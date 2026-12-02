@@ -636,7 +636,7 @@ class _FestivalHero extends ConsumerWidget {
                 if (animation == null && festival.imageUrl == null && theme.key != 'custom') ...[
                   const SizedBox(width: 12),
                   ExcludeSemantics(
-                    child: SizedBox(width: 84, height: 84, child: CustomPaint(painter: FestivalMotifPainter(theme))),
+                    child: SizedBox(width: MediaQuery.sizeOf(context).width < 360 ? 110 : 140, height: MediaQuery.sizeOf(context).width < 360 ? 110 : 140, child: CustomPaint(painter: FestivalMotifPainter(theme))),
                   ),
                 ],
               ],

@@ -189,6 +189,8 @@ void main() {
     await _start(tester, festival: _festival(welcome: false));
     expect(find.text('Winter sale'), findsOneWidget);
     expect(find.text('20% OFF'), findsOneWidget);
+    expect(find.textContaining('FEATURED OFFER'), findsOneWidget);
+    expect(find.byKey(const Key('welcome-progress')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('welcome-action')));
     await tester.pump();

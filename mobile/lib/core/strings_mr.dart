@@ -65,6 +65,7 @@ const marathi = <String, String>{
   'Skip': 'वगळा',
   'View offer': 'ऑफर पहा',
   '{n}% OFF': '{n}% सूट',
+  'FEATURED OFFER': 'निवडक ऑफर',
   'Notifications': 'सूचना',
   'No new notifications': 'नवीन सूचना नाहीत',
   'Search tomato, milk, atta…': 'टोमॅटो, दूध, आटा शोधा…',
