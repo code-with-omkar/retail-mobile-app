@@ -1,5 +1,6 @@
 import '../api/api_client.dart';
 import '../dto/catalog_dto.dart';
+import 'festival_repository.dart';
 
 /// Where the app can show an ad. The keys are the same on the server and in the portal.
 class AdPlace {
@@ -32,10 +33,14 @@ class AppAd {
     this.title,
     this.target = AdTarget.none,
     this.targetValue,
+    this.animation,
   });
   final String id, placement, imageUrl;
   final String? title, targetValue;
   final AdTarget target;
+
+  /// An animation, picture or video that plays in the ad; the picture shows if it cannot play.
+  final FestivalAnimationFile? animation;
 
   /// [imageBase] makes the server's /media path a whole link, like an offer's picture.
   factory AppAd.fromJson(Map<String, dynamic> j, {String? imageBase}) {
@@ -49,6 +54,7 @@ class AppAd {
       title: title == null || title.isEmpty ? null : title,
       target: adTargetOf(j['targetType'] as String?),
       targetValue: j['target'] as String?,
+      animation: FestivalAnimationFile.readKeys(j, 'animationUrl', 'animationColor', imageBase: imageBase),
     );
   }
 }

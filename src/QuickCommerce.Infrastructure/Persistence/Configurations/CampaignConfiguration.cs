@@ -26,6 +26,8 @@ public sealed class CampaignConfiguration : IEntityTypeConfiguration<Campaign>
         builder.Property(campaign => campaign.ImageUrl).HasMaxLength(200);
         builder.Property(campaign => campaign.WelcomeAnimationUrl).HasMaxLength(300);
         builder.Property(campaign => campaign.WelcomeAnimationColor).HasMaxLength(7);
+        builder.Property(campaign => campaign.CardAnimationUrl).HasMaxLength(300);
+        builder.Property(campaign => campaign.CardAnimationColor).HasMaxLength(7);
         builder.Property(campaign => campaign.CardDesign).HasMaxLength(20);
         builder.Property(campaign => campaign.Ribbon).HasMaxLength(20);
         builder.Property(campaign => campaign.Animation).HasMaxLength(20);

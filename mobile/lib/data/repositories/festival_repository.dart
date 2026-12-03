@@ -128,11 +128,15 @@ class FestivalAnimationFile {
   final Color? color;
 
   /// Reads `<place>AnimationUrl` and `<place>AnimationColor`; null without a file.
-  static FestivalAnimationFile? read(Map<dynamic, dynamic> json, String place, {String? imageBase}) {
-    var url = json['${place}AnimationUrl'];
+  static FestivalAnimationFile? read(Map<dynamic, dynamic> json, String place, {String? imageBase}) =>
+      readKeys(json, '${place}AnimationUrl', '${place}AnimationColor', imageBase: imageBase);
+
+  /// The same, for any pair of keys (an ad has plain `animationUrl`).
+  static FestivalAnimationFile? readKeys(Map<dynamic, dynamic> json, String urlKey, String colorKey, {String? imageBase}) {
+    var url = json[urlKey];
     if (url is! String || url.isEmpty) return null;
     if (url.startsWith('/') && imageBase != null) url = '$imageBase$url';
-    final color = json['${place}AnimationColor'];
+    final color = json[colorKey];
     return FestivalAnimationFile(url, hexColor(color is String ? color : null));
   }
 }

@@ -35,7 +35,9 @@ public static class OfferRules
         CardDesign(campaign),
         campaign.Ribbon,
         campaign.Animation,
-        Theme(campaign));
+        Theme(campaign),
+        campaign.CardAnimationUrl,
+        campaign.CardAnimationColor);
 
     /// <summary>The festival theme customers see on the offer: only while that festival is published.</summary>
     public static PublicFestival? Theme(Campaign campaign) => campaign.Festival is { Status: Festival.Published } festival ? FestivalMapping.Public(festival) : null;

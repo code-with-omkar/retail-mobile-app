@@ -582,3 +582,8 @@ Set-up: `docs/ANIMATIONS.md`; a tall and a 2:1 Lottie file.
 | LT8 | Upload a GIF, an animated WebP, a PNG and an MP4 in turn (each under its limit) as the welcome animation of a festival. | Each plays in the portal preview on a colour taken from its corner; the phone shows it on that colour; the MP4 has no sound. | ☐ | |
 | LT9 | Upload a .lottie file. | Accepted and plays like a .json. | ☐ | |
 | LT10 | Upload a renamed .exe, a 3 MB GIF and a 6 MB MP4. | Each refused with its reason. | ☐ | |
+
+| LT11 | Portal, Ads: add an animation or MP4 (3:1) to an ad, save. Switch the ad off and on. | It plays in the preview; switching it off and on keeps the animation. | ☐ | |
+| LT12 | Phone: open Home where that ad shows. | The animation loops in the ad on its colour, "Ad" mark still there; a tap still opens its target. | ☐ | |
+| LT13 | Portal, Offers: Change card on an offer, add a card animation (2:1), save. | Phone Home: the offer card plays it with the title over it; the offer page shows it without a second title. | ☐ | |
+| LT14 | Profile: Festival animations off; reopen Home. | The ad and the offer show their ordinary picture or card, nothing moves. | ☐ | |

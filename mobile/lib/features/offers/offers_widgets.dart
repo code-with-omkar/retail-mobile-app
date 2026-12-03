@@ -11,6 +11,7 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/offers_repository.dart';
 import '../stores/stores_screen.dart';
+import '../animation/media_slot.dart';
 import 'card_extras.dart';
 import 'festival_card.dart';
 import 'offers_controller.dart';
@@ -92,7 +93,7 @@ class OffersRail extends ConsumerWidget {
                     child: SizedBox(
                       width: width,
                       height: _offerCardHeight(offer),
-                      child: Ribbon(offer.ribbon, child: themeOfOffer(offer) != null
+                      child: Ribbon(offer.ribbon, child: OfferMedia(offer, child: themeOfOffer(offer) != null
                           ? FestivalCard(offer)
                           : slim
                           ? _SlimOffer(offer, i)
@@ -168,7 +169,7 @@ class OffersRail extends ConsumerWidget {
                                 ),
                               ],
                             )),
-                    ),
+                    )),
                   ),
                 ),
               );
@@ -182,9 +183,42 @@ class OffersRail extends ConsumerWidget {
 
 const _slimHeight = 68.0;
 
-double _offerCardHeight(Offer o) => themeOfOffer(o) != null
+double _offerCardHeight(Offer o) => themeOfOffer(o) != null || o.cardAnimation != null
     ? 176
     : (o.imageUrl != null ? 150 : _slimHeight);
+
+/// The offer's own card, or its animation, picture or video from the portal on its colour with the title over it.
+class OfferMedia extends StatelessWidget {
+  const OfferMedia(this.offer, {super.key, required this.child, this.radius = QC.rCard, this.showTitle = true});
+  final Offer offer;
+  final Widget child;
+  final double radius;
+
+  /// The title over the media; the offer page writes it below, so it leaves it out.
+  final bool showTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final file = offer.cardAnimation;
+    if (file == null) return child;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: MediaSlot(
+        file,
+        fallback: child,
+        overlay: !showTitle ? null : Align(
+          alignment: Alignment.bottomLeft,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(14, 22, 14, 12),
+            decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xB3141118)])),
+            child: Text(offer.titleIn(context.isMarathi), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900, height: 1.15)),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// The v4 offer card for an offer without a picture: a tinted 68px strip with an icon, the title and one small line.
 class _SlimOffer extends StatelessWidget {

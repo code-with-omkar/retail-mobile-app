@@ -2,6 +2,7 @@ import { LoaderComponent } from '../../shared/components/loader/loader.component
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { AnimationFieldComponent } from '../../shared/components/animation-field/animation-field.component';
 import { FileUploadComponent } from '../../shared/components/file-upload/file-upload.component';
 import { PhonePreviewComponent } from '../../shared/components/phone-preview/phone-preview.component';
 import { CellDirective, DataColumn, DataTableComponent } from '../../shared/components/data-table/data-table.component';
@@ -17,6 +18,7 @@ export type AdTarget = 'None' | 'Product' | 'Category' | 'Offer' | 'Url';
 export interface Ad {
   id: string; placement: string; title: string | null; imageUrl: string; targetType: AdTarget; target: string | null; storeId: string | null;
   startsAt: string; endsAt: string | null; isActive: boolean; sortOrder: number; views: number; taps: number; status: string;
+  animationUrl?: string | null; animationColor?: string | null;
 }
 
 interface Choice { id: string; name: string; }
@@ -49,7 +51,7 @@ const toLocal = (iso: string | null): string => {
 @Component({
   selector: 'app-ads',
   standalone: true,
-  imports: [CommonModule, FormsModule, FileUploadComponent, PhonePreviewComponent, DataTableComponent, CellDirective, PaginationComponent, LoaderComponent, FilterLayoutComponent, SidePanelComponent],
+  imports: [CommonModule, FormsModule, AnimationFieldComponent, FileUploadComponent, PhonePreviewComponent, DataTableComponent, CellDirective, PaginationComponent, LoaderComponent, FilterLayoutComponent, SidePanelComponent],
   template: `
     <section class="page">
       <div class="top"><div><h2>Ads</h2>
@@ -106,6 +108,7 @@ const toLocal = (iso: string | null): string => {
           <div class="picture">
             <app-file-upload label="Ad picture" hint="Wide picture, about 1080 x 360 (3:1)." [previewUrl]="imageUrl() ? img(imageUrl()) : null" [busy]="busy()" [removable]="false" (fileSelected)="takeImage($event)"></app-file-upload>
           </div>
+          <app-animation-field label="Animation, picture or video (optional)" hint="Lottie (.json, .lottie), GIF, WebP, PNG, JPEG or MP4, 1080 × 360 (3:1). The picture above shows if it cannot play." shape="3 / 1" [(url)]="animationUrl" [(color)]="animationColor"></app-animation-field>
 
           <div class="grid">
             <label>When tapped, open
@@ -228,6 +231,8 @@ export class AdsComponent implements OnInit {
   readonly productResults = signal<Choice[]>([]);
   readonly editing = signal<Ad | null>(null);
   readonly imageUrl = signal<string | null>(null);
+  animationUrl: string | null = null;
+  animationColor: string | null = null;
   readonly loading = signal(false);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
@@ -310,6 +315,8 @@ export class AdsComponent implements OnInit {
     return {
       placement: this.placement,
       imageUrl: this.imageUrl(),
+      animationUrl: this.animationUrl,
+      animationColor: this.animationColor,
       title: this.title.trim() || null,
       targetType: this.targetType,
       target: this.targetType === 'None' ? null : (this.target.trim() || null),
@@ -327,7 +334,7 @@ export class AdsComponent implements OnInit {
     this.editing.set(null);
     this.placement = 'home'; this.title = ''; this.storeId = ''; this.sortOrder = 0; this.startsAt = ''; this.endsAt = '';
     this.targetType = 'None'; this.target = ''; this.isActive = true; this.productSearch = ''; this.uploadFile = null;
-    this.imageUrl.set(null); this.pickedName.set(null); this.productResults.set([]);
+    this.imageUrl.set(null); this.animationUrl = null; this.animationColor = null; this.pickedName.set(null); this.productResults.set([]);
   }
 
   edit(a: Ad) {
@@ -335,7 +342,7 @@ export class AdsComponent implements OnInit {
     this.creating.set(true);
     this.placement = a.placement; this.title = a.title ?? ''; this.storeId = a.storeId ?? ''; this.sortOrder = a.sortOrder;
     this.startsAt = toLocal(a.startsAt); this.endsAt = toLocal(a.endsAt); this.targetType = a.targetType; this.target = a.target ?? '';
-    this.isActive = a.isActive; this.imageUrl.set(a.imageUrl); this.pickedName.set(null);
+    this.isActive = a.isActive; this.imageUrl.set(a.imageUrl); this.animationUrl = a.animationUrl ?? null; this.animationColor = a.animationColor ?? null; this.pickedName.set(null);
     this.error.set(null); this.notice.set(null);
   }
 
@@ -354,7 +361,7 @@ export class AdsComponent implements OnInit {
   toggle(a: Ad) {
     if (this.busy()) return;
     this.busy.set(true); this.error.set(null); this.notice.set(null);
-    const body = { placement: a.placement, imageUrl: a.imageUrl, title: a.title, targetType: a.targetType, target: a.target, storeId: a.storeId, startsAt: a.startsAt, endsAt: a.endsAt, isActive: !a.isActive, sortOrder: a.sortOrder };
+    const body = { placement: a.placement, imageUrl: a.imageUrl, animationUrl: a.animationUrl ?? null, animationColor: a.animationColor ?? null, title: a.title, targetType: a.targetType, target: a.target, storeId: a.storeId, startsAt: a.startsAt, endsAt: a.endsAt, isActive: !a.isActive, sortOrder: a.sortOrder };
     this.api.put<Ad>('/admin/ads/' + a.id, body).subscribe({
       next: () => { this.busy.set(false); this.notice.set(a.isActive ? 'Ad switched off.' : 'Ad switched on.'); this.load(); },
       error: e => { this.busy.set(false); this.error.set(e?.message ?? 'Could not change the ad.'); },

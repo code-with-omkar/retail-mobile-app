@@ -18,7 +18,9 @@ public sealed record AdResponse(
     int SortOrder,
     long Views,
     long Taps,
-    string Status);
+    string Status,
+    string? AnimationUrl = null,
+    string? AnimationColor = null);
 
 /// <summary>What an administrator sends to make or change an ad. Times are UTC.</summary>
 public sealed record SaveAdRequest(
@@ -31,10 +33,12 @@ public sealed record SaveAdRequest(
     DateTime? StartsAt = null,
     DateTime? EndsAt = null,
     bool IsActive = true,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    string? AnimationUrl = null,
+    string? AnimationColor = null);
 
 /// <summary>What the customer app needs to draw and open an ad.</summary>
-public sealed record AdPublic(Guid Id, string Placement, string? Title, string ImageUrl, string TargetType, string? Target);
+public sealed record AdPublic(Guid Id, string Placement, string? Title, string ImageUrl, string TargetType, string? Target, string? AnimationUrl = null, string? AnimationColor = null);
 
 public interface IAdStore
 {

@@ -287,6 +287,11 @@ public sealed class CampaignAdminService(
             return new(CampaignOperationStatus.InvalidRequest, Message: extras);
         }
 
+        if (AnimationFiles.Problem(request.CardAnimationUrl, request.CardAnimationColor) is { } animationProblem)
+        {
+            return new(CampaignOperationStatus.InvalidRequest, Message: animationProblem);
+        }
+
         var existing = await store.GetCampaignAsync(id, cancellationToken);
         if (existing is null)
         {
@@ -301,6 +306,13 @@ public sealed class CampaignAdminService(
         var image = string.IsNullOrWhiteSpace(request.ImageUrl) ? null : request.ImageUrl;
         var updated = await store.TrySetCardAsync(id, design, image, CardExtras.NormalizeRibbon(request.Ribbon), CardExtras.NormalizeAnimation(request.Animation),
             keepFestival: design == existing.CardDesign && image == existing.ImageUrl, cancellationToken) ?? existing;
+        if (request.CardAnimationUrl is not null)
+        {
+            var file = string.IsNullOrWhiteSpace(request.CardAnimationUrl) ? null : request.CardAnimationUrl.Trim();
+            var color = file is null || string.IsNullOrWhiteSpace(request.CardAnimationColor) ? null : request.CardAnimationColor.Trim().ToUpperInvariant();
+            updated = await store.SetCardAnimationAsync(id, file, color, cancellationToken) ?? updated;
+        }
+
         return new(CampaignOperationStatus.Succeeded, CampaignMapping.ToResponse(updated, await store.GetProductNamesAsync(updated.Products.Select(link => link.ProductId).ToArray(), cancellationToken)));
     }
 

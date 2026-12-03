@@ -1,11 +1,13 @@
 # Animations (Lottie)
 
-Built 1 and 2 December 2026: welcome screen and festival header first. Offer cards, offer pages and ads come later. Administrators only.
+Built 1 and 2 December 2026: welcome screen, festival header, offer cards, offer pages and ads. Administrators only.
 
 | Place | Where it is set | Design size | Plays |
 |---|---|---|---|
 | Welcome screen, festival | Portal, Festivals, tick the welcome screen | 1080 × 1920 (tall) | Once, 3 to 6 seconds |
 | Welcome screen, offer | Portal, Offers, tick the welcome screen | 1080 × 1920 | Once, 3 to 6 seconds |
+| Offer card (Home) and offer page | Portal, Offers, **Change card** | 1080 × 540 (2:1) | Loops; the title is written over it on Home |
+| Ad, in every place | Portal, Ads | 1080 × 360 (3:1) | Loops; the ad picture stays as the fallback |
 | Top of Home during a festival | Portal, Festivals | 1400 × 704 (about 2:1) | Loops for the festival's 30 seconds of motion, then stands still |
 
 The app shows the whole animation without cropping and paints the rest of the space the chosen colour (suggested from the file, changeable). Words are written by the app in English or Marathi, in dark or white to suit the colour.

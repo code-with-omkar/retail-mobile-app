@@ -12,6 +12,8 @@ public sealed class AdConfiguration : IEntityTypeConfiguration<Ad>
         builder.Property(ad => ad.Placement).HasMaxLength(20).IsRequired();
         builder.Property(ad => ad.Title).HasMaxLength(80);
         builder.Property(ad => ad.ImageUrl).HasMaxLength(200).IsRequired();
+        builder.Property(ad => ad.AnimationUrl).HasMaxLength(300);
+        builder.Property(ad => ad.AnimationColor).HasMaxLength(7);
         builder.Property(ad => ad.TargetType).HasMaxLength(10).IsRequired();
         builder.Property(ad => ad.Target).HasMaxLength(300);
         builder.Property(ad => ad.StartsAt).HasColumnType("datetime2");

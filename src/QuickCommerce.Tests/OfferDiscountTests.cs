@@ -574,6 +574,32 @@ public sealed class OfferDiscountTests
     }
 
     [Fact]
+    public async Task An_administrator_dresses_a_card_with_an_animation_and_it_reaches_the_app_until_it_is_removed()
+    {
+        var rig = Create();
+        var made = (await rig.Admin.CreateAsync(rig.Discount(20, stores: [rig.Harbor.Id]))).Value!;
+        var file = "/media/animations/abc123.json";
+
+        var refused = await rig.StaffOfHarbor.UpdateCardAsync(made.Id, new CampaignCardRequest(null, null, CardAnimationUrl: file));
+        var outside = await rig.Admin.UpdateCardAsync(made.Id, new CampaignCardRequest(null, null, CardAnimationUrl: "https://evil.example/a.json"));
+        var badColour = await rig.Admin.UpdateCardAsync(made.Id, new CampaignCardRequest(null, null, CardAnimationUrl: file, CardAnimationColor: "red"));
+        var set = await rig.Admin.UpdateCardAsync(made.Id, new CampaignCardRequest(null, null, CardAnimationUrl: file, CardAnimationColor: "#b71c1c"));
+
+        Assert.Equal(CampaignOperationStatus.Unauthorized, refused.Status);
+        Assert.Equal(CampaignOperationStatus.InvalidRequest, outside.Status);
+        Assert.Equal(CampaignOperationStatus.InvalidRequest, badColour.Status);
+        Assert.Equal((file, "#B71C1C"), (set.Value!.CardAnimationUrl, set.Value.CardAnimationColor));
+        var shown = (await rig.Data.GetActiveOffersAsync(rig.Harbor.Id, rig.Now)).Single(offer => offer.Id == made.Id);
+        Assert.Equal((file, "#B71C1C"), (shown.CardAnimationUrl, shown.CardAnimationColor));
+
+        // Changing only the design leaves the animation alone; an empty address removes it.
+        Assert.Equal(file, (await rig.Admin.UpdateCardAsync(made.Id, new CampaignCardRequest("diwali", null))).Value!.CardAnimationUrl);
+        var removed = await rig.Admin.UpdateCardAsync(made.Id, new CampaignCardRequest("diwali", null, CardAnimationUrl: ""));
+        Assert.Null(removed.Value!.CardAnimationUrl);
+        Assert.Null(removed.Value.CardAnimationColor);
+    }
+
+    [Fact]
     public async Task The_offer_list_shows_the_new_fields_to_the_people_who_may_see_them()
     {
         var rig = Create();

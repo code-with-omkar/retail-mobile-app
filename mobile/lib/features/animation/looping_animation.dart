@@ -7,10 +7,13 @@ import 'media_view.dart';
 /// An animation, picture or video from a festival, fetched and kept on the phone, shown whole inside its space. Until it arrives, and if it
 /// cannot be played, [fallback] shows.
 class LoopingAnimation extends ConsumerStatefulWidget {
-  const LoopingAnimation(this.url, {super.key, required this.playing, required this.fallback});
+  const LoopingAnimation(this.url, {super.key, required this.playing, required this.fallback, this.overlay});
   final String url;
   final bool playing;
   final Widget fallback;
+
+  /// Drawn over the media once it is showing (not over the fallback).
+  final Widget? overlay;
 
   @override
   ConsumerState<LoopingAnimation> createState() => _LoopingAnimationState();
@@ -43,6 +46,9 @@ class _LoopingAnimationState extends ConsumerState<LoopingAnimation> {
   @override
   Widget build(BuildContext context) {
     final media = _media;
-    return media == null ? widget.fallback : MediaPlayerView(media, widget.url, playing: widget.playing, fallback: widget.fallback);
+    if (media == null) return widget.fallback;
+    final player = MediaPlayerView(media, widget.url, playing: widget.playing, fallback: widget.fallback);
+    final overlay = widget.overlay;
+    return overlay == null ? player : Stack(fit: StackFit.expand, children: [player, overlay]);
   }
 }

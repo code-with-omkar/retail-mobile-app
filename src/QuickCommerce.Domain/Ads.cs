@@ -44,6 +44,10 @@ public sealed class Ad
 	/// <summary>An id for Product, Category and Offer; an https address for Url; empty for None.</summary>
 	public string? Target { get; set; }
 
+	/// <summary>An optional animation, picture or video that plays in the ad (the picture stays as its fallback), and the colour around it.</summary>
+	public string? AnimationUrl { get; set; }
+	public string? AnimationColor { get; set; }
+
 	/// <summary>Null means every store of the organisation.</summary>
 	public Guid? StoreId { get; set; }
 	public DateTime StartsAt { get; set; } = DateTime.UtcNow;

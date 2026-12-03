@@ -259,6 +259,27 @@ describe('CampaignsComponent', () => {
     expect(body.storeIds).toEqual([]);
   });
 
+  it('clicking + Add on a found product chooses it, and the row then says Added', () => {
+    const api = apiWith({ get: baseGet({ '/admin/campaigns/products?search=': [{ id: 'p1', name: 'Milk', price: 40 }] }) });
+    const { f, c } = open(Role.Admin, api);
+    c.searchProducts();
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    (el.querySelector('.pick button.chip') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(c.pickedProductList()).toEqual([{ id: 'p1', name: 'Milk' }]);
+    expect(el.querySelector('.added')?.textContent).toContain('Added');
+  });
+
+  it('the chosen products are the same list until the choice changes, so the page is not redrawn without end', () => {
+    const { c } = open(Role.Admin, apiWith({ get: baseGet() }));
+    c.addProduct({ id: 'p1', name: 'Milk' } as never);
+    const first = c.pickedProductList();
+    expect(c.pickedProductList()).toBe(first);
+    c.removeProduct('p1');
+    expect(c.pickedProductList()).toEqual([]);
+  });
+
   it('products can be searched, added and removed', () => {
     const api = apiWith({ get: baseGet({ '/admin/campaigns/products?search=mil': [{ id: 'p1', name: 'Milk', price: 40 }] }) });
     const { c } = open(Role.Admin, api);
@@ -303,7 +324,7 @@ describe('CampaignsComponent', () => {
     expect(c.editDesign).toBe('');
     c.editDesign = 'holi';
     c.saveCard();
-    expect(api.put).toHaveBeenLastCalledWith('/admin/campaigns/c1/card', { cardDesign: 'holi', imageUrl: '/media/o.jpg', ribbon: null, animation: null });
+    expect(api.put).toHaveBeenLastCalledWith('/admin/campaigns/c1/card', { cardDesign: 'holi', imageUrl: '/media/o.jpg', ribbon: null, animation: null, cardAnimationUrl: '', cardAnimationColor: null });
     expect(c.notice()).toBe('Card changed.');
     expect(c.editing()).toBeNull();
 
@@ -311,7 +332,7 @@ describe('CampaignsComponent', () => {
     c.editDesign = '';
     c.editKeepPicture = false;
     c.saveCard();
-    expect(api.put).toHaveBeenLastCalledWith('/admin/campaigns/c1/card', { cardDesign: null, imageUrl: null, ribbon: null, animation: null });
+    expect(api.put).toHaveBeenLastCalledWith('/admin/campaigns/c1/card', { cardDesign: null, imageUrl: null, ribbon: null, animation: null, cardAnimationUrl: '', cardAnimationColor: null });
   });
 
   it('a failed card change shows the error and keeps the editor open', () => {

@@ -29,6 +29,8 @@ interface Campaign {
   cardDesign?: string | null;
   ribbon?: string | null;
   animation?: string | null;
+  cardAnimationUrl?: string | null;
+  cardAnimationColor?: string | null;
   titleEn: string;
   bodyEn: string;
   titleMr?: string | null;
@@ -91,6 +93,7 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
               <app-offer-card *ngIf="editDesign" [designKey]="editDesign" [title]="c.titleEn" [imageUrl]="editKeepPicture && c.imageUrl ? img(c.imageUrl) : null" [endsAt]="c.endsAt || null"></app-offer-card>
               <label>Ribbon <input [(ngModel)]="editRibbon" name="editRibbon" maxlength="20" /></label>
               <label>Animation <select [(ngModel)]="editAnimation" name="editAnimation"><option value="">None</option><option *ngFor="let a of animations" [value]="a.key">{{ a.name }}</option></select></label>
+              <app-animation-field label="Card animation, picture or video (optional)" hint="Lottie (.json, .lottie), GIF, WebP, PNG, JPEG or MP4, 1080 × 540 (2:1). Shown on the offer card and the offer page; the card above shows if it cannot play." shape="2 / 1" [(url)]="editCardUrl" [(color)]="editCardColor"></app-animation-field>
               <button class="act" [disabled]="busy()" (click)="saveCard()">Save card</button> <button class="act" [disabled]="busy()" (click)="editing.set(null)">Close</button>
           </div>
         </app-side-panel>
@@ -99,63 +102,101 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
       <app-side-panel [wide]="true" [open]="creating()" [title]="'New offer'" (closed)="creating.set(false)">
         <p class="error" role="alert" *ngIf="error()">{{ error() }}</p>
         <div class="with-preview">
-        <form class="card" (ngSubmit)="create()" #f="ngForm">
-          <h3>New offer</h3>
-          <label>Title (English)<input name="titleEn" [(ngModel)]="titleEn" maxlength="160" required /></label>
-          <label class="check"><input type="checkbox" name="notify" [(ngModel)]="notify" /> Send a notification to customers (switch off for a discount that just runs quietly)</label>
-          <label>Message (English)<textarea name="bodyEn" [(ngModel)]="bodyEn" maxlength="500" rows="3" [required]="notify"></textarea></label>
-          <label>Title (Marathi, optional)<input name="titleMr" [(ngModel)]="titleMr" maxlength="160" /></label>
-          <label>Message (Marathi, optional)<textarea name="bodyMr" [(ngModel)]="bodyMr" maxlength="500" rows="3"></textarea></label>
-          <fieldset class="stores" *ngIf="isAdmin()">
-            <legend>Stores (none ticked means every store)</legend>
-            <label class="check" *ngFor="let s of stores()"><input type="checkbox" [checked]="picked().has(s.id)" (change)="toggle(s.id)" /> {{ s.name }}</label>
-          </fieldset>
-          <p class="muted-card" *ngIf="!isAdmin()">This offer is for your store and goes to customers who have ordered from it or shopped there.</p>
-          <fieldset class="stores designs theme" *ngIf="festivals().length">
-            <legend>Festival theme (optional)</legend>
-            <label>Festival<select name="festivalId" [ngModel]="festivalId()" (ngModelChange)="chooseFestival($event)"><option value="">No festival</option><option *ngFor="let f of festivals()" [value]="f.id">{{ f.nameEnglish }} ({{ f.startDate | date:'d MMM' }} to {{ f.endDate | date:'d MMM' }})</option></select></label>
-            <ng-container *ngIf="festival() as f">
-              <p class="muted-card">The offer wears this festival's look. Its dates must be inside {{ f.startDate | date:'d MMM y' }} to {{ f.endDate | date:'d MMM y' }}. Leave "Send at" empty to start now, or with the festival if it has not begun.</p>
-              <p class="error" role="alert" *ngIf="outsideFestival() as outside">{{ outside }}</p>
-              <app-festival-preview [compact]="true" [form]="f" [imageUrl]="f.imageUrl ? img(f.imageUrl) : null"></app-festival-preview>
-            </ng-container>
-          </fieldset>
-          <fieldset class="stores designs" *ngIf="isAdmin() && !festivalId()">
-            <legend>Card design (optional): how this offer looks on the customers' home screen</legend>
-            <div class="design-grid" role="radiogroup" aria-label="Card design">
-              <button type="button" class="design-tile" role="radio" [attr.aria-checked]="!cardDesign" [class.on]="!cardDesign" (click)="cardDesign = ''"><span class="swatch plain"></span>Plain</button>
-              <button type="button" class="design-tile" role="radio" *ngFor="let d of designs" [attr.aria-checked]="cardDesign === d.key" [class.on]="cardDesign === d.key" (click)="cardDesign = d.key"><span class="swatch" [style.background]="d.bg"></span>{{ d.name }}</button>
-            </div>
-            <p class="muted-card">A festival design draws the festival's colours, its English and Marathi name, your offer title as the line, a countdown to the end of the discount and a button. Pick Plain for the usual banner.</p>
-          </fieldset>
-          <fieldset class="stores">
-            <legend>Card picture (optional, shown on the home screen and when the offer is opened). With a card design it replaces the built-in artwork; the best size is 700 × 352 px (2:1), JPEG, PNG or WebP up to 2 MB.</legend>
-            <app-file-upload label="" [previewUrl]="imageUrl() && !cardDesign ? img(imageUrl()) : null" [busy]="busy()" (fileSelected)="takeImage($event)" (removed)="imageUrl.set(null)"></app-file-upload>
-            <app-offer-card *ngIf="cardDesign" [designKey]="cardDesign" [title]="titleEn || null" [imageUrl]="imageUrl() ? img(imageUrl()) : null" [endsAt]="endsAt ? endsAtIso() : null"></app-offer-card>
-          </fieldset>
-          <fieldset class="stores">
-            <legend>Discount (optional): percent off chosen products, in every size</legend>
-            <div class="fee-row"><input type="number" min="0" max="90" step="1" name="discountPercent" [(ngModel)]="discountPercent" placeholder="% off (1 to 90)" /><span>% off</span><label>Ends at<input type="datetime-local" name="endsAt" [(ngModel)]="endsAt" [min]="earliest()" [max]="latest()" /></label></div>
-            <div class="fee-row"><input name="productSearch" [(ngModel)]="productSearch" placeholder="Search products by name" (keyup.enter)="searchProducts()" /><button type="button" class="act" [disabled]="busy()" (click)="searchProducts()">Search</button></div>
-            <div class="chips"><button type="button" class="chip" *ngFor="let p of productResults()" (click)="addProduct(p)">+ {{ p.name }} ({{ rupees(p.price * 100) }})</button></div>
-            <div class="chips"><span class="chip on" *ngFor="let p of pickedProductList()">{{ p.name }} <button type="button" class="x" (click)="removeProduct(p.id)">×</button></span></div>
+        <form class="offer-form" id="offerForm" (ngSubmit)="create()" #f="ngForm">
+          <section class="step">
+            <header><span class="n">1</span><div><h3>The offer</h3><p>What customers read.</p></div></header>
+            <label>Title (English)<input name="titleEn" [(ngModel)]="titleEn" maxlength="160" required placeholder="e.g. Diwali sweets sale" /></label>
+            <label class="check"><input type="checkbox" name="notify" [(ngModel)]="notify" /> Send a notification to customers (switch off for a discount that just runs quietly)</label>
+            <label>Message (English)<textarea name="bodyEn" [(ngModel)]="bodyEn" maxlength="500" rows="3" [required]="notify" placeholder="A short line customers will see"></textarea></label>
+            <details class="more">
+              <summary>Marathi text (optional)</summary>
+              <label>Title (Marathi, optional)<input name="titleMr" [(ngModel)]="titleMr" maxlength="160" /></label>
+              <label>Message (Marathi, optional)<textarea name="bodyMr" [(ngModel)]="bodyMr" maxlength="500" rows="3"></textarea></label>
+            </details>
+          </section>
+
+          <section class="step">
+            <header><span class="n">2</span><div><h3>Who gets it</h3><p>Stores, and a festival look if it fits.</p></div></header>
+            <fieldset class="group" *ngIf="isAdmin()">
+              <legend>Stores</legend>
+              <p class="muted-card"><strong>{{ picked().size ? picked().size + ' of ' + stores().length + ' stores chosen' : 'Every store' }}</strong>. Choose none to send to every store.</p>
+              <div class="chips" *ngIf="picked().size"><span class="chip on" *ngFor="let s of pickedStoreList()">{{ s.name }} <button type="button" class="x" aria-label="Remove" (click)="toggle(s.id)">×</button></span></div>
+              <div class="find"><input type="search" name="storeSearch" [ngModel]="storeSearch()" (ngModelChange)="storeSearch.set($event)" placeholder="Search a store" /><button type="button" class="act" (click)="pickShownStores()">Choose all shown</button><button type="button" class="act ghost" [disabled]="!picked().size" (click)="picked.set(emptySet())">Clear</button></div>
+              <div class="pick-list">
+                <label class="pick" *ngFor="let s of shownStores()"><input type="checkbox" [checked]="picked().has(s.id)" (change)="toggle(s.id)" /><span>{{ s.name }}</span></label>
+                <p class="muted-card" *ngIf="!shownStores().length">No store matches.</p>
+              </div>
+            </fieldset>
+            <p class="muted-card" *ngIf="!isAdmin()">This offer is for your store and goes to customers who have ordered from it or shopped there.</p>
+            <fieldset class="group" *ngIf="festivals().length">
+              <legend>Festival theme (optional)</legend>
+              <label>Festival<select name="festivalId" [ngModel]="festivalId()" (ngModelChange)="chooseFestival($event)"><option value="">No festival</option><option *ngFor="let f of festivals()" [value]="f.id">{{ f.nameEnglish }} ({{ f.startDate | date:'d MMM' }} to {{ f.endDate | date:'d MMM' }})</option></select></label>
+              <ng-container *ngIf="festival() as f">
+                <p class="muted-card">The offer wears this festival's look. Its dates must be inside {{ f.startDate | date:'d MMM y' }} to {{ f.endDate | date:'d MMM y' }}. Leave "Send at" empty to start now, or with the festival if it has not begun.</p>
+                <p class="error" role="alert" *ngIf="outsideFestival() as outside">{{ outside }}</p>
+                <app-festival-preview [compact]="true" [form]="f" [imageUrl]="f.imageUrl ? img(f.imageUrl) : null"></app-festival-preview>
+              </ng-container>
+            </fieldset>
+          </section>
+
+          <section class="step">
+            <header><span class="n">3</span><div><h3>How it looks</h3><p>The card on the customers' home screen.</p></div></header>
+            <fieldset class="group" *ngIf="isAdmin() && !festivalId()">
+              <legend>Card design (optional)</legend>
+              <div class="design-grid" role="radiogroup" aria-label="Card design">
+                <button type="button" class="design-tile" role="radio" [attr.aria-checked]="!cardDesign" [class.on]="!cardDesign" (click)="cardDesign = ''"><span class="swatch plain"></span>Plain</button>
+                <button type="button" class="design-tile" role="radio" *ngFor="let d of designs" [attr.aria-checked]="cardDesign === d.key" [class.on]="cardDesign === d.key" (click)="cardDesign = d.key"><span class="swatch" [style.background]="d.bg"></span>{{ d.name }}</button>
+              </div>
+              <p class="muted-card">A festival design draws the festival's colours, its English and Marathi name, your offer title as the line, a countdown to the end of the discount and a button. Pick Plain for the usual banner.</p>
+            </fieldset>
+            <fieldset class="group">
+              <legend>Card picture (optional)</legend>
+              <p class="muted-card">Shown on the home screen and when the offer is opened. With a card design it replaces the built-in artwork. Best size 700 × 352 px (2:1), JPEG, PNG or WebP, up to 2 MB.</p>
+              <app-file-upload label="" [previewUrl]="imageUrl() && !cardDesign ? img(imageUrl()) : null" [busy]="busy()" (fileSelected)="takeImage($event)" (removed)="imageUrl.set(null)"></app-file-upload>
+              <app-offer-card *ngIf="cardDesign" [designKey]="cardDesign" [title]="titleEn || null" [imageUrl]="imageUrl() ? img(imageUrl()) : null" [endsAt]="endsAt ? endsAtIso() : null"></app-offer-card>
+            </fieldset>
+            <fieldset class="group" *ngIf="isAdmin()">
+              <legend>Ribbon and animation (optional)</legend>
+              <div class="two"><label>Ribbon (up to 20 characters)<input name="ribbon" [(ngModel)]="ribbon" maxlength="20" placeholder="e.g. HOT DEAL" /></label><label>Animation when the offer is opened<select name="animation" [(ngModel)]="animation"><option value="">None</option><option *ngFor="let a of animations" [value]="a.key">{{ a.name }}</option></select></label></div>
+            </fieldset>
+          </section>
+
+          <section class="step">
+            <header><span class="n">4</span><div><h3>Discount</h3><p>Optional. Percent off chosen products, in every size.</p></div></header>
+            <div class="two"><label>% off (1 to 90)<input type="number" min="0" max="90" step="1" name="discountPercent" [(ngModel)]="discountPercent" placeholder="e.g. 20" /></label><label>Ends at<input type="datetime-local" name="endsAt" [(ngModel)]="endsAt" [min]="earliest()" [max]="latest()" /></label></div>
+            <fieldset class="group">
+              <legend>Products on discount</legend>
+              <div class="find"><input type="search" name="productSearch" [(ngModel)]="productSearch" placeholder="Type a product name to search" (ngModelChange)="searchLater()" (keyup.enter)="searchProducts()" (focus)="firstProducts()" /><button type="button" class="act" [disabled]="busy()" (click)="searchProducts()">Search</button></div>
+              <div class="pick-list tall" *ngIf="productResults().length || searched()">
+                <div class="pick" *ngFor="let p of productResults(); trackBy: trackId"><span class="grow">{{ p.name }}<small>{{ rupees(p.price * 100) }}</small></span><button type="button" class="chip" *ngIf="!pickedProducts().has(p.id)" (click)="addProduct(p)">+ Add</button><span class="added" *ngIf="pickedProducts().has(p.id)">Added ✓</span></div>
+                <p class="muted-card" *ngIf="!productResults().length">No product matches.</p>
+              </div>
+              <p class="error" role="alert" *ngIf="error()">{{ error() }}</p>
+              <p class="warn" *ngIf="pickedProducts().size && !discountPercent">Enter the % off above, or these products are left out of the offer.</p>
+              <p class="muted-card"><strong>{{ pickedProducts().size }} chosen</strong><span *ngIf="!pickedProducts().size"> (none yet)</span></p>
+              <div class="chips"><span class="chip on" *ngFor="let p of pickedProductList(); trackBy: trackId">{{ p.name }} <button type="button" class="x" aria-label="Remove" (click)="removeProduct(p.id)">×</button></span></div>
+            </fieldset>
             <p class="muted-card">The discount is on from the start time until the end time. Where two offers cover a product, the bigger discount is used (they do not add up).</p>
-          </fieldset>
-          <fieldset class="stores designs" *ngIf="isAdmin()">
-            <legend>Ribbon and animation (optional)</legend>
-            <div class="fee-row"><label>Ribbon (up to 20 characters)<input name="ribbon" [(ngModel)]="ribbon" maxlength="20" placeholder="e.g. HOT DEAL" /></label><label>Animation when the offer is opened<select name="animation" [(ngModel)]="animation"><option value="">None</option><option *ngFor="let a of animations" [value]="a.key">{{ a.name }}</option></select></label></div>
-          </fieldset>
-          <label class="check" *ngIf="isAdmin()"><input type="checkbox" name="showOnWelcome" [(ngModel)]="showOnWelcome" /> Show on the welcome screen when the app opens (once a day; needs a discount or a picture)</label>
-          <app-animation-field *ngIf="isAdmin() && showOnWelcome" label="Welcome animation or picture (optional)" hint="Lottie (.json, .lottie), GIF, WebP, PNG, JPEG or MP4. Tall: 1080 × 1920. Leave the bottom quarter clear for the words and button." shape="9 / 16" [tall]="true" [(url)]="welcomeAnimationUrl" [(color)]="welcomeAnimationColor"></app-animation-field>
-          <label class="check"><input type="checkbox" name="showOnLoad" [(ngModel)]="showOnLoad" /> Also show this offer as a pop-up when customers open the app<span *ngIf="fee() && fee()!.loadPaise > 0"> (extra {{ rupees(fee()!.loadPaise) }})</span></label>
-          <label>Send at (leave empty to send now)<input type="datetime-local" name="startsAt" [(ngModel)]="startsAt" [min]="earliest()" [max]="latest()" /></label>
-          <p class="muted-card" *ngIf="totalFee() > 0">Publishing fee: <strong>{{ rupees(totalFee()) }}</strong>. You pay online first, then the offer goes live at its start time. Cancel before it is sent and the fee is refunded.</p>
-          <p class="error" *ngIf="totalFee() > 0 && !fee()!.paymentsAvailable">Online payment is not available right now, so offers with a fee cannot be published yet.</p>
-          <p *ngIf="error()" class="error">{{ error() }}</p>
-          <p *ngIf="notice()" class="notice">{{ notice() }}</p>
-          <button class="primary" type="submit" [disabled]="busy() || f.invalid || !!outsideFestival() || (totalFee() > 0 && !fee()!.paymentsAvailable)">{{ busy() ? 'Saving…' : (totalFee() > 0 ? 'Create and pay ' + rupees(totalFee()) : 'Create offer') }}</button>
+          </section>
+
+          <section class="step">
+            <header><span class="n">5</span><div><h3>When and where it shows</h3><p>Start time and the pop-ups.</p></div></header>
+            <label>Send at (leave empty to send now)<input type="datetime-local" name="startsAt" [(ngModel)]="startsAt" [min]="earliest()" [max]="latest()" /></label>
+            <label class="check"><input type="checkbox" name="showOnLoad" [(ngModel)]="showOnLoad" /> Also show this offer as a pop-up when customers open the app<span *ngIf="fee() && fee()!.loadPaise > 0"> (extra {{ rupees(fee()!.loadPaise) }})</span></label>
+            <label class="check" *ngIf="isAdmin()"><input type="checkbox" name="showOnWelcome" [(ngModel)]="showOnWelcome" /> Show on the welcome screen when the app opens (once a day; needs a discount or a picture)</label>
+            <app-animation-field *ngIf="isAdmin() && showOnWelcome" label="Welcome animation or picture (optional)" hint="Lottie (.json, .lottie), GIF, WebP, PNG, JPEG or MP4. Tall: 1080 × 1920. Leave the bottom quarter clear for the words and button." shape="9 / 16" [tall]="true" [(url)]="welcomeAnimationUrl" [(color)]="welcomeAnimationColor"></app-animation-field>
+          </section>
+
         </form>
-          <app-phone-preview [offer]="{ titleEn: titleEn, titleMr: titleMr, bodyEn: bodyEn, bodyMr: bodyMr, discountPercent: +(discountPercent || 0), design: festival()?.motif ?? cardDesign, imageUrl: imageUrl() ? img(imageUrl()) : null, endsAt: endsAt ? endsAtIso() : null, popup: showOnLoad, ribbon: ribbon, animation: animation }"></app-phone-preview>
+          <app-phone-preview [offer]="previewOffer()"></app-phone-preview>
+        </div>
+        <div panelActions class="foot">
+          <div class="foot-text">
+            <p class="muted-card" *ngIf="totalFee() > 0">Publishing fee: <strong>{{ rupees(totalFee()) }}</strong>. You pay online first, then the offer goes live at its start time. Cancel before it is sent and the fee is refunded.</p>
+            <p class="error" *ngIf="totalFee() > 0 && !fee()!.paymentsAvailable">Online payment is not available right now, so offers with a fee cannot be published yet.</p>
+            <p *ngIf="notice()" class="notice">{{ notice() }}</p>
+          </div>
+          <button class="primary" type="submit" form="offerForm" [disabled]="busy() || f.invalid || !!outsideFestival() || (totalFee() > 0 && !fee()!.paymentsAvailable)">{{ busy() ? 'Saving…' : (totalFee() > 0 ? 'Create and pay ' + rupees(totalFee()) : 'Create offer') }}</button>
         </div>
       </app-side-panel>
       <app-side-panel [wide]="true" [open]="feesOpen()" title="Offer fees" (closed)="feesOpen.set(false)">
@@ -254,6 +295,38 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
     .chip{border:1px solid rgba(20,17,24,.25);border-radius:999px;padding:4px 10px;font:700 11px 'Plus Jakarta Sans',sans-serif;background:#fff;color:#141118;cursor:pointer}
     .chip.on{background:#FFD400;cursor:default}
     .chip .x{border:0;background:transparent;font-weight:900;cursor:pointer}
+
+    .offer-form{display:grid;gap:14px;min-width:0}
+    .step{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:16px;display:grid;gap:12px;min-width:0}
+    .step>header{display:flex;gap:12px;align-items:center}
+    .step>header h3{margin:0;font:800 15px 'Plus Jakarta Sans',sans-serif;color:var(--ink)}
+    .step>header p{margin:2px 0 0;font-size:12px;color:var(--muted)}
+    .step .n{flex:none;width:28px;height:28px;border-radius:50%;background:#FFD400;color:#141118;display:grid;place-items:center;font:800 13px 'Plus Jakarta Sans',sans-serif}
+    .step label{color:var(--ink)}
+    .step select{border:1px solid rgba(20,17,24,.2);border-radius:12px;padding:10px 12px;font:inherit;background:#fff;color:#141118;min-width:0}
+    .step input[type=checkbox]{width:18px;height:18px;padding:0;flex:none}
+    .group{border:1px solid rgba(20,17,24,.15);border-radius:14px;background:#fff;padding:12px 14px;display:grid;gap:10px;min-width:0;margin:0}
+    .group legend{font-size:12px;font-weight:800;padding:0 6px;color:var(--ink)}
+    .storelist{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px 14px;max-height:190px;overflow:auto}
+    .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+    .find{display:flex;gap:8px}.find input{flex:1;min-width:0}
+    .more{border:1px dashed var(--line);border-radius:12px;padding:8px 12px;display:grid;gap:10px}
+    .more>summary{cursor:pointer;font-weight:800;font-size:12px;color:var(--ink)}
+    .more[open]>summary{margin-bottom:8px}
+    .foot{display:flex;align-items:center;gap:14px;width:100%;justify-content:flex-end}
+    .foot-text{flex:1;min-width:0}
+    .foot-text p{margin:0}
+    .step .muted-card{color:var(--muted)}
+    .pick-list{border:1px solid var(--line);border-radius:12px;max-height:230px;overflow:auto;background:#fff}
+    .pick-list.tall{max-height:300px}
+    .pick{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid var(--line);font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
+    .pick:first-child{border-top:0}
+    .pick .grow{flex:1;display:block}
+    .pick small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+    .pick input[type=checkbox]{margin:0}
+    .warn{margin:0;font-size:12px;font-weight:700;color:#8A4B00}
+    .added{font-size:11px;font-weight:800;color:#0B7A3E}
+    .pick-list .muted-card{padding:10px 12px}
   `],
 })
 export class CampaignsComponent implements OnInit {
@@ -420,11 +493,38 @@ export class CampaignsComponent implements OnInit {
     return mine ? mine.feePaise + (this.showOnLoad && mine.feePaise >= 0 && !this.isAdmin() ? mine.loadPaise : 0) : 0;
   }
 
-  pickedProductList() { return [...this.pickedProducts()].map(([id, name]) => ({ id, name })); }
+  private lastPreview: { key: string; value: any } = { key: '', value: null };
+  /** The preview is handed the same object until something it shows changes, so it is not rebuilt on every screen check. */
+  previewOffer() {
+    const value = { titleEn: this.titleEn, titleMr: this.titleMr, bodyEn: this.bodyEn, bodyMr: this.bodyMr, discountPercent: +(this.discountPercent || 0), design: this.festival()?.motif ?? this.cardDesign, imageUrl: this.imageUrl() ? this.img(this.imageUrl()) : null, endsAt: this.endsAt && !Number.isNaN(new Date(this.endsAt).getTime()) ? this.endsAtIso() : null, popup: this.showOnLoad, ribbon: this.ribbon, animation: this.animation };
+    const key = JSON.stringify(value);
+    if (key !== this.lastPreview.key) this.lastPreview = { key, value };
+    return this.lastPreview.value;
+  }
+  readonly storeSearch = signal('');
+  readonly searched = signal(false);
+  trackId = (_: number, p: { id: string }) => p.id;
+  emptySet() { return new Set<string>(); }
+  readonly shownStores = computed(() => {
+    const text = this.storeSearch().trim().toLowerCase();
+    return this.stores().filter(s => !text || s.name.toLowerCase().includes(text)).sort((x, y) => x.name.localeCompare(y.name));
+  });
+  private readonly pickedStoresList = computed(() => this.stores().filter(s => this.picked().has(s.id)));
+  pickedStoreList() { return this.pickedStoresList(); }
+  pickShownStores() { const next = new Set(this.picked()); this.shownStores().forEach(s => next.add(s.id)); this.picked.set(next); }
+  private searchTimer?: ReturnType<typeof setTimeout>;
+  /** Searches a moment after the person stops typing. */
+  searchLater() { clearTimeout(this.searchTimer); this.searchTimer = setTimeout(() => this.searchProducts(), 350); }
+  /** The first time the box is used, some products are shown so there is something to choose from. */
+  firstProducts() { if (!this.searched() && !this.productResults().length) this.searchProducts(); }
+
+  /** Kept until the choice changes: a new list on every screen check would redraw the chips, which asks for another check, without end. */
+  private readonly pickedList = computed(() => [...this.pickedProducts()].map(([id, name]) => ({ id, name })));
+  pickedProductList() { return this.pickedList(); }
 
   searchProducts() {
     this.api.get<ProductChoice[]>('/admin/campaigns/products?search=' + encodeURIComponent(this.productSearch.trim())).subscribe({
-      next: r => this.productResults.set(r.data ?? []),
+      next: r => { this.productResults.set(r.data ?? []); this.searched.set(true); },
       error: e => this.error.set(e?.message ?? 'Could not search products.'),
     });
   }
@@ -473,6 +573,8 @@ export class CampaignsComponent implements OnInit {
   editKeepPicture = true;
   editRibbon = '';
   editAnimation = '';
+  editCardUrl: string | null = null;
+  editCardColor: string | null = null;
 
   startEdit(c: Campaign) {
     this.editing.set(c);
@@ -480,13 +582,15 @@ export class CampaignsComponent implements OnInit {
     this.editKeepPicture = true;
     this.editRibbon = c.ribbon ?? '';
     this.editAnimation = c.animation ?? '';
+    this.editCardUrl = c.cardAnimationUrl ?? null;
+    this.editCardColor = c.cardAnimationColor ?? null;
   }
 
   saveCard() {
     const c = this.editing();
     if (!c || this.busy()) return;
     this.busy.set(true); this.error.set(null); this.notice.set(null);
-    const body = { cardDesign: this.editDesign || null, imageUrl: this.editKeepPicture ? (c.imageUrl ?? null) : null, ribbon: this.editRibbon.trim() || null, animation: this.editAnimation || null };
+    const body = { cardDesign: this.editDesign || null, imageUrl: this.editKeepPicture ? (c.imageUrl ?? null) : null, ribbon: this.editRibbon.trim() || null, animation: this.editAnimation || null, cardAnimationUrl: this.editCardUrl ?? '', cardAnimationColor: this.editCardColor };
     this.api.put<Campaign>('/admin/campaigns/' + c.id + '/card', body).subscribe({
       next: () => { this.busy.set(false); this.editing.set(null); this.notice.set('Card changed.'); this.load(); },
       error: e => { this.busy.set(false); this.error.set(e?.message ?? 'Could not change the card.'); },

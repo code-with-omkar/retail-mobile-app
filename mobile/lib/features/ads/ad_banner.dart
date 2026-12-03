@@ -9,6 +9,7 @@ import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/ads_repository.dart';
+import '../animation/media_slot.dart';
 
 /// The ads running now at one place, for the store being shopped in. Any failure just means no ad.
 final adsProvider = FutureProvider.autoDispose.family<List<AppAd>, String>((
@@ -158,14 +159,23 @@ class _AdBannerState extends ConsumerState<AdBanner> {
   }
 }
 
-class _AdCard extends StatelessWidget {
+class _AdCard extends ConsumerWidget {
   const _AdCard(this.ad, {required this.onTap});
   final AppAd ad;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.pal;
+    final picture = CachedNetworkImage(
+      imageUrl: ad.imageUrl,
+      fit: BoxFit.cover,
+      placeholder: (_, _) => ColoredBox(color: p.card),
+      errorWidget: (_, _, _) => ColoredBox(
+        color: p.card,
+        child: Icon(LucideIcons.megaphone, color: p.mutedOnCard),
+      ),
+    );
     return Semantics(
       button: ad.target != AdTarget.none,
       label: '${context.tr('Ad')}: ${ad.title ?? ''}'.trim(),
@@ -179,15 +189,7 @@ class _AdCard extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                CachedNetworkImage(
-                  imageUrl: ad.imageUrl,
-                  fit: BoxFit.cover,
-                  placeholder: (_, _) => ColoredBox(color: p.card),
-                  errorWidget: (_, _, _) => ColoredBox(
-                    color: p.card,
-                    child: Icon(LucideIcons.megaphone, color: p.mutedOnCard),
-                  ),
-                ),
+                ad.animation == null ? picture : MediaSlot(ad.animation!, fallback: picture),
                 if (ad.title != null)
                   Positioned(
                     left: 0,

@@ -28,6 +28,11 @@ public static class AdRules
             return "Upload a picture for the ad first.";
         }
 
+        if (AnimationFiles.Problem(request.AnimationUrl, request.AnimationColor) is { } animation)
+        {
+            return animation + ".";
+        }
+
         if (!AdTargets.All.Contains(request.TargetType))
         {
             return "Choose what a tap on the ad opens.";

@@ -771,6 +771,10 @@ public sealed class Campaign
 	/// <summary>A Lottie animation for this offer's welcome screen, and the colour painted around it.</summary>
 	public string? WelcomeAnimationUrl { get; set; }
 	public string? WelcomeAnimationColor { get; set; }
+
+	/// <summary>An animation, picture or video for the offer card and the offer page, and the colour around it. Only an administrator sets it.</summary>
+	public string? CardAnimationUrl { get; set; }
+	public string? CardAnimationColor { get; set; }
 }
 
 /// <summary>The latest known position of the partner delivering an order. One row per order, replaced on every update and erased when the delivery ends. No route is kept.</summary>

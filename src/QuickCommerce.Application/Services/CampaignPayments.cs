@@ -32,7 +32,9 @@ public static class CampaignMapping
         campaign.Animation,
         campaign.FestivalId,
         campaign.Festival?.NameEnglish,
-        campaign.ShowOnWelcome);
+        campaign.ShowOnWelcome,
+        campaign.CardAnimationUrl,
+        campaign.CardAnimationColor);
 
     public static string StatusOf(Campaign campaign) =>
         !campaign.IsActive ? CampaignStatuses.Cancelled

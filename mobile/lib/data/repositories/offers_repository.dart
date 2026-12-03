@@ -25,7 +25,7 @@ class Offer {
     this.productIds = const [],
     this.stores = const [],
     this.cardDesign, this.ribbon, this.animation, this.festival,
-    this.showOnWelcome = false, this.source, this.imageBase, this.welcomeAnimation,
+    this.showOnWelcome = false, this.source, this.imageBase, this.welcomeAnimation, this.cardAnimation,
   });
 
   final String id, title;
@@ -61,6 +61,9 @@ class Offer {
 
   /// A Lottie animation for this offer's welcome screen.
   final FestivalAnimationFile? welcomeAnimation;
+
+  /// An animation, picture or video for the offer card and the offer page.
+  final FestivalAnimationFile? cardAnimation;
 
   /// A few words across the corner of its card.
   final String? ribbon;
@@ -109,6 +112,7 @@ Offer offerFromJson(Map<String, dynamic> j, {String? imageBase}) {
     showOnLoad: j['showOnLoad'] == true,
     showOnWelcome: j['showOnWelcome'] == true,
     welcomeAnimation: FestivalAnimationFile.read(j, 'welcome', imageBase: imageBase),
+    cardAnimation: FestivalAnimationFile.read(j, 'card', imageBase: imageBase),
     source: j,
     imageBase: imageBase,
     running: j['running'] != false,
