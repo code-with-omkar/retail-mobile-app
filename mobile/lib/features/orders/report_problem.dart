@@ -25,7 +25,7 @@ String issueKindName(BuildContext context, String kind) => switch (kind) {
       _ => context.tr('Poor quality'),
     };
 
-/// On a delivered order: "Report a problem" while there is time, then what the store decided.
+/// On a delivered order: a quiet "Report a problem" link while there is time, then what the store decided.
 class OrderIssueSection extends ConsumerWidget {
   const OrderIssueSection(this.order, {super.key});
   final Order order;
@@ -37,24 +37,27 @@ class OrderIssueSection extends ConsumerWidget {
     if (issue == null || (issue.report == null && issue.reportUntil == null)) return const SizedBox.shrink();
     final p = context.pal;
     final report = issue.report;
+    if (report == null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextButton(
+              onPressed: () async {
+                await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ReportProblemScreen(order)));
+                ref.invalidate(orderIssueProvider(order.id));
+              },
+              child: Text(context.tr('Report a problem'), style: TextStyle(color: p.mutedOnGround, fontSize: 13, fontWeight: FontWeight.w600, decoration: TextDecoration.underline, decorationColor: p.mutedOnGround)),
+            ),
+            Text(context.tr('You can report it within 48 hours of delivery.'), textAlign: TextAlign.center, style: TextStyle(color: p.mutedOnGround, fontSize: 11)),
+          ]),
+        ),
+      );
+    }
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(top: 12),
       child: Surface(
-        child: report == null
-            ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(context.tr('Something wrong with this order?'), style: TextStyle(color: p.onCard, fontWeight: FontWeight.w900, fontSize: 15)),
-                const SizedBox(height: 4),
-                Text(context.tr('You can report it within 48 hours of delivery.'), style: TextStyle(color: p.mutedOnCard, fontSize: 12)),
-                const SizedBox(height: 10),
-                PillButton(
-                  context.tr('Report a problem'),
-                  onPressed: () async {
-                    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ReportProblemScreen(order)));
-                    ref.invalidate(orderIssueProvider(order.id));
-                  },
-                ),
-              ])
-            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(
                   switch (report.status) {
                     'Approved' => context.tr('Your report was accepted'),

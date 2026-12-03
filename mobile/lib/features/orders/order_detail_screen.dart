@@ -348,7 +348,6 @@ class _DetailState extends ConsumerState<_Detail> {
               ),
               const SizedBox(height: 12),
             ],
-            OrderIssueSection(order),
             if (order.stage == OrderStage.cancelled ||
                 order.stage == OrderStage.rejected) ...[
               Surface(
@@ -857,6 +856,8 @@ class _DetailState extends ConsumerState<_Detail> {
               height: 60,
               onPressed: _reordering ? null : _reorder,
             ),
+            // Last on the page and quiet: most orders have nothing wrong.
+            OrderIssueSection(order),
           ],
         ),
       ),
