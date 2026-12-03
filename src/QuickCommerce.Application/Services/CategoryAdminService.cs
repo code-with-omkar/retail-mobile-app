@@ -10,8 +10,10 @@ public static class CategoryRules
     public const int MaxNameLength = 60;
 
     /// <summary>Null when the change is fine, otherwise what is wrong. [id] is null for a new category.</summary>
-    public static (CatalogAdminStatus Status, string Message)? Check(IReadOnlyList<Category> all, Guid? id, string name, Guid? parentId)
+    public static (CatalogAdminStatus Status, string Message)? Check(IReadOnlyList<Category> all, Guid? id, string name, Guid? parentId, Guid? owner = null)
     {
+        // What the owner can see: the shared categories, plus its own when it is a store.
+        var visible = all.Where(category => category.StoreId is null || category.StoreId == owner).ToArray();
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > MaxNameLength)
         {
             return (CatalogAdminStatus.Invalid, $"Name is required and at most {MaxNameLength} characters.");
@@ -24,7 +26,7 @@ public static class CategoryRules
                 return (CatalogAdminStatus.Invalid, "A category cannot be its own parent.");
             }
 
-            var parentCategory = all.FirstOrDefault(category => category.Id == parent);
+            var parentCategory = visible.FirstOrDefault(category => category.Id == parent);
             if (parentCategory is null)
             {
                 return (CatalogAdminStatus.Invalid, "Parent category not found.");
@@ -41,43 +43,49 @@ public static class CategoryRules
             }
         }
 
-        var clash = all.Any(category => category.Id != id && category.ParentCategoryId == parentId && string.Equals(category.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
+        var clash = visible.Any(category => category.Id != id && category.ParentCategoryId == parentId && string.Equals(category.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
         return clash ? (CatalogAdminStatus.Conflict, "A category with this name already exists here.") : null;
     }
 }
 
-public sealed class CategoryAdminService(ICategoryAdminStore store, ICurrentUserContextResolver contextResolver, ICacheService? cache = null) : ICategoryAdminService
+public sealed class CategoryAdminService(ICategoryAdminStore store, ICurrentUserContextResolver contextResolver, ICacheService? cache = null, IImageStore? images = null) : ICategoryAdminService
 {
-    private async Task<bool> IsAdminAsync(CancellationToken cancellationToken) =>
-        await contextResolver.ResolveAsync(cancellationToken) is { Role: Role.Admin or Role.ApplicationAdmin };
+    private const string NotAllowed = "Only an administrator or a store manager can change categories.";
 
-    private static AdminCategoryResponse Map(Category category, int count) => new(category.Id, category.Name, category.ParentCategoryId, category.IsActive, count);
+    private async Task<CatalogEditor?> EditorAsync(CancellationToken cancellationToken) =>
+        CatalogEditor.From(await contextResolver.ResolveAsync(cancellationToken));
+
+    private static CatalogAdminResult<AdminCategoryResponse> Fail(CatalogAdminStatus status, string message) => CatalogAdminResult<AdminCategoryResponse>.Fail(status, message);
+
+    private static AdminCategoryResponse Map(Category category, int count) => new(category.Id, category.Name, category.ParentCategoryId, category.IsActive, count, category.ImageUrl, category.StoreId);
 
     public async Task<CatalogAdminResult<IReadOnlyList<AdminCategoryResponse>>> ListAsync(CancellationToken cancellationToken = default)
     {
-        if (!await IsAdminAsync(cancellationToken))
+        if (await EditorAsync(cancellationToken) is not { } editor)
         {
-            return CatalogAdminResult<IReadOnlyList<AdminCategoryResponse>>.Fail(CatalogAdminStatus.Forbidden, "Only an administrator can change the catalogue.");
+            return CatalogAdminResult<IReadOnlyList<AdminCategoryResponse>>.Fail(CatalogAdminStatus.Forbidden, NotAllowed);
         }
 
         var rows = await store.ListAsync(cancellationToken);
-        return CatalogAdminResult<IReadOnlyList<AdminCategoryResponse>>.Ok(rows.OrderBy(row => row.Category.Name, StringComparer.OrdinalIgnoreCase).Select(row => Map(row.Category, row.ProductCount)).ToArray());
+        return CatalogAdminResult<IReadOnlyList<AdminCategoryResponse>>.Ok(rows.Where(row => editor.CanSee(row.Category.StoreId)).OrderBy(row => row.Category.Name, StringComparer.OrdinalIgnoreCase).Select(row => Map(row.Category, row.ProductCount)).ToArray());
     }
 
     public async Task<CatalogAdminResult<AdminCategoryResponse>> CreateAsync(SaveCategoryRequest request, CancellationToken cancellationToken = default)
     {
-        if (!await IsAdminAsync(cancellationToken))
+        if (await EditorAsync(cancellationToken) is not { } editor || !editor.TryOwner(request.StoreId, out var owner))
         {
-            return CatalogAdminResult<AdminCategoryResponse>.Fail(CatalogAdminStatus.Forbidden, "Only an administrator can change the catalogue.");
+            return Fail(CatalogAdminStatus.Forbidden, NotAllowed);
         }
 
         var all = (await store.ListAsync(cancellationToken)).Select(row => row.Category).ToArray();
-        if (CategoryRules.Check(all, null, request.Name ?? string.Empty, request.ParentCategoryId) is { } problem)
+        // An administrator adding under a store's category adds to that store.
+        owner ??= all.FirstOrDefault(category => category.Id == request.ParentCategoryId)?.StoreId;
+        if (CategoryRules.Check(all, null, request.Name ?? string.Empty, request.ParentCategoryId, owner) is { } problem)
         {
-            return CatalogAdminResult<AdminCategoryResponse>.Fail(problem.Status, problem.Message);
+            return Fail(problem.Status, problem.Message);
         }
 
-        var category = new Category { Name = request.Name!.Trim(), ParentCategoryId = request.ParentCategoryId, IsActive = request.IsActive };
+        var category = new Category { Name = request.Name!.Trim(), ParentCategoryId = request.ParentCategoryId, IsActive = request.IsActive, StoreId = owner };
         await store.AddAsync(category, cancellationToken);
         await ForgetAsync(cancellationToken);
         return CatalogAdminResult<AdminCategoryResponse>.Ok(Map(category, 0));
@@ -85,31 +93,109 @@ public sealed class CategoryAdminService(ICategoryAdminStore store, ICurrentUser
 
     public async Task<CatalogAdminResult<AdminCategoryResponse>> UpdateAsync(Guid id, SaveCategoryRequest request, CancellationToken cancellationToken = default)
     {
-        if (!await IsAdminAsync(cancellationToken))
+        if (await EditorAsync(cancellationToken) is not { } editor)
         {
-            return CatalogAdminResult<AdminCategoryResponse>.Fail(CatalogAdminStatus.Forbidden, "Only an administrator can change the catalogue.");
+            return Fail(CatalogAdminStatus.Forbidden, NotAllowed);
         }
 
         var rows = await store.ListAsync(cancellationToken);
-        if (rows.All(row => row.Category.Id != id))
+        var row = rows.FirstOrDefault(item => item.Category.Id == id);
+        if (row.Category is null || !editor.CanSee(row.Category.StoreId))
+        {
+            return Fail(CatalogAdminStatus.NotFound, "Category not found.");
+        }
+
+        if (!editor.CanChange(row.Category.StoreId))
+        {
+            return Fail(CatalogAdminStatus.Forbidden, CatalogEditor.SharedMessage);
+        }
+
+        if (CategoryRules.Check(rows.Select(item => item.Category).ToArray(), id, request.Name ?? string.Empty, request.ParentCategoryId, row.Category.StoreId) is { } problem)
+        {
+            return Fail(problem.Status, problem.Message);
+        }
+
+        var name = request.Name!.Trim();
+        var (count, image, owner) = (row.ProductCount, row.Category.ImageUrl, row.Category.StoreId);
+        if (!await store.UpdateAsync(id, name, request.ParentCategoryId, request.IsActive, cancellationToken))
+        {
+            return Fail(CatalogAdminStatus.NotFound, "Category not found.");
+        }
+
+        await ForgetAsync(cancellationToken);
+        return CatalogAdminResult<AdminCategoryResponse>.Ok(new AdminCategoryResponse(id, name, request.ParentCategoryId, request.IsActive, count, image, owner));
+    }
+
+    /// <summary>The category, when the caller may change it; otherwise why not.</summary>
+    private async Task<((Category Category, int ProductCount) Row, CatalogAdminResult<AdminCategoryResponse>? Denied)> ChangeableAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (await EditorAsync(cancellationToken) is not { } editor)
+        {
+            return (default, Fail(CatalogAdminStatus.Forbidden, NotAllowed));
+        }
+
+        var row = (await store.ListAsync(cancellationToken)).FirstOrDefault(item => item.Category.Id == id);
+        if (row.Category is null || !editor.CanSee(row.Category.StoreId))
+        {
+            return (default, Fail(CatalogAdminStatus.NotFound, "Category not found."));
+        }
+
+        return editor.CanChange(row.Category.StoreId) ? (row, null) : (default, Fail(CatalogAdminStatus.Forbidden, CatalogEditor.SharedMessage));
+    }
+
+    public async Task<CatalogAdminResult<AdminCategoryResponse>> SetImageAsync(Guid id, Stream content, long length, CancellationToken cancellationToken = default)
+    {
+        var (row, denied) = await ChangeableAsync(id, cancellationToken);
+        if (denied is not null)
+        {
+            return denied;
+        }
+
+        const string tooBig = "The picture must be 2 MB or smaller.";
+        if (length <= 0 || length > CatalogAdminService.MaxImageBytes)
+        {
+            return CatalogAdminResult<AdminCategoryResponse>.Fail(CatalogAdminStatus.Invalid, tooBig);
+        }
+
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, cancellationToken);
+        var bytes = buffer.ToArray();
+        var extension = CatalogAdminService.ImageType(bytes);
+        if (bytes.Length > CatalogAdminService.MaxImageBytes || extension is null)
+        {
+            return CatalogAdminResult<AdminCategoryResponse>.Fail(CatalogAdminStatus.Invalid, extension is null ? "Use a JPEG, PNG or WebP picture." : tooBig);
+        }
+
+        if (images is null)
         {
             return CatalogAdminResult<AdminCategoryResponse>.Fail(CatalogAdminStatus.NotFound, "Category not found.");
         }
 
-        if (CategoryRules.Check(rows.Select(row => row.Category).ToArray(), id, request.Name ?? string.Empty, request.ParentCategoryId) is { } problem)
+        var path = await images.SaveAsync("categories", $"{id:N}-{Guid.NewGuid():N}", extension, bytes, cancellationToken);
+        return await ChangeImageAsync(row.Category, row.ProductCount, path, cancellationToken);
+    }
+
+    public async Task<CatalogAdminResult<AdminCategoryResponse>> RemoveImageAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var (row, denied) = await ChangeableAsync(id, cancellationToken);
+        return denied ?? await ChangeImageAsync(row.Category, row.ProductCount, null, cancellationToken);
+    }
+
+    private async Task<CatalogAdminResult<AdminCategoryResponse>> ChangeImageAsync(Category category, int count, string? path, CancellationToken cancellationToken)
+    {
+        var (found, previous) = await store.SetImageAsync(category.Id, path, cancellationToken);
+        if (images is not null && (found ? previous : path) is { } unused)
         {
-            return CatalogAdminResult<AdminCategoryResponse>.Fail(problem.Status, problem.Message);
+            await images.DeleteAsync(unused, cancellationToken);
         }
 
-        var name = request.Name!.Trim();
-        if (!await store.UpdateAsync(id, name, request.ParentCategoryId, request.IsActive, cancellationToken))
+        if (!found)
         {
             return CatalogAdminResult<AdminCategoryResponse>.Fail(CatalogAdminStatus.NotFound, "Category not found.");
         }
 
         await ForgetAsync(cancellationToken);
-        var count = rows.First(row => row.Category.Id == id).ProductCount;
-        return CatalogAdminResult<AdminCategoryResponse>.Ok(new AdminCategoryResponse(id, name, request.ParentCategoryId, request.IsActive, count));
+        return CatalogAdminResult<AdminCategoryResponse>.Ok(new AdminCategoryResponse(category.Id, category.Name, category.ParentCategoryId, category.IsActive, count, path, category.StoreId));
     }
 
     private async Task ForgetAsync(CancellationToken cancellationToken)

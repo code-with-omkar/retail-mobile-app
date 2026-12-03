@@ -160,6 +160,9 @@ public static class ApiServiceCollectionExtensions
             options.AddPolicy(SecurityPolicies.CatalogManagement, policy => policy
                 .RequireAuthenticatedUser()
                 .RequireAssertion(context => context.User.IsInRole("ApplicationAdmin") || context.User.IsInRole("Admin")));
+            options.AddPolicy(SecurityPolicies.CatalogEditing, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireAssertion(context => context.User.IsInRole("ApplicationAdmin") || context.User.IsInRole("Admin") || context.User.IsInRole("StoreStaff")));
             options.AddPolicy(SecurityPolicies.StockManagement, policy => policy
                 .RequireAuthenticatedUser()
                 .RequireAssertion(context => context.User.IsInRole("ApplicationAdmin") || context.User.IsInRole("Admin") || context.User.IsInRole("StoreStaff")));

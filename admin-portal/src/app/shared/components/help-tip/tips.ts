@@ -6,6 +6,7 @@ export const TIPS: Record<string, { en: string; mr: string }> = {
   today: { en: 'What this store has to do today.', mr: 'या दुकानाला आज करायची कामे.' },
   orders: { en: 'Accept, pack and hand over orders. The order you act on stays in its row.', mr: 'ऑर्डर स्वीकारा, पॅक करा आणि पुढे द्या. तुम्ही काम करत असलेली ऑर्डर त्याच ओळीत राहते.' },
   approvals: { en: 'Requests waiting for a yes or no.', mr: 'मंजुरीची वाट पाहणाऱ्या विनंत्या.' },
+  catalogue: { en: 'Categories, products, prices and stock in one place.', mr: 'विभाग, उत्पादने, किंमती आणि साठा एकाच ठिकाणी.' },
   products: { en: 'Add and edit products, their sizes, prices and pictures.', mr: 'उत्पादने, त्यांचे आकार, किंमती आणि चित्रे जोडा व बदला.' },
   categories: { en: 'Arrange categories and sub-categories shown in the app.', mr: 'अॅपमध्ये दिसणारे विभाग आणि उपविभाग लावा.' },
   stock: { en: 'Choose what a store sells and how many it has.', mr: 'दुकान काय विकते आणि किती साठा आहे ते ठरवा.' },

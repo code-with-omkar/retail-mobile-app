@@ -18,6 +18,8 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(product => product.UnitOfMeasure).HasMaxLength(32).IsRequired();
         builder.Property(product => product.ImageUrl).HasMaxLength(500);
         builder.HasIndex(product => product.Sku).IsUnique();
+        builder.HasIndex(product => product.StoreId);
+        builder.HasOne<Store>().WithMany().HasForeignKey(product => product.StoreId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(product => new { product.CategoryId, product.IsActive });
         builder.HasOne<Category>().WithMany().HasForeignKey(product => product.CategoryId).OnDelete(DeleteBehavior.Restrict);
     }

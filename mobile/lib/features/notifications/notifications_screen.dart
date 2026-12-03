@@ -123,69 +123,13 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                             QC.gutter,
                             24,
                           ),
-                          itemCount: items.length + 1,
+                          itemCount: items.length,
                           separatorBuilder: (_, _) =>
                               const SizedBox(height: 12),
-                          itemBuilder: (_, i) => i == 0
-                              ? const _OffersSwitch()
-                              : _NotificationCard(items[i - 1]),
+                          itemBuilder: (_, i) => _NotificationCard(items[i]),
                         ),
                       ),
               ),
-      ),
-    );
-  }
-}
-
-/// The one switch the customer has: offers and announcements. Order and payment messages are always sent.
-class _OffersSwitch extends ConsumerWidget {
-  const _OffersSwitch();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final p = context.pal;
-    final on = ref.watch(offersProvider).value ?? true;
-    return Surface(
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.tr('Offers and announcements'),
-                  style: TextStyle(
-                    color: p.onCard,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Text(
-                  context.tr('Order and payment updates are always sent.'),
-                  style: TextStyle(color: p.mutedOnCard, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          Switch(
-            value: on,
-            onChanged: (value) => ref
-                .read(offersProvider.notifier)
-                .set(value)
-                .catchError((Object _) {
-                  if (context.mounted)
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          context.tr(
-                            'Could not save your choice. Please try again.',
-                          ),
-                        ),
-                      ),
-                    );
-                }),
-          ),
-        ],
       ),
     );
   }

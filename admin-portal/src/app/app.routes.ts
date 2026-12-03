@@ -46,6 +46,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'catalogue',
+        canActivate: [RoleGuard],
+        data: { roles: [Role.ApplicationAdmin, Role.Admin, Role.StoreStaff] },
+        loadComponent: () =>
+          import('./features/catalogue/catalogue.component').then(
+            m => m.CatalogueComponent
+          ),
+      },
+      {
         path: 'products',
         canActivate: [RoleGuard],
         data: { roles: [Role.ApplicationAdmin, Role.Admin, Role.StoreStaff] },

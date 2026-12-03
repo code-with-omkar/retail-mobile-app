@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { CommissionComponent } from './commission.component';
 import { ApiService } from '../../core/services/api.service';
@@ -12,7 +13,7 @@ const data = (def = 5, override: number | null = null) => ({
 });
 
 async function open(api: Partial<Record<'get' | 'put', (...a: any[]) => Observable<any>>>) {
-  TestBed.configureTestingModule({ providers: [{ provide: ApiService, useValue: api }] });
+  TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: ApiService, useValue: api }] });
   const fixture: ComponentFixture<CommissionComponent> = TestBed.createComponent(CommissionComponent);
   fixture.detectChanges();
   await fixture.whenStable();

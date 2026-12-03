@@ -39,7 +39,8 @@ class _CouponBoxState extends ConsumerState<CouponBox> {
       if (!after.applied || after.busy) return;
       final had = before?.preview;
       if (had != null && had.valid && had.code == after.preview!.code) return;
-      playCelebration(context, after.preview!.animation);
+      // A code that works is always celebrated; the coupon's own animation when it has one.
+      playCelebration(context, after.preview!.animation ?? 'confetti');
     });
     if (s.applied) {
       return Surface(

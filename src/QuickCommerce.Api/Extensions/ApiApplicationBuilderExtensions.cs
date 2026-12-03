@@ -62,6 +62,8 @@ public static class ApiApplicationBuilderExtensions
         }
 
         app.UseCors();
+        // After CORS, so the portal can read the answer.
+        app.UseMiddleware<MaintenanceMiddleware>();
         app.UseRateLimiter();
         if (!app.Environment.IsDevelopment())
         {

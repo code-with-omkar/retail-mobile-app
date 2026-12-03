@@ -60,16 +60,16 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                     message: context.tr('Check back soon.'),
                   );
                 }
-                final current =
-                    list.where((c) => c.id == _selected).firstOrNull ??
-                    list.first;
+                // "Top picks" heads the rail and is what the tab opens on.
+                final top = Category(topPicksId, context.tr('Top picks'), LucideIcons.star, labelMr: context.tr('Top picks'));
+                final current = list.where((c) => c.id == _selected).firstOrNull ?? top;
                 final subs = all.where((c) => c.parentId == current.id).toList();
                 final sub = subs.where((c) => c.id == _sub).firstOrNull;
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _Rail(
-                      list,
+                      [top, ...list],
                       current.id,
                       (id) => setState(() {
                         _selected = id;
@@ -82,11 +82,13 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                         children: [
                           if (subs.isNotEmpty) SubCategoryChips(subs, sub?.id, (id) => setState(() => _sub = id)),
                           Expanded(
-                            child: CategoryProducts(
-                              sub?.id ?? current.id,
-                              key: ValueKey(sub?.id ?? current.id),
-                              title: categoryLabel(context, sub ?? current),
-                            ),
+                            child: current.id == topPicksId
+                                ? const _TopPicks()
+                                : CategoryProducts(
+                                    sub?.id ?? current.id,
+                                    key: ValueKey(sub?.id ?? current.id),
+                                    title: categoryLabel(context, sub ?? current),
+                                  ),
                           ),
                         ],
                       ),
@@ -100,6 +102,38 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       ),
     );
   }
+}
+
+/// The rail entry that is not a category of the catalogue.
+const topPicksId = 'top-picks';
+
+/// What is popular at the shop being used, in the same grid as a category.
+class _TopPicks extends ConsumerWidget {
+  const _TopPicks();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ref.watch(popularProductsProvider).when(
+    loading: () => const Padding(padding: EdgeInsets.all(12), child: SkeletonBox(radius: QC.rCard)),
+    error: (e, _) => ErrorState(error: e, onRetry: () => ref.invalidate(popularProductsProvider)),
+    data: (products) => products.isEmpty
+        ? EmptyState(icon: LucideIcons.star, title: context.tr('Nothing here yet'), message: context.tr('Check back soon.'))
+        : CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                sliver: SliverToBoxAdapter(child: Text(context.tr('Top picks'), style: QC.display(17, color: context.pal.onGround))),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+                sliver: SliverGrid.builder(
+                  gridDelegate: _CategoryProductsState._grid,
+                  itemCount: products.length,
+                  itemBuilder: (_, i) => ProductCard(products[i]),
+                ),
+              ),
+            ],
+          ),
+  );
 }
 
 /// "All" and one pill per sub-category of the category in view; the chosen one is yellow.
@@ -214,7 +248,7 @@ class _Rail extends StatelessWidget {
                                 width: 2,
                               ),
                             ),
-                            child: Icon(c.icon, size: 26, color: Pal.ink),
+                            child: Center(child: CategoryArt(c, size: 48, iconSize: 26)),
                           ),
                           const SizedBox(height: 4),
                           ExcludeSemantics(

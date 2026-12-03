@@ -48,6 +48,13 @@ public sealed class Ad
 	public string? AnimationUrl { get; set; }
 	public string? AnimationColor { get; set; }
 
+	/// <summary>One of the ready picture sizes (PictureShapes); null is the old fixed shape.</summary>
+	[System.ComponentModel.DataAnnotations.MaxLength(10)]
+	public string? PictureShape { get; set; }
+
+	/// <summary>The app shows a running sale countdown to the end time.</summary>
+	public bool ShowCountdown { get; set; }
+
 	/// <summary>Null means every store of the organisation.</summary>
 	public Guid? StoreId { get; set; }
 	public DateTime StartsAt { get; set; } = DateTime.UtcNow;

@@ -36,6 +36,79 @@ public sealed class CategoryAdminTests
             category.IsActive = isActive;
             return Task.FromResult(true);
         }
+
+        public Task<(bool Found, string? Previous)> SetImageAsync(Guid id, string? path, CancellationToken cancellationToken = default)
+        {
+            var category = Items.FirstOrDefault(item => item.Id == id);
+            if (category is null)
+            {
+                return Task.FromResult<(bool, string?)>((false, null));
+            }
+
+            var previous = category.ImageUrl;
+            category.ImageUrl = path;
+            return Task.FromResult<(bool, string?)>((true, previous));
+        }
+    }
+
+    private sealed class FakeImages : IImageStore
+    {
+        public List<string> Saved { get; } = [];
+        public List<string?> Deleted { get; } = [];
+
+        public Task<string> SaveAsync(string name, string extension, byte[] content, CancellationToken cancellationToken = default) => SaveAsync("products", name, extension, content, cancellationToken);
+
+        public Task<string> SaveAsync(string folder, string name, string extension, byte[] content, CancellationToken cancellationToken = default)
+        {
+            var path = $"/media/{folder}/{name}.{extension}";
+            Saved.Add(path);
+            return Task.FromResult(path);
+        }
+
+        public Task DeleteAsync(string? path, CancellationToken cancellationToken = default)
+        {
+            Deleted.Add(path);
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task ACategoryPictureIsSavedReplacedKeptOnEditAndRemoved()
+    {
+        var store = new FakeStore();
+        var images = new FakeImages();
+        var service = new CategoryAdminService(store, new Who(Role.Admin), images: images);
+        var dairy = new Category { Name = "Dairy" };
+        store.Items.Add(dairy);
+        byte[] jpg = [0xFF, 0xD8, 0xFF, 0x00];
+
+        var first = await service.SetImageAsync(dairy.Id, new MemoryStream(jpg), jpg.Length);
+        Assert.Equal(images.Saved[0], first.Value!.ImageUrl);
+        Assert.StartsWith("/media/categories/", first.Value.ImageUrl);
+
+        await service.SetImageAsync(dairy.Id, new MemoryStream(jpg), jpg.Length);
+        Assert.Equal(images.Saved[0], images.Deleted.Single());
+
+        var renamed = await service.UpdateAsync(dairy.Id, new SaveCategoryRequest("Milk"));
+        Assert.Equal(images.Saved[1], renamed.Value!.ImageUrl);
+
+        var removed = await service.RemoveImageAsync(dairy.Id);
+        Assert.Null(removed.Value!.ImageUrl);
+        Assert.Null(dairy.ImageUrl);
+    }
+
+    [Fact]
+    public async Task APictureMustBeARealPictureAndOnlyAnAdministratorMaySetIt()
+    {
+        var (service, store) = Make();
+        var dairy = new Category { Name = "Dairy" };
+        store.Items.Add(dairy);
+        byte[] text = [1, 2, 3, 4];
+        Assert.Equal(CatalogAdminStatus.Invalid, (await service.SetImageAsync(dairy.Id, new MemoryStream(text), text.Length)).Status);
+
+        var (other, _) = Make(Role.StoreStaff);
+        Assert.Equal(CatalogAdminStatus.Forbidden, (await other.SetImageAsync(dairy.Id, new MemoryStream(text), text.Length)).Status);
+        Assert.Equal(CatalogAdminStatus.Forbidden, (await other.RemoveImageAsync(dairy.Id)).Status);
     }
 
     private sealed class Who(Role? role) : ICurrentUserContextResolver

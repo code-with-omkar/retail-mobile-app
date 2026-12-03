@@ -8,13 +8,15 @@ import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
-import '../../data/providers.dart';
 import '../../data/repositories/offers_repository.dart';
-import '../stores/stores_screen.dart';
 import '../animation/media_slot.dart';
 import 'card_extras.dart';
 import 'festival_card.dart';
+import 'auto_rail.dart';
+import 'offer_products.dart';
 import 'offers_controller.dart';
+import 'picture_shapes.dart';
+import 'sale_countdown.dart';
 
 /// The picture of an offer, or a plain coloured block when it has none or it cannot be loaded.
 class OfferImage extends StatelessWidget {
@@ -22,7 +24,7 @@ class OfferImage extends StatelessWidget {
     this.url, {
     super.key,
     this.height = 150,
-    this.radius = QC.rCard,
+    this.radius = QC.rBanner,
   });
   final String? url;
   final double height, radius;
@@ -51,6 +53,29 @@ class OfferImage extends StatelessWidget {
   }
 }
 
+/// The countdown of the sale that ends soonest among the offers that ask for one. Hidden when there is none.
+class HomeSaleCountdown extends ConsumerWidget {
+  const HomeSaleCountdown({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = DateTime.now();
+    final counting = [
+      for (final o in ref.watch(activeOffersProvider).value ?? const <Offer>[])
+        if (o.showCountdown && o.endsAt != null && o.endsAt!.isAfter(now)) o,
+    ]..sort((a, b) => a.endsAt!.compareTo(b.endsAt!));
+    final offer = counting.firstOrNull;
+    if (offer == null) return const SizedBox.shrink();
+    return SaleCountdown(
+      key: ValueKey(offer.id),
+      endsAt: offer.endsAt!,
+      title: offer.titleIn(context.isMarathi),
+      padding: const EdgeInsets.fromLTRB(QC.gutter, 12, QC.gutter, 0),
+      onTap: () => context.push('/offer/${offer.id}'),
+    );
+  }
+}
+
 /// The offers running at the store, as banners you swipe through. Hidden when there are none.
 class OffersRail extends ConsumerWidget {
   const OffersRail({super.key});
@@ -67,46 +92,71 @@ class OffersRail extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(QC.gutter, 14, QC.gutter, 8),
           child: SectionHeader(context.tr('Offers for you')),
         ),
-        SizedBox(
-          // A festival card is 176 high, a banner with a picture 150, a plain offer is the slim v4 card (68).
-          height: offers.map(_offerCardHeight).reduce((a, b) => a > b ? a : b),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: QC.gutter),
-            itemCount: offers.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, i) {
-              final offer = offers[i];
-              final slim = _offerCardHeight(offer) == _slimHeight;
-              final width = slim
-                  ? 196.0
-                  : (MediaQuery.sizeOf(context).width - 2 * QC.gutter) *
-                        (offers.length == 1 ? 1 : 0.86);
-              return Semantics(
-                button: true,
-                label: offer.titleIn(marathi),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => context.push('/offer/${offer.id}'),
-                  child: Align(
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final room = constraints.maxWidth - 2 * QC.gutter;
+            double widthOf(Offer o) {
+              if (showsProducts(o)) return room * (offers.length == 1 ? 1 : 0.94);
+              if (_offerCardHeight(o, room) == _slimHeight) return 196;
+              return room * (offers.length == 1 ? 1 : 0.86);
+            }
+
+            double heightOf(Offer o) => showsProducts(o) ? _offerCardHeight(o, widthOf(o) - 16) + offerBlockExtra(o) : _offerCardHeight(o, widthOf(o));
+
+            return SizedBox(
+              height: offers.map(heightOf).reduce((a, b) => a > b ? a : b),
+              child: AutoRail(
+                padding: QC.gutter,
+                widths: [for (final o in offers) widthOf(o)],
+                onShow: ref.read(frontOfferProvider.notifier).show,
+                itemBuilder: (context, i) {
+                  final offer = offers[i];
+                  final card = Semantics(
+                    button: true,
+                    label: offer.titleIn(marathi),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => context.push('/offer/${offer.id}'),
+                      child: _OfferCard(offer, i, slim: _offerCardHeight(offer, widthOf(offer)) == _slimHeight),
+                    ),
+                  );
+                  return Align(
                     alignment: Alignment.topLeft,
-                    child: SizedBox(
-                      width: width,
-                      height: _offerCardHeight(offer),
-                      child: Ribbon(offer.ribbon, child: OfferMedia(offer, child: themeOfOffer(offer) != null
-                          ? FestivalCard(offer)
-                          : slim
-                          ? _SlimOffer(offer, i)
-                          : Stack(
+                    child: SizedBox(width: widthOf(offer), height: heightOf(offer), child: showsProducts(offer) ? OfferBlock(offer, card: card) : card),
+                  );
+                },
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// An offer's banner: its festival card, its slim strip or its picture with the title on it.
+class _OfferCard extends StatelessWidget {
+  const _OfferCard(this.offer, this.index, {required this.slim});
+  final Offer offer;
+  final int index;
+  final bool slim;
+
+  @override
+  Widget build(BuildContext context) {
+    final marathi = context.isMarathi;
+    return LayoutBuilder(
+      builder: (context, size) => Ribbon(offer.ribbon, child: OfferMedia(offer, child: themeOfOffer(offer) != null
+          ? FestivalCard(offer, height: size.maxHeight)
+          : slim
+          ? _SlimOffer(offer, index)
+          : Stack(
                               fit: StackFit.expand,
                               children: [
-                                OfferImage(offer.imageUrl),
+                                OfferImage(offer.imageUrl, height: size.maxHeight),
                                 Positioned.fill(
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(
-                                        QC.rCard,
-                                      ),
+                                      borderRadius: BorderRadius.circular(QC.rBanner),
                                       gradient: const LinearGradient(
                                         begin: Alignment.topCenter,
                                         end: Alignment.bottomCenter,
@@ -168,28 +218,49 @@ class OffersRail extends ConsumerWidget {
                                   ),
                                 ),
                               ],
-                            )),
-                    )),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
+                            ))),
     );
   }
 }
 
+/// The offer's card across a page, in the shape of its picture when a size was chosen.
+class OfferHero extends StatelessWidget {
+  const OfferHero(this.offer, {super.key, required this.width});
+  final Offer offer;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final themed = themeOfOffer(offer) != null;
+    final height = _shapedHeight(offer, width) ?? (themed ? 176.0 : 190.0);
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Ribbon(offer.ribbon, child: OfferMedia(offer, showTitle: false, child: themed ? FestivalCard(offer, height: height) : OfferImage(offer.imageUrl, height: height))),
+    );
+  }
+}
+
+String offerDate(DateTime at) {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return '${at.day} ${months[at.month - 1]}';
+}
+
 const _slimHeight = 68.0;
 
-double _offerCardHeight(Offer o) => themeOfOffer(o) != null || o.cardAnimation != null
-    ? 176
-    : (o.imageUrl != null ? 150 : _slimHeight);
+/// The height a chosen picture size gives at this width; null when there is no size or nothing to shape.
+double? _shapedHeight(Offer o, double width) {
+  final ratio = pictureRatio(o.pictureShape);
+  final hasMedia = o.imageUrl != null || o.cardAnimation != null || o.festival?.imageUrl != null;
+  return ratio == null || !hasMedia ? null : width / ratio;
+}
+
+double _offerCardHeight(Offer o, double width) => _shapedHeight(o, width) ??
+    (themeOfOffer(o) != null || o.cardAnimation != null ? 176 : (o.imageUrl != null ? 150 : _slimHeight));
 
 /// The offer's own card, or its animation, picture or video from the portal on its colour with the title over it.
 class OfferMedia extends StatelessWidget {
-  const OfferMedia(this.offer, {super.key, required this.child, this.radius = QC.rCard, this.showTitle = true});
+  const OfferMedia(this.offer, {super.key, required this.child, this.radius = QC.rBanner, this.showTitle = true});
   final Offer offer;
   final Widget child;
   final double radius;
@@ -244,7 +315,7 @@ class _SlimOffer extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: dark ? context.pal.card : _tints[index % _tints.length],
-        borderRadius: BorderRadius.circular(QC.rCard),
+        borderRadius: BorderRadius.circular(QC.rBanner),
       ),
       child: Row(
         children: [
@@ -288,134 +359,6 @@ class _SlimOffer extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Up to four stores the customer bought from last. Tap one to shop there (the cart rule applies).
-class YourStoresRail extends ConsumerWidget {
-  const YourStoresRail({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final recent =
-        ref.watch(recentStoresProvider).value ?? const <RecentStore>[];
-    if (recent.isEmpty) return const SizedBox.shrink();
-    final serviceable =
-        ref.watch(serviceableStoresProvider).value ?? const <NearestStore>[];
-    final selectedId = ref.watch(selectedStoreProvider).value?.id;
-    final p = context.pal;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(QC.gutter, 14, QC.gutter, 8),
-          child: SectionHeader(context.tr('Your stores')),
-        ),
-        SizedBox(
-          height: 84,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: QC.gutter),
-            itemCount: recent.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (context, i) {
-              final store = recent[i];
-              final selected = store.id == selectedId;
-              final delivers = serviceable
-                  .where((s) => s.id == store.id)
-                  .firstOrNull;
-              return Semantics(
-                button: true,
-                selected: selected,
-                label: store.name,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () async {
-                    if (delivers == null) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            context.tr(
-                              'This store does not deliver to your address.',
-                            ),
-                          ),
-                        ),
-                      );
-                      return;
-                    }
-                    await chooseStore(context, ref, delivers);
-                  },
-                  child: Container(
-                    width: 188,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: p.card,
-                      borderRadius: BorderRadius.circular(QC.rCard),
-                      border: Border.all(
-                        color: selected ? Pal.yellow : Colors.transparent,
-                        width: 2,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              LucideIcons.store,
-                              size: 18,
-                              color: delivers == null
-                                  ? p.mutedOnCard
-                                  : p.onCard,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                store.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: p.onCard,
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ),
-                            if (selected)
-                              const Icon(
-                                LucideIcons.circleCheck,
-                                size: 18,
-                                color: Pal.yellow,
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          delivers == null
-                              ? context.tr('Not delivering to you')
-                              : '${delivers.distanceKm.toStringAsFixed(1)} km · ${context.tr('{n} min', {'n': '${delivers.estimatedMinutes}'})}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: p.mutedOnCard,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
     );
   }
 }

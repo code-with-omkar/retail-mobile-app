@@ -1,5 +1,8 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'service.dart';
 
 /// What went wrong, in words the partner can act on. [reason] is the server's short code (`WrongCode`, `Locked`) when it sent one.
 class ApiError implements Exception {
@@ -7,6 +10,23 @@ class ApiError implements Exception {
   final String message;
   final String? reason;
   final int? status;
+
+  /// Heading and words for a request that failed, from what came back (nothing at all, or an error status).
+  static String words(int? status, DioExceptionType type, Object? body) {
+    final said = body is Map && body['message'] is String ? body['message'] as String : null;
+    if (status == null) {
+      return type == DioExceptionType.receiveTimeout || type == DioExceptionType.sendTimeout
+          ? 'The server took too long to respond. Please try again.'
+          : 'No internet connection. Check your network and try again.';
+    }
+    if (body is Map && body['reason'] == 'Maintenance') return said ?? 'We are doing some maintenance. Please try again shortly.';
+    if (status == 502 || status == 503 || status == 504) return 'The service is unavailable right now. Please try again.';
+    if (status >= 500) return 'Something went wrong on our side. Please try again.';
+    if (said != null) return said;
+    if (status == 403) return 'This account is not a delivery partner.';
+    if (status == 404) return 'We could not find that. Please refresh the list.';
+    return 'Something went wrong. Please try again.';
+  }
 
   bool get isWrongCode => reason == 'WrongCode';
   bool get isLocked => reason == 'Locked';
@@ -148,9 +168,19 @@ class HttpDeliveryApi implements DeliveryApi {
   @override
   bool get mustChangePassword => _mustChange;
 
+  /// Counts the answers that said the server is in maintenance, so the app can show it.
+  final maintenanceSeen = ValueNotifier<int>(0);
+
+  /// Whether the server is in maintenance and whether this version is still good.
+  Future<AppStatus?> appStatus() async {
+    final r = await _dio.get<dynamic>('/api/app-status', queryParameters: {'app': 'delivery'});
+    return AppStatus.fromJson((r.data as Map)['data'] as Map<String, dynamic>);
+  }
+
   Never _fail(DioException e) {
     final body = e.response?.data;
-    final message = body is Map && body['message'] is String ? body['message'] as String : (e.response?.statusCode == 403 ? 'This account is not a delivery partner.' : 'Could not reach the server. Check your connection.');
+    final message = ApiError.words(e.response?.statusCode, e.type, body);
+    if (body is Map && body['reason'] == 'Maintenance') maintenanceSeen.value++;
     throw ApiError(message, reason: body is Map ? body['reason'] as String? : null, status: e.response?.statusCode);
   }
 

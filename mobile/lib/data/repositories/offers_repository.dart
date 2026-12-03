@@ -20,12 +20,14 @@ class Offer {
     this.imageUrl,
     this.discountPercent = 0,
     this.endsAt,
+    this.showCountdown = false,
     this.showOnLoad = false,
     this.running = true,
     this.productIds = const [],
     this.stores = const [],
     this.cardDesign, this.ribbon, this.animation, this.festival,
     this.showOnWelcome = false, this.source, this.imageBase, this.welcomeAnimation, this.cardAnimation,
+    this.pictureShape,
   });
 
   final String id, title;
@@ -35,6 +37,9 @@ class Offer {
   final String? imageUrl;
   final int discountPercent;
   final DateTime? endsAt;
+
+  /// Whether a running countdown to [endsAt] is shown.
+  final bool showCountdown;
 
   /// Shown once as a pop-up when the app opens.
   final bool showOnLoad;
@@ -64,6 +69,9 @@ class Offer {
 
   /// An animation, picture or video for the offer card and the offer page.
   final FestivalAnimationFile? cardAnimation;
+
+  /// The ready size its picture or animation was made to (wide, banner, square, tall); null keeps the usual card.
+  final String? pictureShape;
 
   /// A few words across the corner of its card.
   final String? ribbon;
@@ -109,6 +117,7 @@ Offer offerFromJson(Map<String, dynamic> j, {String? imageBase}) {
     imageUrl: image,
     discountPercent: (j['discountPercent'] as num?)?.toInt() ?? 0,
     endsAt: j['endsAt'] is String ? DateTime.parse(j['endsAt'] as String).toLocal() : null,
+    showCountdown: j['showCountdown'] == true,
     showOnLoad: j['showOnLoad'] == true,
     showOnWelcome: j['showOnWelcome'] == true,
     welcomeAnimation: FestivalAnimationFile.read(j, 'welcome', imageBase: imageBase),
@@ -119,6 +128,7 @@ Offer offerFromJson(Map<String, dynamic> j, {String? imageBase}) {
     cardDesign: (j['cardDesign'] as String?)?.isEmpty == true ? null : j['cardDesign'] as String?,
     festival: Festival.fromJson(j['festival'], imageBase: imageBase),
     ribbon: j['ribbon'] as String?,
+    pictureShape: j['pictureShape'] as String?,
     animation: j['animation'] as String?,
     productIds: [for (final id in (j['productIds'] as List? ?? const [])) '$id'],
     stores: [for (final s in (j['stores'] as List? ?? const [])) OfferStore((s as Map)['id'] as String, (s['name'] as String?) ?? '')],

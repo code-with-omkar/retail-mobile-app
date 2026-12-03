@@ -2,7 +2,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 
 class Category {
-  const Category(this.id, this.label, this.icon, {String? labelMr, this.parentId})
+  const Category(this.id, this.label, this.icon, {String? labelMr, this.parentId, this.imageUrl})
     : labelMr = labelMr ?? label;
   final String id;
   final String label;
@@ -13,6 +13,9 @@ class Category {
   /// Marathi name; equals [label] when there is no translation.
   final String labelMr;
   final IconData icon;
+
+  /// The category's picture, or null to show [icon].
+  final String? imageUrl;
 
   bool get hasMarathi => labelMr != label;
 }

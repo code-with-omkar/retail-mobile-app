@@ -18,6 +18,8 @@ import { OfferCardComponent } from '../../shared/components/offer-card/offer-car
 import { FestivalPreviewComponent } from '../festivals/festival-preview.component';
 import { FestivalForm } from '../festivals/festival.model';
 import { OFFER_CARD_DESIGNS, designOf } from '../../shared/components/offer-card/offer-card-designs';
+import { SizePickerComponent } from '../../shared/components/size-picker/size-picker.component';
+import { sizeHint, sizeOf } from '../../shared/components/size-picker/picture-sizes';
 import { CARD_ANIMATIONS, animationName } from '../../shared/components/offer-card/card-extras';
 
 interface StartPayment { keyId: string; providerOrderId: string; amountPaise: number; currency: string; orderNumber: string; }
@@ -26,6 +28,8 @@ declare const Razorpay: any;
 
 interface Campaign {
   id: string;
+  pictureShape?: string | null;
+  showCountdown?: boolean;
   cardDesign?: string | null;
   ribbon?: string | null;
   animation?: string | null;
@@ -64,7 +68,7 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
 @Component({
   selector: 'app-campaigns',
   standalone: true,
-  imports: [CommonModule, FormsModule, OfferCardComponent, FileUploadComponent, PhonePreviewComponent, DataTableComponent, CellDirective, PaginationComponent, SidePanelComponent, LoaderComponent, FilterLayoutComponent, FestivalPreviewComponent, AnimationFieldComponent],
+  imports: [CommonModule, FormsModule, OfferCardComponent, FileUploadComponent, PhonePreviewComponent, DataTableComponent, CellDirective, PaginationComponent, SidePanelComponent, LoaderComponent, FilterLayoutComponent, FestivalPreviewComponent, AnimationFieldComponent, SizePickerComponent],
   template: `
     <section class="page">
       <div class="top"><div><h2>Offers</h2>
@@ -72,30 +76,71 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
 
 
 
+      <ng-container *ngIf="!creating() && !feesOpen() && !editing()">
+        <p class="error banner-line" role="alert" *ngIf="error()">{{ error() }}</p>
+        <p class="notice banner-line" role="status" *ngIf="notice()">{{ notice() }}</p>
+      </ng-container>
+
       <app-filter-layout [fill]="true" [groups]="groups()" [selected]="filters.selected()" (selectedChange)="onFilters($event)" (cleared)="clearFilters()">
         <app-loader *ngIf="loading()" message="Loading offers…"></app-loader>
         <p *ngIf="!loading() && campaigns().length === 0">No offers yet.</p>
         <ng-container *ngIf="campaigns().length">
           <app-data-table [columns]="columns" [rows]="pageRows()" [startIndex]="(shownPage() - 1) * pageSize()" [activeId]="editing()?.id ?? null" minWidth="900px">
-            <ng-template appCell="offer" let-c><img class="thumb" *ngIf="c.imageUrl" [src]="img(c.imageUrl)" alt="" /><strong>{{ c.titleEn }}</strong><small>{{ c.bodyEn }}</small><small *ngIf="c.discountPercent > 0">{{ c.discountPercent }}% off {{ productNames(c) }}, until {{ c.endsAt | date:'short' }}</small><small *ngIf="c.showOnLoad">Shown when the app opens</small><small *ngIf="c.festivalName">Festival theme: {{ c.festivalName }}</small><small *ngIf="c.cardDesign && !c.festivalName">Card design: {{ designName(c.cardDesign) }}</small><small *ngIf="c.ribbon">Ribbon: {{ c.ribbon }}</small><small *ngIf="c.animation">Animation: {{ animationLabel(c.animation) }}</small><small *ngIf="!c.notify">No notification (quiet discount)</small></ng-template>
-            <ng-template appCell="shops" let-c>{{ c.allStores ? 'All stores' : storeNames(c) }}</ng-template>
-            <ng-template appCell="when" let-c>{{ c.startsAt | date:'short' }}</ng-template>
+            <ng-template appCell="offer" let-c>
+              <div class="offer-cell">
+                <img class="thumb" *ngIf="c.imageUrl; else noPicture" [src]="img(c.imageUrl)" alt="" /><ng-template #noPicture><span class="thumb blank" aria-hidden="true">%</span></ng-template>
+                <div class="what">
+                  <strong>{{ c.titleEn }}</strong>
+                  <small class="line" *ngIf="c.bodyEn">{{ c.bodyEn }}</small>
+                  <span class="tags">
+                    <span class="tag deal" *ngIf="c.discountPercent > 0" [title]="productNames(c)">{{ c.discountPercent }}% off · {{ c.products.length }} {{ c.products.length === 1 ? 'product' : 'products' }}</span>
+                    <span class="tag live" *ngIf="isRunning(c)">Discount on now</span>
+                    <span class="tag" *ngIf="c.showOnLoad">Pop-up</span>
+                    <span class="tag" *ngIf="c.showOnWelcome">Welcome screen</span>
+                    <span class="tag" *ngIf="c.festivalName">Festival theme: {{ c.festivalName }}</span>
+                    <span class="tag" *ngIf="c.cardDesign && !c.festivalName">Card design: {{ designName(c.cardDesign) }}</span>
+                    <span class="tag" *ngIf="c.ribbon">Ribbon: {{ c.ribbon }}</span>
+                    <span class="tag" *ngIf="c.animation">Animation: {{ animationLabel(c.animation) }}</span>
+                    <span class="tag quiet" *ngIf="!c.notify">No notification</span>
+                  </span>
+                </div>
+              </div>
+            </ng-template>
+            <ng-template appCell="shops" let-c><span [title]="c.allStores ? '' : storeNames(c)">{{ shortStores(c) }}</span></ng-template>
+            <ng-template appCell="when" let-c>{{ c.startsAt | date:'d MMM, h:mm a' }}<small *ngIf="c.discountPercent > 0 && c.endsAt">Ends {{ c.endsAt | date:'d MMM, h:mm a' }}</small></ng-template>
             <ng-template appCell="status" let-c><span class="badge" [ngClass]="'badge-' + c.status.toLowerCase()">{{ c.status === 'AwaitingPayment' ? 'Awaiting payment' : c.status }}</span></ng-template>
             <ng-template appCell="sent" let-c>{{ c.status === 'Sent' && c.notify ? c.recipientCount + ' customers' : '—' }}</ng-template>
-            <ng-template appCell="action" let-c><span class="actions"><button class="act" *ngIf="isRunning(c) && canCancel(c)" [disabled]="busy()" (click)="endDiscount(c)">End discount now</button><button class="act pay" *ngIf="c.status === 'AwaitingPayment' && canCancel(c)" [disabled]="busy()" (click)="pay(c)">Pay {{ rupees(c.feePaise) }}</button><button class="act" *ngIf="(c.status === 'Scheduled' || c.status === 'AwaitingPayment') && canCancel(c)" [disabled]="busy()" (click)="cancel(c)">Cancel</button><button class="act" *ngIf="isAdmin() && c.status !== 'Cancelled'" [disabled]="busy()" (click)="startEdit(c)">Change card</button></span></ng-template>
+            <ng-template appCell="action" let-c><span class="actions"><button class="act" *ngIf="isRunning(c) && canCancel(c)" [disabled]="busy()" (click)="endDiscount(c)">End discount now</button><button class="act pay" *ngIf="c.status === 'AwaitingPayment' && canCancel(c)" [disabled]="busy()" (click)="pay(c)">Pay {{ rupees(c.feePaise) }}</button><button class="act" *ngIf="(c.status === 'Scheduled' || c.status === 'AwaitingPayment') && canCancel(c)" [disabled]="busy()" (click)="cancel(c)">Cancel</button><button class="act" *ngIf="isAdmin() && c.status !== 'Cancelled'" [disabled]="busy()" (click)="startEdit(c)">Change card</button><button class="act" *ngIf="canCancel(c)" [disabled]="busy()" (click)="remove(c)">Remove offer</button></span></ng-template>
           </app-data-table>
           <app-pagination [page]="shownPage()" [pageSize]="pageSize()" [total]="shown().length" (pageChange)="page.set($event)" (pageSizeChange)="pageSize.set($event)"></app-pagination>
         </ng-container>
-        <app-side-panel [open]="!!editing()" [title]="'Change card · ' + (editing()?.titleEn ?? '')" (closed)="editing.set(null)">
-          <div class="edit-card" *ngIf="editing() as c">
-              <label>Card design <select [(ngModel)]="editDesign" name="editDesign"><option value="">Plain banner</option><option *ngFor="let d of designs" [value]="d.key">{{ d.name }}</option></select></label>
-              <label *ngIf="c.imageUrl"><input type="checkbox" [(ngModel)]="editKeepPicture" name="editKeepPicture" /> Keep the uploaded picture</label>
-              <app-offer-card *ngIf="editDesign" [designKey]="editDesign" [title]="c.titleEn" [imageUrl]="editKeepPicture && c.imageUrl ? img(c.imageUrl) : null" [endsAt]="c.endsAt || null"></app-offer-card>
-              <label>Ribbon <input [(ngModel)]="editRibbon" name="editRibbon" maxlength="20" /></label>
-              <label>Animation <select [(ngModel)]="editAnimation" name="editAnimation"><option value="">None</option><option *ngFor="let a of animations" [value]="a.key">{{ a.name }}</option></select></label>
-              <app-animation-field label="Card animation, picture or video (optional)" hint="Lottie (.json, .lottie), GIF, WebP, PNG, JPEG or MP4, 1080 × 540 (2:1). Shown on the offer card and the offer page; the card above shows if it cannot play." shape="2 / 1" [(url)]="editCardUrl" [(color)]="editCardColor"></app-animation-field>
-              <button class="act" [disabled]="busy()" (click)="saveCard()">Save card</button> <button class="act" [disabled]="busy()" (click)="editing.set(null)">Close</button>
-          </div>
+        <app-side-panel [wide]="true" [open]="!!editing()" [title]="'Change card · ' + (editing()?.titleEn ?? '')" (closed)="editing.set(null)">
+          <ng-container *ngIf="editing() as c">
+            <p class="error" role="alert" *ngIf="error()">{{ error() }}</p>
+            <div class="with-preview">
+              <div class="offer-form">
+                <section class="step">
+                  <header><span class="n">1</span><div><h3>Design</h3><p>The card on the customers' home screen.</p></div></header>
+                  <div class="design-grid" role="radiogroup" aria-label="Card design">
+                    <button type="button" class="design-tile" role="radio" [attr.aria-checked]="!editDesign" [class.on]="!editDesign" (click)="editDesign = ''"><span class="swatch plain"></span>Plain</button>
+                    <button type="button" class="design-tile" role="radio" *ngFor="let d of designs" [attr.aria-checked]="editDesign === d.key" [class.on]="editDesign === d.key" (click)="editDesign = d.key"><span class="swatch" [style.background]="d.bg"></span>{{ d.name }}</button>
+                  </div>
+                  <label class="check" *ngIf="c.imageUrl"><input type="checkbox" [(ngModel)]="editKeepPicture" name="editKeepPicture" /> Keep the uploaded picture</label>
+                  <p class="muted-card">Picture and animation size: <strong>{{ shapeHint(editShape) }}</strong></p>
+                  <app-size-picker [value]="editShape" (valueChange)="editShape = $event"></app-size-picker>
+                  <label class="check" *ngIf="c.discountPercent > 0 && c.endsAt"><input type="checkbox" name="editCountdown" [(ngModel)]="editCountdown" /> Show a sale countdown in the app</label>
+                  <app-offer-card *ngIf="editDesign" [ratio]="shapeRatio(editShape)" [designKey]="editDesign" [title]="c.titleEn" [imageUrl]="editKeepPicture && c.imageUrl ? img(c.imageUrl) : null" [endsAt]="c.endsAt || null"></app-offer-card>
+                </section>
+                <section class="step">
+                  <header><span class="n">2</span><div><h3>Extras</h3><p>All optional.</p></div></header>
+                  <div class="two"><label>Ribbon (up to 20 characters)<input [(ngModel)]="editRibbon" name="editRibbon" maxlength="20" placeholder="e.g. HOT DEAL" /></label><label>Animation when the offer is opened<select [(ngModel)]="editAnimation" name="editAnimation"><option value="">None</option><option *ngFor="let a of animations" [value]="a.key">{{ a.name }}</option></select></label></div>
+                  <app-animation-field label="Card animation, picture or video (optional)" [hint]="'Lottie (.json, .lottie), GIF, WebP, PNG, JPEG or MP4, ' + shapeHint(editShape) + '. Shown on the offer card and the offer page; the card above shows if it cannot play.'" [shape]="shapeRatio(editShape)" [(url)]="editCardUrl" [(color)]="editCardColor"></app-animation-field>
+                </section>
+              </div>
+              <app-phone-preview [offer]="editPreview(c)"></app-phone-preview>
+            </div>
+          </ng-container>
+          <div class="foot" panelActions><button type="button" class="act ghost" [disabled]="busy()" (click)="editing.set(null)">Close</button><button type="button" class="primary" [disabled]="busy()" (click)="saveCard()">{{ busy() ? 'Saving…' : 'Save card' }}</button></div>
         </app-side-panel>
       </app-filter-layout>
 
@@ -151,9 +196,11 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
             </fieldset>
             <fieldset class="group">
               <legend>Card picture (optional)</legend>
-              <p class="muted-card">Shown on the home screen and when the offer is opened. With a card design it replaces the built-in artwork. Best size 700 × 352 px (2:1), JPEG, PNG or WebP, up to 2 MB.</p>
+              <p class="muted-card">Pick a size, then upload a picture made to it. The app draws the offer in this shape. JPEG, PNG or WebP, up to 2 MB.</p>
+              <app-size-picker [value]="pictureShape" (valueChange)="pictureShape = $event"></app-size-picker>
+              <p class="muted-card">Make the picture <strong>{{ shapeHint(pictureShape) }}</strong>.</p>
               <app-file-upload label="" [previewUrl]="imageUrl() && !cardDesign ? img(imageUrl()) : null" [busy]="busy()" (fileSelected)="takeImage($event)" (removed)="imageUrl.set(null)"></app-file-upload>
-              <app-offer-card *ngIf="cardDesign" [designKey]="cardDesign" [title]="titleEn || null" [imageUrl]="imageUrl() ? img(imageUrl()) : null" [endsAt]="endsAt ? endsAtIso() : null"></app-offer-card>
+              <app-offer-card *ngIf="cardDesign" [ratio]="shapeRatio(pictureShape)" [designKey]="cardDesign" [title]="titleEn || null" [imageUrl]="imageUrl() ? img(imageUrl()) : null" [endsAt]="endsAt ? endsAtIso() : null"></app-offer-card>
             </fieldset>
             <fieldset class="group" *ngIf="isAdmin()">
               <legend>Ribbon and animation (optional)</legend>
@@ -164,6 +211,7 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
           <section class="step">
             <header><span class="n">4</span><div><h3>Discount</h3><p>Optional. Percent off chosen products, in every size.</p></div></header>
             <div class="two"><label>% off (1 to 90)<input type="number" min="0" max="90" step="1" name="discountPercent" [(ngModel)]="discountPercent" placeholder="e.g. 20" /></label><label>Ends at<input type="datetime-local" name="endsAt" [(ngModel)]="endsAt" [min]="earliest()" [max]="latest()" /></label></div>
+            <label class="check" *ngIf="discountPercent"><input type="checkbox" name="showCountdown" [(ngModel)]="showCountdown" /> Show a sale countdown in the app (counts down to the end time on Home and the offer page)</label>
             <fieldset class="group">
               <legend>Products on discount</legend>
               <div class="find"><input type="search" name="productSearch" [(ngModel)]="productSearch" placeholder="Type a product name to search" (ngModelChange)="searchLater()" (keyup.enter)="searchProducts()" (focus)="firstProducts()" /><button type="button" class="act" [disabled]="busy()" (click)="searchProducts()">Search</button></div>
@@ -290,7 +338,19 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
     .design-tile.on{border-color:#141118;box-shadow:0 0 0 2px #FFD400}
     .swatch{width:18px;height:18px;border-radius:50%;flex:none;border:1px solid rgba(20,17,24,.25)}
     .swatch.plain{background:repeating-linear-gradient(45deg,#fff,#fff 3px,#E9E4FF 3px,#E9E4FF 6px)}
-    .thumb{width:48px;height:32px;object-fit:cover;border-radius:6px;display:block;margin-bottom:4px}
+    .thumb{width:56px;height:40px;object-fit:cover;border-radius:10px;display:block;flex:none}
+    .thumb.blank{display:grid;place-items:center;background:#FFF4D6;color:#141118;font-weight:800;font-size:15px}
+    .offer-cell{display:flex;gap:10px;align-items:flex-start;text-align:left}
+    .what{min-width:0;flex:1}
+    .what strong{display:block;font-size:13px}
+    app-data-table .what small.line{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+    .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+    .tags:empty{display:none}
+    .tag{border-radius:999px;padding:2px 8px;font-size:10px;font-weight:700;background:#ECECF0;color:#141118;white-space:nowrap}
+    .tag.deal{background:#FFF0A8}
+    .tag.live{background:#CFF5DB;color:#0B5C2E}
+    .tag.quiet{background:transparent;border:1px solid rgba(20,17,24,.2)}
+    .banner-line{margin:0}
     .chips{display:flex;flex-wrap:wrap;gap:6px}
     .chip{border:1px solid rgba(20,17,24,.25);border-radius:999px;padding:4px 10px;font:700 11px 'Plus Jakarta Sans',sans-serif;background:#fff;color:#141118;cursor:pointer}
     .chip.on{background:#FFD400;cursor:default}
@@ -335,7 +395,7 @@ export class CampaignsComponent implements OnInit {
   private config = inject(ConfigService);
 
   readonly campaigns = signal<Campaign[]>([]);
-  readonly columns: DataColumn[] = [{ key: 'offer', label: 'Offer' }, { key: 'shops', label: 'Stores' }, { key: 'when', label: 'Send at' }, { key: 'status', label: 'Status' }, { key: 'sent', label: 'Sent to' }, { key: 'action', label: 'Action' }];
+  readonly columns: DataColumn[] = [{ key: 'offer', label: 'Offer', width: '40%' }, { key: 'shops', label: 'Stores' }, { key: 'when', label: 'Send at' }, { key: 'status', label: 'Status' }, { key: 'sent', label: 'Sent to' }, { key: 'action', label: 'Action' }];
   readonly page = signal(1);
   /** The new or edit form is open. */
   readonly creating = signal(false);
@@ -468,6 +528,12 @@ export class CampaignsComponent implements OnInit {
   }
 
   storeNames(c: Campaign) { return c.stores.map(s => s.name).join(', '); }
+  /** The first two stores and how many more, so a long list does not stretch the row. */
+  shortStores(c: Campaign) {
+    if (c.allStores) return 'All stores';
+    const more = c.stores.length - 2;
+    return c.stores.slice(0, 2).map(s => s.name).join(', ') + (more > 0 ? ` +${more} more` : '');
+  }
 
   /** Store staff can cancel only offers that are for their store alone; an administrator can cancel any. */
   canCancel(c: Campaign) { return this.isAdmin() || c.stores.length === 1; }
@@ -496,7 +562,7 @@ export class CampaignsComponent implements OnInit {
   private lastPreview: { key: string; value: any } = { key: '', value: null };
   /** The preview is handed the same object until something it shows changes, so it is not rebuilt on every screen check. */
   previewOffer() {
-    const value = { titleEn: this.titleEn, titleMr: this.titleMr, bodyEn: this.bodyEn, bodyMr: this.bodyMr, discountPercent: +(this.discountPercent || 0), design: this.festival()?.motif ?? this.cardDesign, imageUrl: this.imageUrl() ? this.img(this.imageUrl()) : null, endsAt: this.endsAt && !Number.isNaN(new Date(this.endsAt).getTime()) ? this.endsAtIso() : null, popup: this.showOnLoad, ribbon: this.ribbon, animation: this.animation };
+    const value = { titleEn: this.titleEn, titleMr: this.titleMr, bodyEn: this.bodyEn, bodyMr: this.bodyMr, discountPercent: +(this.discountPercent || 0), design: this.festival()?.motif ?? this.cardDesign, imageUrl: this.imageUrl() ? this.img(this.imageUrl()) : null, endsAt: this.endsAt && !Number.isNaN(new Date(this.endsAt).getTime()) ? this.endsAtIso() : null, popup: this.showOnLoad, ribbon: this.ribbon, animation: this.animation, shape: this.pictureShape };
     const key = JSON.stringify(value);
     if (key !== this.lastPreview.key) this.lastPreview = { key, value };
     return this.lastPreview.value;
@@ -570,15 +636,30 @@ export class CampaignsComponent implements OnInit {
   /** The offer whose card is being changed (administrators only), with the design and picture choice for it. */
   readonly editing = signal<Campaign | null>(null);
   editDesign = '';
+  editShape = '';
+  editCountdown = false;
   editKeepPicture = true;
   editRibbon = '';
   editAnimation = '';
   editCardUrl: string | null = null;
   editCardColor: string | null = null;
 
+  private lastEditPreview: { key: string; value: any } = { key: '', value: null };
+  /** The same object until something shown changes, like previewOffer(). */
+  editPreview(c: Campaign) {
+    const value = { titleEn: c.titleEn, titleMr: c.titleMr ?? '', bodyEn: c.bodyEn ?? '', bodyMr: c.bodyMr ?? '', discountPercent: c.discountPercent, design: this.editDesign, imageUrl: this.editKeepPicture && c.imageUrl ? this.img(c.imageUrl) : null, endsAt: c.endsAt || null, popup: c.showOnLoad, ribbon: this.editRibbon, animation: this.editAnimation, shape: this.editShape };
+    const key = JSON.stringify(value);
+    if (key !== this.lastEditPreview.key) this.lastEditPreview = { key, value };
+    return this.lastEditPreview.value;
+  }
+
   startEdit(c: Campaign) {
+    this.error.set(null);
+    this.notice.set(null);
     this.editing.set(c);
     this.editDesign = c.cardDesign ?? '';
+    this.editShape = c.pictureShape ?? '';
+    this.editCountdown = !!c.showCountdown;
     this.editKeepPicture = true;
     this.editRibbon = c.ribbon ?? '';
     this.editAnimation = c.animation ?? '';
@@ -590,7 +671,7 @@ export class CampaignsComponent implements OnInit {
     const c = this.editing();
     if (!c || this.busy()) return;
     this.busy.set(true); this.error.set(null); this.notice.set(null);
-    const body = { cardDesign: this.editDesign || null, imageUrl: this.editKeepPicture ? (c.imageUrl ?? null) : null, ribbon: this.editRibbon.trim() || null, animation: this.editAnimation || null, cardAnimationUrl: this.editCardUrl ?? '', cardAnimationColor: this.editCardColor };
+    const body = { cardDesign: this.editDesign || null, imageUrl: this.editKeepPicture ? (c.imageUrl ?? null) : null, ribbon: this.editRibbon.trim() || null, animation: this.editAnimation || null, cardAnimationUrl: this.editCardUrl ?? '', cardAnimationColor: this.editCardColor, pictureShape: this.editShape, showCountdown: this.editCountdown };
     this.api.put<Campaign>('/admin/campaigns/' + c.id + '/card', body).subscribe({
       next: () => { this.busy.set(false); this.editing.set(null); this.notice.set('Card changed.'); this.load(); },
       error: e => { this.busy.set(false); this.error.set(e?.message ?? 'Could not change the card.'); },
@@ -625,6 +706,11 @@ export class CampaignsComponent implements OnInit {
   titleEn = '';
   /** The festival card design key, or empty for the plain banner. Only administrators see the choice. */
   cardDesign = '';
+  /** The chosen picture size; empty is the default banner. */
+  pictureShape = '';
+  showCountdown = false;
+  shapeRatio(key: string) { return sizeOf(key).ratio; }
+  shapeHint(key: string) { return sizeHint(key); }
   ribbon = '';
   animation = '';
   readonly animations = CARD_ANIMATIONS;
@@ -676,6 +762,8 @@ export class CampaignsComponent implements OnInit {
       welcomeAnimationUrl: this.isAdmin() && this.showOnWelcome ? this.welcomeAnimationUrl : null,
       welcomeAnimationColor: this.isAdmin() && this.showOnWelcome ? this.welcomeAnimationColor : null,
       imageUrl: this.imageUrl(),
+      pictureShape: this.pictureShape || null,
+      showCountdown: !!this.discountPercent && this.showCountdown,
       cardDesign: this.isAdmin() && this.cardDesign && !this.festivalId() ? this.cardDesign : null,
       festivalId: this.festivalId() || null,
       ribbon: this.isAdmin() ? this.ribbon.trim() || null : null,
@@ -698,7 +786,7 @@ export class CampaignsComponent implements OnInit {
         this.titleEn = this.bodyEn = this.titleMr = this.bodyMr = this.startsAt = this.endsAt = this.productSearch = '';
         this.notify = true; this.showOnLoad = false; this.showOnWelcome = false; this.welcomeAnimationUrl = null; this.welcomeAnimationColor = null; this.discountPercent = null;
         this.imageUrl.set(null); this.productResults.set([]); this.pickedProducts.set(new Map());
-        this.cardDesign = ''; this.ribbon = ''; this.animation = ''; this.festivalId.set('');
+        this.cardDesign = ''; this.pictureShape = ''; this.showCountdown = false; this.ribbon = ''; this.animation = ''; this.festivalId.set('');
         this.picked.set(new Set());
         this.load();
       },
@@ -706,6 +794,21 @@ export class CampaignsComponent implements OnInit {
         this.busy.set(false);
         this.error.set(e?.message ?? 'Could not create the offer.');
       },
+    });
+  }
+
+  /** Takes the offer out of the app and this list. Asked first, because it cannot be brought back from here. */
+  remove(campaign: Campaign) {
+    if (this.busy()) return;
+    const unsent = campaign.status === 'Scheduled' || campaign.status === 'AwaitingPayment';
+    const effect = unsent ? 'It will not be sent, and a fee already paid is refunded.' : 'A notification already sent stays with customers.';
+    if (!window.confirm(`Remove "${campaign.titleEn}"? It leaves the customer app and this list, and any discount stops. ${effect}`)) return;
+    this.busy.set(true);
+    this.error.set(null);
+    this.notice.set(null);
+    this.api.post<Campaign>(`/admin/campaigns/${campaign.id}/remove`).subscribe({
+      next: () => { this.busy.set(false); this.notice.set('Offer removed.'); this.load(); },
+      error: e => { this.busy.set(false); this.error.set(e?.message ?? 'Could not remove the offer.'); this.load(); },
     });
   }
 

@@ -151,9 +151,9 @@ class CatalogProductDto {
 
 /// Customer category from `GET /api/catalog/categories` (active categories only).
 class CatalogCategoryDto {
-  const CatalogCategoryDto({required this.id, required this.name, this.parentCategoryId, this.translations = const {}});
+  const CatalogCategoryDto({required this.id, required this.name, this.parentCategoryId, this.translations = const {}, this.imageUrl});
   final String id, name;
-  final String? parentCategoryId;
+  final String? parentCategoryId, imageUrl;
   final Map<String, TranslationDto> translations;
 
   factory CatalogCategoryDto.fromJson(Map<String, dynamic> j) => CatalogCategoryDto(
@@ -161,6 +161,7 @@ class CatalogCategoryDto {
         name: _req<String>(j, 'name'),
         parentCategoryId: j['parentCategoryId'] as String?,
         translations: _translations(j['translations']),
+        imageUrl: j['imageUrl'] as String?,
       );
 }
 

@@ -557,3 +557,11 @@ html body app-root button.card-tool[data-ic]::before { width: 13px; height: 13px
   .content app-today .store { flex-shrink: 0; }
   .content app-today .kpis > .kpi { flex: 1 1 130px; }
 }
+
+/* The way back from a screen that was opened from another one. */
+.back-link{align-self:flex-start;display:inline-block;width:max-content;margin-bottom:8px;border:1px solid #D9D7DF;background:#fff;color:#141118;border-radius:999px;padding:8px 14px;font:800 12px "Plus Jakarta Sans",sans-serif;text-decoration:none}
+
+/* A card filling the screen says how to get back. */
+.content .card-back { display: none; }
+html body app-root .content .card-max > button.card-back { display: inline-block; position: absolute; top: 8px; right: 72px; z-index: 5; height: 24px; padding: 0 12px; border: 0; border-radius: 999px; background: #141118; color: #fff; font: 800 11px 'Plus Jakarta Sans', sans-serif; cursor: pointer; }
+html body app-root .content app-stores article.card-max { margin: auto !important; width: min(760px, calc(100vw - 32px)); height: fit-content; max-height: calc(100vh - 32px) !important; padding-top: 48px; }

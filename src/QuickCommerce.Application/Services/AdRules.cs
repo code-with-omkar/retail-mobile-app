@@ -28,6 +28,11 @@ public static class AdRules
             return "Upload a picture for the ad first.";
         }
 
+        if (!PictureShapes.IsKnown(request.PictureShape))
+        {
+            return "Choose one of the picture sizes.";
+        }
+
         if (AnimationFiles.Problem(request.AnimationUrl, request.AnimationColor) is { } animation)
         {
             return animation + ".";
@@ -62,6 +67,11 @@ public static class AdRules
         if (request.EndsAt is { } endsAt && endsAt <= startsAt)
         {
             return "The ad must end after it starts.";
+        }
+
+        if (request.ShowCountdown && request.EndsAt is null)
+        {
+            return "A countdown needs an end time.";
         }
 
         if (request.SortOrder is < 0 or > SortMax)

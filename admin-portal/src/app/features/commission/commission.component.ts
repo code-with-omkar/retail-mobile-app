@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { FilterLayoutComponent } from '../../shared/components/filter-layout/filter-layout.component';
 import { FilterGroup, Selection, facets, filterState } from '../../shared/components/filter-layout/filter-state';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
@@ -17,9 +18,10 @@ interface CommissionData { defaultPercent: number; stores: StoreCommission[]; }
 @Component({
   selector: 'app-commission',
   standalone: true,
-  imports: [CommonModule, FormsModule, DataTableComponent, CellDirective, PaginationComponent, FilterLayoutComponent],
+  imports: [CommonModule, FormsModule, DataTableComponent, CellDirective, PaginationComponent, FilterLayoutComponent, RouterLink],
   template: `
     <section class="page">
+      <a class="back-link" routerLink="/stores">← Back to Stores</a>
       <header>
         <h2>Commission</h2>
         <p class="muted">What we earn from each store's sales. Changing a percent affects new orders only; orders already placed keep theirs.</p>

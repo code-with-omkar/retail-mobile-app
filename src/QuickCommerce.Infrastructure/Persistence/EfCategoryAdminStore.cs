@@ -33,4 +33,18 @@ public sealed class EfCategoryAdminStore(QuickCommerceDbContext db) : ICategoryA
         await db.SaveChangesAsync(cancellationToken);
         return true;
     }
+
+    public async Task<(bool Found, string? Previous)> SetImageAsync(Guid id, string? path, CancellationToken cancellationToken = default)
+    {
+        var category = await db.Categories.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (category is null)
+        {
+            return (false, null);
+        }
+
+        var previous = category.ImageUrl;
+        category.ImageUrl = path;
+        await db.SaveChangesAsync(cancellationToken);
+        return (true, previous);
+    }
 }

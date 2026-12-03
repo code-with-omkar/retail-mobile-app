@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { FilterLayoutComponent } from '../../shared/components/filter-layout/filter-layout.component';
 import { FilterGroup, Selection, facets, filterState } from '../../shared/components/filter-layout/filter-state';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
@@ -21,9 +22,10 @@ const BLANK: Settings = { enabled: false, open: '09:00', close: '21:00', windowM
 @Component({
   selector: 'app-delivery-slots',
   standalone: true,
-  imports: [CommonModule, FormsModule, DataTableComponent, CellDirective, PaginationComponent, SidePanelComponent, FilterLayoutComponent],
+  imports: [CommonModule, FormsModule, DataTableComponent, CellDirective, PaginationComponent, SidePanelComponent, FilterLayoutComponent, RouterLink],
   template: `
     <section class="page">
+      <a class="back-link" routerLink="/stores">← Back to Stores</a>
       <header>
         <div>
           <h2>Delivery times</h2>

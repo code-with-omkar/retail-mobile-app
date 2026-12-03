@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -21,9 +22,11 @@ import '../festival/festival_widgets.dart';
 import '../notifications/notifications_controller.dart';
 import '../festival/festival.dart';
 import '../../data/repositories/ads_repository.dart';
+import '../../data/repositories/offers_repository.dart';
 import '../ads/ad_banner.dart';
 import '../cart/featured_coupons.dart';
 import '../offers/festival_card.dart';
+import '../offers/offer_products.dart';
 import '../offers/offers_controller.dart';
 import '../offers/offers_widgets.dart';
 import '../orders/orders_controller.dart';
@@ -133,6 +136,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // The bell is checked every minute while Home is in front (not in the background, not on another tab).
     // The festival of the day (if any) takes over the top of Home; searching puts the plain header back so results have room.
     final hero = _searching ? null : ref.watch(activeFestivalProvider);
+    // Otherwise the top of Home takes the colour of the offer at the front of the row.
+    final offers = ref.watch(activeOffersProvider).value ?? const <Offer>[];
+    final tint = _searching || hero != null || offers.isEmpty ? null : offers[ref.watch(frontOfferProvider).clamp(0, offers.length - 1)];
     return Polling(
       interval: const Duration(seconds: 60),
       active:
@@ -142,7 +148,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       child: Stack(
         children: [
           SafeArea(
-            top: hero == null,
+            top: hero == null && tint == null,
             bottom: false,
             child: CustomScrollView(
               slivers: [
@@ -156,6 +162,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ),
                   // The page's own colour rises over the bottom of the hero as a rounded sheet, as in the design.
+                ] else if (tint != null) ...[
+                  SliverToBoxAdapter(
+                    child: _OfferHeader(
+                      background: offerBackground(tint),
+                      ink: offerInk(tint),
+                      greeting: _greeting(context),
+                      search: _searchBar(context, onHero: true),
+                    ),
+                  ),
                 ] else ...[
                   const SliverPadding(
                     padding: EdgeInsets.fromLTRB(QC.gutter, 12, QC.gutter, 0),
@@ -180,7 +195,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ),
                 ],
-                if (hero == null)
+                if (hero == null && tint == null)
                   SliverPadding(
                     padding: const EdgeInsets.symmetric(horizontal: QC.gutter),
                     sliver: SliverToBoxAdapter(child: _searchBar(context)),
@@ -208,7 +223,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
     return [
       const SliverToBoxAdapter(child: AdBanner(AdPlace.home)),
-      const SliverToBoxAdapter(child: YourStoresRail()),
+      const SliverToBoxAdapter(child: HomeSaleCountdown()),
       const SliverToBoxAdapter(child: OffersRail()),
       const SliverToBoxAdapter(child: StoresRail()),
       SliverPadding(
@@ -465,6 +480,57 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The top of Home in the colour of the offer on show, fading into the page. It changes colour as the offers move.
+class _OfferHeader extends StatelessWidget {
+  const _OfferHeader({required this.background, required this.ink, required this.greeting, required this.search});
+  final Color background, ink;
+  final String greeting;
+  final Widget search;
+
+  @override
+  Widget build(BuildContext context) {
+    final light = ink.computeLuminance() > .4;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: light ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: background),
+        duration: const Duration(milliseconds: 450),
+        builder: (context, color, child) => DecoratedBox(
+          key: const ValueKey('offer-header'),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0, .7, 1],
+              colors: [color!, color, context.pal.gradient.first],
+            ),
+          ),
+          child: child,
+        ),
+        // The words read their colours from the palette: white on a dark offer colour, dark on a light one.
+        child: Theme(
+          data: Theme.of(context).copyWith(extensions: [light ? Pal.darkPal : Pal.light]),
+          child: Builder(
+            builder: (context) => Padding(
+              padding: EdgeInsets.fromLTRB(QC.gutter, MediaQuery.paddingOf(context).top + 12, QC.gutter, 22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _Header(),
+                  const SizedBox(height: 12),
+                  Text(greeting, style: QC.display(26, color: ink, height: 1.1)),
+                  const SizedBox(height: 12),
+                  search,
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -867,11 +933,7 @@ class _CategoryRow extends ConsumerWidget {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(
-                                shown[i].icon,
-                                size: 22,
-                                color: festive?.ink ?? Pal.ink,
-                              ),
+                              CategoryArt(shown[i], size: 34, iconSize: 22, radius: 8, color: festive?.ink ?? Pal.ink),
                               const SizedBox(height: 4),
                               Text(
                                 categoryLabel(context, shown[i]),

@@ -121,6 +121,14 @@ void main() {
     expect(find.text('Added to cart'), findsOneWidget);
   });
 
+  testWidgets('the categories tab opens on Top picks', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.byTooltip('Categories'));
+    await tester.pumpAndSettle();
+    expect(find.text('Top picks'), findsWidgets);
+    expect(find.textContaining('Tomato', findRichText: true), findsWidgets);
+  });
+
   testWidgets('categories tab opens a category', (tester) async {
     await _pump(tester);
     await tester.tap(find.byTooltip('Categories'));

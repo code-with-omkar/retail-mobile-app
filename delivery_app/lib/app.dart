@@ -8,6 +8,7 @@ import 'api.dart';
 import 'passwords.dart';
 import 'location.dart';
 import 'push.dart';
+import 'service.dart';
 
 const _ink = Color(0xFF141118);
 const _yellow = Color(0xFFFFD400);
@@ -20,7 +21,11 @@ Future<bool> _defaultOpen(Uri uri) => launchUrl(uri);
 String rupees(double v) => '₹${v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2)}';
 
 class PartnerApp extends StatelessWidget {
-  const PartnerApp({super.key, required this.api, this.push = const NoPush(), this.open = _defaultOpen, this.pollEvery = const Duration(seconds: 20), this.locate = currentPosition, this.shareEvery = const Duration(seconds: 20)});
+  const PartnerApp({super.key, required this.api, this.push = const NoPush(), this.open = _defaultOpen, this.pollEvery = const Duration(seconds: 20), this.locate = currentPosition, this.shareEvery = const Duration(seconds: 20), this.status, this.recheck});
+
+  /// Asks the server for its status; null in tests.
+  final Future<AppStatus?> Function()? status;
+  final Listenable? recheck;
   final DeliveryApi api;
   final PushClient push;
   final OpenUri open;
@@ -38,6 +43,7 @@ class PartnerApp extends StatelessWidget {
           filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: _ink, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)))),
           inputDecorationTheme: InputDecorationTheme(border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
         ),
+        builder: (_, child) => status == null ? child! : ServiceGate(check: status!, recheck: recheck, open: open, child: child!),
         home: _Gate(api: api, push: push, open: open, pollEvery: pollEvery, locate: locate, shareEvery: shareEvery),
       );
 }
@@ -280,9 +286,12 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
         onRefresh: _load,
         child: items == null && _error == null
             ? ListView(children: const [SizedBox(height: 200), Center(child: CircularProgressIndicator())])
+            : items == null
+            // Nothing could be loaded at all: a page of its own, which can also be pulled down to try again.
+            ? ListView(children: [const SizedBox(height: 80), FullPageMessage(icon: Icons.cloud_off, title: 'Could not load', message: _error!, messageKey: const Key('list-error'), action: 'Retry', onAction: _load)])
             : ListView(padding: const EdgeInsets.all(16), children: [
-                if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_items == null ? _error! : 'Could not refresh. Showing the last update.', key: const Key('list-error'), style: const TextStyle(color: Color(0xFFB00060), fontWeight: FontWeight.w700))),
-                if (items != null && items.isEmpty) const Padding(padding: EdgeInsets.only(top: 80), child: Center(child: Text('Nothing to deliver right now.'))),
+                if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('Could not refresh. Showing the last update.', key: const Key('list-error'), style: const TextStyle(color: Color(0xFFB00060), fontWeight: FontWeight.w700))),
+                if (items.isEmpty) const Padding(padding: EdgeInsets.only(top: 80), child: Center(child: Text('Nothing to deliver right now.'))),
                 if (todo.any((d) => d.isOut)) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Sharing your distance with the customer while you deliver.', key: Key('sharing-note'), style: TextStyle(fontSize: 12))),
                 if (todo.isNotEmpty) const _Heading('To do'),
                 for (final d in todo) _Card(d, () => _openDetail(d)),

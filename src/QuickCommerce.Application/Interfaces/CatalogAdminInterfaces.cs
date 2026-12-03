@@ -19,18 +19,19 @@ public sealed record AdminProductResponse(
     decimal Price,
     decimal? Mrp,
     IReadOnlyList<AdminVariantResponse> Variants,
-    IReadOnlyList<AdminTranslationResponse> Translations);
+    IReadOnlyList<AdminTranslationResponse> Translations,
+    Guid? StoreId = null);
 
 public sealed record AdminProductPage(IReadOnlyList<AdminProductResponse> Items, int Page, int PageSize, int TotalCount, ProductCounts? Counts = null);
 
 /// <summary>Narrows the product list. No categories means all of them; <see cref="Active"/> null means on sale or not.</summary>
-public sealed record ProductFilter(IReadOnlyList<Guid>? CategoryIds = null, bool? Active = null);
+public sealed record ProductFilter(IReadOnlyList<Guid>? CategoryIds = null, bool? Active = null, IReadOnlyCollection<Guid>? VisibleStoreIds = null);
 
 /// <summary>How many products each filter value has, under the other filter.</summary>
 public sealed record ProductCounts(IReadOnlyDictionary<Guid, int> ByCategory, int OnSale, int OffSale);
 
 /// <summary>A new product also gets its first (default) variant, labelled with the unit, at this price.</summary>
-public sealed record CreateProductRequest(string Sku, string Name, string Description, Guid CategoryId, string UnitOfMeasure, decimal Price, decimal? Mrp = null);
+public sealed record CreateProductRequest(string Sku, string Name, string Description, Guid CategoryId, string UnitOfMeasure, decimal Price, decimal? Mrp = null, Guid? StoreId = null);
 
 public sealed record UpdateProductRequest(string Name, string Description, Guid CategoryId, string UnitOfMeasure, bool IsActive);
 
@@ -38,10 +39,11 @@ public sealed record SaveTranslationRequest(string Name, string? Description = n
 
 public sealed record SaveVariantRequest(string Sku, string Label, decimal Price, decimal? Mrp, int SortOrder = 0, bool IsActive = true);
 
-public sealed record StockRowResponse(Guid ProductId, string ProductName, Guid VariantId, string VariantLabel, bool Carried, int Available, int ReorderThreshold, decimal? PriceOverride = null, decimal BasePrice = 0, decimal? Mrp = null);
+public sealed record StockRowResponse(Guid ProductId, string ProductName, Guid VariantId, string VariantLabel, bool Carried, int Available, int ReorderThreshold, decimal? PriceOverride = null, decimal BasePrice = 0, decimal? Mrp = null, Guid CategoryId = default, string? ImageUrl = null, Guid? ProductStoreId = null);
 
-/// <summary>Which part of a store's stock list to read. <paramref name="Search"/> is part of the product name.</summary>
-public sealed record StockQuery(string? Search = null, bool CarriedOnly = false, int Page = 1, int PageSize = 20)
+/// <summary>Which part of a store's stock list to read. <paramref name="Search"/> is part of the product name. With <paramref name="ByProduct"/>
+/// a page is that many products, each with all its sizes, and the counts are of products.</summary>
+public sealed record StockQuery(string? Search = null, bool CarriedOnly = false, int Page = 1, int PageSize = 20, Guid? CategoryId = null, bool ByProduct = false)
 {
     public const int MaxPageSize = 100;
     public StockQuery Clamped() => this with { Search = string.IsNullOrWhiteSpace(Search) ? null : Search.Trim(), Page = Math.Clamp(Page, 1, 100_000), PageSize = Math.Clamp(PageSize, 1, MaxPageSize) };

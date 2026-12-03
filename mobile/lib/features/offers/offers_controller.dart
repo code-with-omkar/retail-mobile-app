@@ -40,16 +40,6 @@ Future<void> _keepWelcome(Ref ref, List<Offer> offers) async {
 /// One offer by id (null when it is gone). Errors surface to the screen so it can offer a retry.
 final offerProvider = FutureProvider.autoDispose.family<Offer?, String>((ref, id) => ref.watch(offersRepositoryProvider).offer(id));
 
-/// The stores the signed-in customer bought from last (up to four). Empty when signed out.
-final recentStoresProvider = FutureProvider.autoDispose<List<RecentStore>>((ref) async {
-  if (!ref.watch(authProvider.select((a) => a.isSignedIn))) return const [];
-  try {
-    return await ref.watch(offersRepositoryProvider).recentStores();
-  } catch (_) {
-    return const [];
-  }
-});
-
 /// An offer's products with the prices of the store being shopped in (the discount is already in them). The key is the ids joined by commas.
 final offerProductsProvider = FutureProvider.autoDispose.family<List<Product>, String>((ref, joinedIds) async {
   final storeId = ref.watch(selectedStoreProvider).value?.id;
@@ -93,3 +83,13 @@ final shownLoadOffersProvider = NotifierProvider<ShownLoadOffers, Set<String>>(S
 
 /// Product id -> festival design for the products of running festival offers (empty while loading or on failure).
 final festivalProductThemesProvider = Provider.autoDispose<Map<String, FestivalTheme>>((ref) => festivalProductThemes(ref.watch(activeOffersProvider).value ?? const []));
+
+/// Which offer is at the front of Home's row; the top of Home takes its colour.
+final frontOfferProvider = NotifierProvider<FrontOfferNotifier, int>(FrontOfferNotifier.new);
+
+class FrontOfferNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void show(int index) => state = index;
+}

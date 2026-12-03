@@ -225,6 +225,43 @@ describe('CampaignsComponent', () => {
     expect((f.nativeElement as HTMLElement).textContent).toContain('Card design: Gudi Padwa');
   });
 
+  it('a long store list is shortened in the row', () => {
+    const { c } = open(Role.Admin, apiWith({ get: baseGet() }));
+    const stores = ['A', 'B', 'C', 'D'].map(name => ({ id: name, name }));
+    expect(c.shortStores(campaign({ allStores: false, stores }) as never)).toBe('A, B +2 more');
+    expect(c.shortStores(campaign() as never)).toBe('All stores');
+  });
+
+  it('the change card panel shows the design choice and a phone preview that stays the same until a choice changes', () => {
+    const { f, c } = open(Role.Admin, apiWith({ get: baseGet() }));
+    c.creating.set(false);
+    const offer = campaign({ cardDesign: 'holi' }) as never;
+    c.startEdit(offer);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+
+    expect(el.querySelector('.design-tile.on')?.textContent).toContain('Holi');
+    expect(el.querySelector('app-phone-preview')).not.toBeNull();
+    const first = c.editPreview(offer);
+    expect(c.editPreview(offer)).toBe(first);
+    c.editRibbon = 'HOT';
+    expect(c.editPreview(offer)).not.toBe(first);
+  });
+
+  it('remove asks first, then posts and reads the list again', () => {
+    const api = apiWith({ get: baseGet(), post: { '/admin/campaigns/c1/remove': campaign() } });
+    const { c } = open(Role.Admin, api);
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    c.remove(campaign() as never);
+    expect(api.post).not.toHaveBeenCalled();
+
+    ask.mockReturnValue(true);
+    c.remove(campaign() as never);
+    expect(api.post).toHaveBeenCalledWith('/admin/campaigns/c1/remove');
+    expect(c.notice()).toBe('Offer removed.');
+    ask.mockRestore();
+  });
+
   it('creating sends trimmed text; the store picks only for an administrator; the form is cleared and the list read again', () => {
     const api = apiWith({ get: baseGet(), post: { '/admin/campaigns': campaign() } });
     const { c } = open(Role.Admin, api);
@@ -324,7 +361,7 @@ describe('CampaignsComponent', () => {
     expect(c.editDesign).toBe('');
     c.editDesign = 'holi';
     c.saveCard();
-    expect(api.put).toHaveBeenLastCalledWith('/admin/campaigns/c1/card', { cardDesign: 'holi', imageUrl: '/media/o.jpg', ribbon: null, animation: null, cardAnimationUrl: '', cardAnimationColor: null });
+    expect(api.put).toHaveBeenLastCalledWith('/admin/campaigns/c1/card', { cardDesign: 'holi', imageUrl: '/media/o.jpg', ribbon: null, animation: null, cardAnimationUrl: '', cardAnimationColor: null, pictureShape: '', showCountdown: false });
     expect(c.notice()).toBe('Card changed.');
     expect(c.editing()).toBeNull();
 
@@ -332,7 +369,7 @@ describe('CampaignsComponent', () => {
     c.editDesign = '';
     c.editKeepPicture = false;
     c.saveCard();
-    expect(api.put).toHaveBeenLastCalledWith('/admin/campaigns/c1/card', { cardDesign: null, imageUrl: null, ribbon: null, animation: null, cardAnimationUrl: '', cardAnimationColor: null });
+    expect(api.put).toHaveBeenLastCalledWith('/admin/campaigns/c1/card', { cardDesign: null, imageUrl: null, ribbon: null, animation: null, cardAnimationUrl: '', cardAnimationColor: null, pictureShape: '', showCountdown: false });
   });
 
   it('a failed card change shows the error and keeps the editor open', () => {

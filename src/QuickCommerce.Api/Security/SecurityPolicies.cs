@@ -16,6 +16,9 @@ public static class SecurityPolicies
     /// <summary>Editing the shared catalogue: administrators only.</summary>
     public const string CatalogManagement = "CatalogManagement";
 
+    /// <summary>Products and categories: administrators, and store staff. The service lets only store managers change their store's own.</summary>
+    public const string CatalogEditing = "CatalogEditing";
+
     /// <summary>Each store's own stock: its staff, and administrators.</summary>
     public const string StockManagement = "StockManagement";
 }

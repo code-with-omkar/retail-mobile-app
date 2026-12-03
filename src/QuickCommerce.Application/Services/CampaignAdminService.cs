@@ -50,7 +50,8 @@ public sealed class CampaignAdminService(
         }
 
         var campaigns = await store.ListCampaignsAsync(cancellationToken);
-        var visible = actor.Admin ? campaigns : campaigns.Where(campaign => campaign.Stores.Any(link => link.StoreId == actor.StoreId));
+        var kept = campaigns.Where(campaign => campaign.RemovedAt is null);
+        var visible = actor.Admin ? kept : kept.Where(campaign => campaign.Stores.Any(link => link.StoreId == actor.StoreId));
         var shown = visible.OrderByDescending(item => item.StartsAt).ToArray();
         var names = await store.GetProductNamesAsync(shown.SelectMany(item => item.Products).Select(link => link.ProductId).Distinct().ToArray(), cancellationToken);
         return new(CampaignOperationStatus.Succeeded, shown.Select(item => CampaignMapping.ToResponse(item, names)).ToArray());
@@ -146,10 +147,20 @@ public sealed class CampaignAdminService(
             }
         }
 
+        if (request.ShowCountdown && endsAt is null)
+        {
+            return new(CampaignOperationStatus.InvalidRequest, Message: "A countdown needs a discount with an end time");
+        }
+
         var design = OfferCardDesigns.Normalize(request.CardDesign);
         if (!OfferCardDesigns.IsKnown(design))
         {
             return new(CampaignOperationStatus.InvalidRequest, Message: "That card design is not known");
+        }
+
+        if (!PictureShapes.IsKnown(request.PictureShape))
+        {
+            return new(CampaignOperationStatus.InvalidRequest, Message: "That picture size is not known");
         }
 
         if (design is not null && !actor.Admin)
@@ -256,6 +267,8 @@ public sealed class CampaignAdminService(
             FestivalId = festival?.Id,
             Ribbon = ribbon,
             Animation = animation,
+            PictureShape = PictureShapes.Normalize(request.PictureShape),
+            ShowCountdown = request.ShowCountdown,
             Products = request.DiscountPercent > 0 ? productIds.Select(id => new CampaignProduct { ProductId = id }).ToList() : []
         };
         await store.AddCampaignAsync(campaign, cancellationToken);
@@ -292,6 +305,11 @@ public sealed class CampaignAdminService(
             return new(CampaignOperationStatus.InvalidRequest, Message: animationProblem);
         }
 
+        if (!PictureShapes.IsKnown(request.PictureShape))
+        {
+            return new(CampaignOperationStatus.InvalidRequest, Message: "That picture size is not known");
+        }
+
         var existing = await store.GetCampaignAsync(id, cancellationToken);
         if (existing is null)
         {
@@ -303,9 +321,25 @@ public sealed class CampaignAdminService(
             return new(CampaignOperationStatus.Conflict, Message: "A cancelled offer cannot be changed.");
         }
 
+        if (request.ShowCountdown == true && existing.EndsAt is null)
+        {
+            return new(CampaignOperationStatus.InvalidRequest, Message: "A countdown needs a discount with an end time");
+        }
+
         var image = string.IsNullOrWhiteSpace(request.ImageUrl) ? null : request.ImageUrl;
         var updated = await store.TrySetCardAsync(id, design, image, CardExtras.NormalizeRibbon(request.Ribbon), CardExtras.NormalizeAnimation(request.Animation),
             keepFestival: design == existing.CardDesign && image == existing.ImageUrl, cancellationToken) ?? existing;
+        // Not sent keeps the size; empty goes back to the default.
+        if (request.PictureShape is not null)
+        {
+            updated = await store.SetPictureShapeAsync(id, PictureShapes.Normalize(request.PictureShape), cancellationToken) ?? updated;
+        }
+
+        if (request.ShowCountdown is { } countdown)
+        {
+            updated = await store.SetShowCountdownAsync(id, countdown, cancellationToken) ?? updated;
+        }
+
         if (request.CardAnimationUrl is not null)
         {
             var file = string.IsNullOrWhiteSpace(request.CardAnimationUrl) ? null : request.CardAnimationUrl.Trim();
@@ -343,14 +377,15 @@ public sealed class CampaignAdminService(
 
     public async Task<CampaignOperationResult<IReadOnlyList<OfferProductChoice>>> SearchProductsAsync(string? search, CancellationToken cancellationToken = default)
     {
-        if (await ResolveAsync(cancellationToken) is null)
+        if (await ResolveAsync(cancellationToken) is not { } actor)
         {
             return new(CampaignOperationStatus.Unauthorized, Message: NotAllowed);
         }
 
         var term = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
         var found = await store.SearchActiveProductsAsync(term?.Length > 80 ? term[..80] : term, 30, cancellationToken);
-        return new(CampaignOperationStatus.Succeeded, found.Select(item => new OfferProductChoice(item.Id, item.Name, item.Price, item.ImageUrl)).ToArray());
+        // A store's own products are offered only to that store (and listed for administrators).
+        return new(CampaignOperationStatus.Succeeded, found.Where(item => actor.StoreId is null || item.StoreId is null || item.StoreId == actor.StoreId).Select(item => new OfferProductChoice(item.Id, item.Name, item.Price, item.ImageUrl)).ToArray());
     }
 
     public async Task<CampaignOperationResult<string>> UploadImageAsync(Stream content, long length, CancellationToken cancellationToken = default)
@@ -404,6 +439,31 @@ public sealed class CampaignAdminService(
         return campaign.PublishedAt is not null
             ? new(CampaignOperationStatus.Conflict, CampaignMapping.ToResponse(campaign), "This offer was already sent and cannot be taken back.", CampaignReasons.AlreadySent)
             : new(CampaignOperationStatus.Succeeded, CampaignMapping.ToResponse(campaign));
+    }
+
+    public async Task<CampaignOperationResult<CampaignResponse>> RemoveAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var actor = await ResolveAsync(cancellationToken);
+        if (actor is null)
+        {
+            return new(CampaignOperationStatus.Unauthorized, Message: NotAllowed);
+        }
+
+        var existing = await store.GetCampaignAsync(id, cancellationToken);
+        // The same reach as cancelling: staff only an offer for their own store alone. A removed offer is gone.
+        if (existing is null || existing.RemovedAt is not null || (!actor.Admin && !(existing.Stores.Count == 1 && existing.Stores[0].StoreId == actor.StoreId)))
+        {
+            return new(CampaignOperationStatus.NotFound, Message: "Offer not found");
+        }
+
+        // One not sent yet is cancelled first, so a fee already paid is refunded. A sent one keeps its fee.
+        if (existing.IsActive && existing.PublishedAt is null)
+        {
+            existing = await store.TryCancelCampaignAsync(id, cancellationToken) ?? existing;
+        }
+
+        await store.RemoveCampaignAsync(id, clock.GetUtcNow().UtcDateTime, cancellationToken);
+        return new(CampaignOperationStatus.Succeeded, CampaignMapping.ToResponse(await store.GetCampaignAsync(id, cancellationToken) ?? existing));
     }
 
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();

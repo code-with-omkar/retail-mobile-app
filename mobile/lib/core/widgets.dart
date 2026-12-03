@@ -975,6 +975,16 @@ class ErrorState extends StatelessWidget {
     final message = error is ApiException
         ? context.tr((error as ApiException).userMessageKey)
         : context.tr('Something went wrong. Please try again.');
+    final failed = error is ApiException ? error as ApiException : null;
+    // Each kind of failure has its own picture and heading, so "no internet" never looks like a fault of ours.
+    final (icon, title) = switch (failed) {
+      NetworkException() => (LucideIcons.wifiOff, 'No internet connection'),
+      TimeoutApiException() => (LucideIcons.timerOff, 'This is taking too long'),
+      NotFoundException() => (LucideIcons.searchX, 'Not found'),
+      ServerException(statusCode: 502 || 503 || 504) => (LucideIcons.cloudOff, 'Service unavailable'),
+      ServerException() => (LucideIcons.serverCrash, 'Server error'),
+      _ => (LucideIcons.cloudOff, 'Could not load'),
+    };
     final retry = TextButton(
       onPressed: onRetry,
       child: Text(context.tr('Retry')),
@@ -983,7 +993,7 @@ class ErrorState extends StatelessWidget {
       return Surface(
         child: Row(
           children: [
-            Icon(LucideIcons.cloudOff, color: context.pal.mutedOnCard),
+            Icon(icon, color: context.pal.mutedOnCard),
             const SizedBox(width: 12),
             Expanded(
               child: Text(message, style: TextStyle(color: context.pal.onCard)),
@@ -994,11 +1004,58 @@ class ErrorState extends StatelessWidget {
       );
     }
     return EmptyState(
-      icon: LucideIcons.cloudOff,
-      title: context.tr('Could not load'),
+      icon: icon,
+      title: context.tr(title),
       message: message,
       actionLabel: context.tr('Retry'),
       onAction: onRetry,
+    );
+  }
+}
+
+/// Shown in place of a part of a screen that failed to draw. It needs nothing from the app around it.
+class BrokenPart extends StatelessWidget {
+  const BrokenPart({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Directionality(
+    textDirection: TextDirection.ltr,
+    child: ColoredBox(
+      color: Color(0xFFF2F0F4),
+      child: Center(
+        child: Padding(
+          padding: EdgeInsets.all(12),
+          child: Text(
+            'Something went wrong here. Please go back and try again.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Pal.ink, fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A category's picture filling its tile; its icon while loading, when there is none, or when it cannot be read.
+class CategoryArt extends StatelessWidget {
+  const CategoryArt(this.category, {super.key, required this.size, this.iconSize = 24, this.color = Pal.ink, this.radius = 12});
+  final Category category;
+  final double size, iconSize, radius;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = Center(child: Icon(category.icon, size: iconSize, color: color));
+    final url = category.imageUrl;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: url == null
+          ? icon
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(radius),
+              child: CachedNetworkImage(imageUrl: url, fit: BoxFit.cover, placeholder: (_, _) => icon, errorWidget: (_, _, _) => icon),
+            ),
     );
   }
 }

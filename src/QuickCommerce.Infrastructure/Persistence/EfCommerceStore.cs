@@ -78,10 +78,10 @@ public sealed class EfCommerceStore(QuickCommerceDbContext db) : ICommerceStore
     }
 
     public Task<(IReadOnlyList<Product> Items, int TotalCount)> GetActiveProductPageAsync(string? search, Guid? categoryId, int skip, int take, CancellationToken cancellationToken = default) =>
-        PageAsync(db.Products.AsNoTracking().Where(product => product.IsActive), search, categoryId, skip, take, cancellationToken);
+        PageAsync(db.Products.AsNoTracking().Where(product => product.IsActive && product.StoreId == null), search, categoryId, skip, take, cancellationToken);
 
     public Task<(IReadOnlyList<Product> Items, int TotalCount)> GetStoreProductPageAsync(Guid storeId, string? search, Guid? categoryId, int skip, int take, CancellationToken cancellationToken = default) =>
-        PageAsync(db.Products.AsNoTracking().Where(product => product.IsActive && db.ProductVariants.Any(variant => variant.ProductId == product.Id && variant.IsActive && db.StoreVariantInventory.Any(row => row.StoreId == storeId && row.VariantId == variant.Id))), search, categoryId, skip, take, cancellationToken);
+        PageAsync(db.Products.AsNoTracking().Where(product => product.IsActive && (product.StoreId == null || product.StoreId == storeId) && db.ProductVariants.Any(variant => variant.ProductId == product.Id && variant.IsActive && db.StoreVariantInventory.Any(row => row.StoreId == storeId && row.VariantId == variant.Id))), search, categoryId, skip, take, cancellationToken);
 
     public async Task<IReadOnlyList<Guid>> GetCarriedCategoryIdsAsync(Guid storeId, CancellationToken cancellationToken = default) =>
         await db.Products.AsNoTracking()

@@ -123,6 +123,9 @@ extension PalContext on BuildContext {
 class QC {
   static const rCard = 16.0, rField = 14.0, rPill = 999.0;
 
+  /// Offers and ads are rounder than ordinary cards.
+  static const rBanner = 24.0;
+
   /// The phone's status and navigation bars: transparent, so the page (white, or the dark gradient) shows through them with no band
   /// of another colour, and the icons are dark on the white page and light on the dark one.
   static SystemUiOverlayStyle overlay({required bool isDark}) =>

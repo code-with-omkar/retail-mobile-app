@@ -75,6 +75,15 @@ Future<(ProviderContainer, FakeNotificationRepository)> _open(WidgetTester teste
   return (ProviderScope.containerOf(tester.element(find.byType(QuickCartApp))), notes);
 }
 
+Future<void> _toProfile(WidgetTester tester) async {
+  GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/');
+  await tester.pumpAndSettle();
+  await tester.tap(find.byTooltip('Profile'));
+  await tester.pumpAndSettle();
+  await tester.scrollUntilVisible(find.text('Offers and announcements'), 200, scrollable: find.byType(Scrollable).last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('reading notifications from the server', () {
     test('the category comes with each notification, and an older answer without one is an order notification', () {
@@ -140,11 +149,10 @@ void main() {
   });
 
   group('the notifications screen', () {
-    testWidgets('shows offers with an Offer label and the offers switch above the list', (tester) async {
+    testWidgets('shows offers with an Offer label, and no switch on this screen', (tester) async {
       await _open(tester, notifications: [_note('Offer', 'Offer', title: 'Festival sale'), _note('OrderAccepted', 'Order', title: 'Order accepted')]);
 
-      expect(find.text('Offers and announcements'), findsOneWidget);
-      expect(find.text('Order and payment updates are always sent.'), findsOneWidget);
+      expect(find.text('Offers and announcements'), findsNothing);
       expect(find.text('Festival sale'), findsOneWidget);
       expect(find.text('Offer'), findsOneWidget);
       expect(find.byIcon(LucideIcons.tag), findsOneWidget);
@@ -168,24 +176,27 @@ void main() {
 
     testWidgets('switching offers off is saved, and a refusal puts the switch back with a message', (tester) async {
       final (_, notes) = await _open(tester, notifications: [_note('OrderAccepted', 'Order')]);
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      await _toProfile(tester);
+      Finder offers() => find.widgetWithText(SwitchListTile, 'Offers and announcements');
+      expect(tester.widget<SwitchListTile>(offers()).value, isTrue);
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(offers());
       await tester.pumpAndSettle();
       expect(notes.offers, isFalse);
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      expect(tester.widget<SwitchListTile>(offers()).value, isFalse);
 
       notes.failNext = const NetworkException('down');
-      await tester.tap(find.byType(Switch));
+      await tester.tap(offers());
       await tester.pumpAndSettle();
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse, reason: 'still off: the save failed');
+      expect(tester.widget<SwitchListTile>(offers()).value, isFalse, reason: 'still off: the save failed');
       expect(find.text('Could not save your choice. Please try again.'), findsOneWidget);
     });
 
     testWidgets('a returning customer sees their saved choice', (tester) async {
       await _open(tester, notifications: [_note('OrderAccepted', 'Order')], offersOn: false);
+      await _toProfile(tester);
 
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      expect(tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Offers and announcements')).value, isFalse);
     });
   });
 }

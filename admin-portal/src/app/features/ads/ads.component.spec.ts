@@ -34,9 +34,9 @@ function open(opts: { list?: unknown; post?: Call; put?: Call; del?: Call } = {}
 const text = (f: { nativeElement: unknown }) => (f.nativeElement as HTMLElement).textContent ?? '';
 
 describe('AdsComponent', () => {
-  it('has the seven places the API accepts, each with a label and a size hint', () => {
+  it('has the seven places the API accepts, each with a label and where it sits', () => {
     expect(AD_PLACEMENTS.map(p => p.key)).toEqual(['home', 'home_middle', 'categories', 'search', 'cart', 'order', 'product']);
-    for (const p of AD_PLACEMENTS) { expect(p.label.length).toBeGreaterThan(3); expect(p.hint).toContain('1080'); }
+    for (const p of AD_PLACEMENTS) { expect(p.label.length).toBeGreaterThan(3); expect(p.hint.length).toBeGreaterThan(5); }
     expect(placementLabel('cart')).toBe('Cart');
     expect(placementLabel('x')).toBe('x');
   });

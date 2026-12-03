@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { DeliverySlotsComponent } from './delivery-slots.component';
 import { ApiService } from '../../core/services/api.service';
@@ -22,7 +23,7 @@ function open(opts: { get?: Call; put?: Call; delete?: Call } = {}) {
     put: vi.fn(opts.put ?? (() => of({ success: true, data: rules() }))),
     delete: vi.fn(opts.delete ?? (() => of({ success: true, data: rules() }))),
   };
-  TestBed.configureTestingModule({ providers: [{ provide: ApiService, useValue: api }] });
+  TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: ApiService, useValue: api }] });
   const fixture = TestBed.createComponent(DeliverySlotsComponent);
   fixture.detectChanges();
   fixture.detectChanges();

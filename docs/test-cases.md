@@ -108,7 +108,7 @@ For the features built since the last round of testing. Tick the **Pass** column
 
 | ID | Steps | Expected | Pass | Note |
 | --- | --- | --- | --- | --- |
-| G1 | `storemanager`: Placement, pincode `410210`, Show weeks. | Four upcoming weeks, "No bid yet", least to bid ₹500. | ☐ | |
+| G1 | `storemanager`: Stores → Paid placement, pincode `410210`, Show weeks. | Four upcoming weeks, "No bid yet", least to bid ₹500. | ☐ | |
 | G2 | Bid ₹400. | Refused (below the minimum). | ☐ | |
 | G3 | Bid ₹500 and pay with Razorpay (needs methods enabled). | Bid shows **Leading**. | ☐ | |
 | G4 | Bid again without paying, then Cancel. | Becomes Cancelled, no charge. | ☐ | |
@@ -122,7 +122,7 @@ For the features built since the last round of testing. Tick the **Pass** column
 | --- | --- | --- | --- | --- |
 | H1 | Partner app login with a customer or store-staff account. | "This account is not a delivery partner." | ☐ | |
 | H2 | Customer app login with the `admin` or `storemanager` account. | "This account cannot be used in the customer app." | ☐ | |
-| H3 | Portal sidebar as `storemanager`. | Catalog (read only), Stock, Orders, Offers, Placement; no user or role admin. | ☐ | |
+| H3 | Portal sidebar as `storemanager`. | Catalog (read only), Stock, Orders, Offers, Stores (Placement is reached from it); no user or role admin. | ☐ | |
 | H4 | Open http://localhost:5067/media/products/ in a browser. | Not found (no folder listing). | ☐ | |
 
 ## I. Reports and the order list (portal)
@@ -220,7 +220,7 @@ For the features built since the last round of testing. Tick the **Pass** column
 
 | ID | Steps | Expected | Pass | Note |
 | --- | --- | --- | --- | --- |
-| O1 | Portal as `admin`: Commission. Set default 10%, one store 5%. | Saved; the store shows 5, others "(default 10%)". | ☐ | |
+| O1 | Portal as `admin`: Stores → Default commission. Set default 10%, one store 5%. | Saved; the store shows 5, others "(default 10%)". | ☐ | |
 | O2 | Enter 101, -1 or 3 decimals. | Refused. | ☐ | |
 | O3 | Place an order at each store (₹200 of items), mark them Delivered in Orders. | Both orders deliver normally. | ☐ | |
 | O4 | Reports, Earnings by shop. | Per shop: sales ₹200, commission ₹20 (10%) or ₹10 (5%), "store keeps" includes delivery and handling fees. | ☐ | |
@@ -317,7 +317,7 @@ Needs the delivery-slots migration applied to the dev database first (ask me). S
 
 | ID | Steps | Expected | Pass | Note |
 | --- | --- | --- | --- | --- |
-| V1 | Portal: **Delivery times** in the menu. | Administrators see it; the default is off ("As soon as possible only"). | ☐ | |
+| V1 | Portal: Stores → **Default delivery times**. | Administrators see it; the default is off ("As soon as possible only"). | ☐ | |
 | V2 | Edit the default: switch on, 9:00 to 21:00, 60-minute windows, 3 orders each, cut-off 60, 2 days; Save. | Saved; the list shows the new summary. | ☐ | |
 | V3 | Enter a 50-minute window or closing before opening; Save. | Refused with a clear message. | ☐ | |
 | V4 | App: cart, Checkout. | A **Delivery time** section: As soon as possible, Today / Tomorrow chips, and hourly windows (none earlier than the cut-off). | ☐ | |
@@ -587,3 +587,88 @@ Set-up: `docs/ANIMATIONS.md`; a tall and a 2:1 Lottie file.
 | LT12 | Phone: open Home where that ad shows. | The animation loops in the ad on its colour, "Ad" mark still there; a tap still opens its target. | ☐ | |
 | LT13 | Portal, Offers: Change card on an offer, add a card animation (2:1), save. | Phone Home: the offer card plays it with the title over it; the offer page shows it without a second title. | ☐ | |
 | LT14 | Profile: Festival animations off; reopen Home. | The ad and the offer show their ordinary picture or card, nothing moves. | ☐ | |
+
+## SZ. Picture sizes, offer products, coupon animation, removing offers (3 Dec)
+
+| # | Steps | Expected | Result | Notes |
+|---|---|---|---|---|
+| SZ1 | Portal, New offer: pick Square, upload a 1080 × 1080 picture, create. | Phone Home and the offer page show it square, not cropped. | ☐ | |
+| SZ2 | Repeat with Wide, Banner and Tall. | The card takes each shape. | ☐ | |
+| SZ3 | Portal, Ads: pick Square or Tall, upload, save. | The ad takes that shape on the phone; old ads stay 3:1. | ☐ | |
+| SZ4 | Portal, Change card: change the size of an existing offer. | The phone follows after a refresh. | ☐ | |
+| SZ5 | An offer with a discount on 5 products. | Home shows 3 products under the card on the offer's colour, with "See all products". | ☐ | |
+| SZ6 | Tap "See all products". | A page in the offer's colour: card and details on top, all products below; adding to cart works. | ☐ | |
+| SZ7 | Cart: apply a working coupon code. | An animation plays once. | ☐ | |
+| SZ9 | Phone Home with two or more offers; wait, then hold a finger on the row. | It moves to the next offer every 4 seconds, returns to the first after the last, and waits while held. | ☐ | |
+| SZ10 | A place with two or more ads; wait, then hold a finger on it. | It moves every 4 seconds, returns to the first, and waits while held. | ☐ | |
+| SZ8 | Portal, Offers: Remove offer, confirm. | Gone from the portal list and the phone; its discount stops. | ☐ | |
+
+## CP — Category pictures and header colour
+
+Needs the migration `AddCategoryImage` applied and the API restarted.
+
+| # | Step | Expected | Done | Notes |
+|---|------|----------|------|-------|
+| CP1 | Portal (admin), Categories: Edit a category, choose a picture, Save. | Picture shows beside the category's name. | ☐ | |
+| CP2 | Phone: Home category tiles and the Categories tab rail (reopen the app). | The picture replaces the icon; others keep their icon. | ☐ | |
+| CP3 | Portal: remove the picture, Save. | The icon is back. | ☐ | |
+| CP4 | Phone Home with two or more offers of different designs, no festival today. | The top (location, greeting, search) takes the offer's colour and changes as the offers move; text stays readable. | ☐ | |
+| CP5 | Phone Home while searching, or with no offers. | Plain header. | ☐ | |
+
+## SC — Countdown, Top picks, corners
+
+SC1–SC3 need the database changes applied and the API restarted.
+
+| # | Step | Expected | Done | Notes |
+|---|------|----------|------|-------|
+| SC1 | Portal, Offers: new offer with a discount, an end time and "Show a sale countdown". | Phone Home shows a countdown bar; tapping it opens the offer, which counts down too. | ☐ | |
+| SC2 | Portal, Ads: edit an ad, set an end time, tick the countdown. | A countdown bar sits under that ad. | ☐ | |
+| SC3 | Set an end time a few minutes ahead and wait. | The bar disappears when the time is up; the time matches the portal's end time. | ☐ | |
+| SC4 | Phone Home. | No "Your stores" row; the stores list is still there. | ☐ | |
+| SC5 | Categories tab. | Opens on "Top picks" with popular products; other categories work as before. | ☐ | |
+| SC6 | Look at offers and ads on Home and the offer page. | Corners are clearly rounded. | ☐ | |
+
+## EH — Error pages, maintenance and updates
+
+Settings are in `AppStatus` (see CONFIGURATION.md). Put them back after each case.
+
+| # | Step | Expected | Done | Notes |
+|---|------|----------|------|-------|
+| EH1 | Phone: turn off internet (or remove adb reverse), pull a screen again. | "No internet connection" bar and heading with Retry; goes away when back. | ☐ | |
+| EH2 | Set `AppStatus:Maintenance` true. Reopen the apps; use the portal. | Apps show "We will be back soon"; portal shows a bar. They come back by themselves or on Retry after it is false. | ☐ | |
+| EH3 | Set `AppStatus:Customer:MinVersion` to `9.0.0` and a `StoreUrl`; reopen. | "Update required" page; Update now opens the link. | ☐ | |
+| EH4 | Set only `LatestVersion` to `9.0.0`. | A card offers the update; Later dismisses it. | ☐ | |
+| EH5 | Same as EH3/EH4 with `AppStatus:Delivery` on the delivery app. | Same behaviour. | ☐ | |
+| EH6 | Stop the API; use the portal. | "Cannot reach the server" message and bar. | ☐ | |
+
+## SF — Store setup and placement on store cards
+
+| # | Step | Expected | Done | Notes |
+|---|------|----------|------|-------|
+| SF1 | Portal as `admin`: Stores → New store; press Next with nothing filled. | Says what is missing and stays on step 1. | ☐ | |
+| SF2 | Fill steps 1 and 2, skip the rest, Save store. | Store added with default delivery times and commission. | ☐ | |
+| SF3 | Edit it: own delivery times and own commission, Save; open again. | Both kept; switching back to default removes them. | ☐ | |
+| SF4 | Add a store manager on the Team step and Save. | Temporary password shown once; that person signs in, must change it, sees only this store. | ☐ | |
+| SF5 | Add a person with an email already used. | Store is saved; the message names the person who was not added. | ☐ | |
+| SF6 | Step 2 checkboxes. | Normal size, label beside each. | ☐ | |
+| SF7 | Look at store cards. | Each shows "Sponsored in …", "awaits payment" or "Not sponsored"; Placement opens that store's bids only, with Show all. | ☐ | |
+| SF8 | Portal as `storemanager`: Stores. | Paid placement button and links work; no default buttons, New store or Edit; menu has no Placement, Delivery times or Commission. | ☐ | |
+
+## CT — Single Catalogue screen and store-owned products
+
+Needs the `AddStoreOwnedCatalogue` database update. The menu now has **Catalogue** in place of Catalog, Categories and Stock; where older cases name those, use Catalogue.
+
+| # | Step | Expected | Done | Notes |
+|---|------|----------|------|-------|
+| CT0 | Catalogue opens; open a category, then a sub-category; press Back to categories. Open Default commission, Delivery times, Placement and Marathi text from their buttons. | Category cards first; each opened screen has a Back button to where you came from. | ☐ | |
+| CT1 | `storemanager`: Catalogue → + Category, then another inside it, with a picture. | Both marked "store" and editable; shared categories have no pencil. | ☐ | |
+| CT2 | + Product with photo, name, size, price, opening stock in that category. | Listed with its stock; marked "store". | ☐ | |
+| CT3 | Change price and stock in a row, Save; reload. | Both kept; the app shows the new price for that store. | ☐ | |
+| CT4 | Phone: shop at that store, then at another store. | The new category and product show only in the manager's store (also in search). | ☐ | |
+| CT5 | `admin`: choose All stores. | Shared prices are editable; the store's product is listed, marked "store". | ☐ | |
+| CT6 | Upload file → Download template, add a line with a mistake, upload. | Preview says what happens per line and the mistake; nothing saved yet. | ☐ | |
+| CT7 | Save the file; then upload it again with only stock changed. | First adds categories, products and stock; second only updates stock. | ☐ | |
+| CT8 | Store employee: Catalogue. | Can change stock and price; no + buttons or Edit. | ☐ | |
+| CT9 | Another store's manager: Catalogue and Offers product search. | The first store's own categories and products are not there. | ☐ | |
+| CT10 | Catalogue → a product with more than one size (e.g. Daily Rice). | One line with a size dropdown; changing size shows that size's price and stock; Save keeps it. | ☐ | |
+| CT11 | Stores → maximise a store card. | Card opens in the middle with **← Back to list**, which returns to the list. | ☐ | |

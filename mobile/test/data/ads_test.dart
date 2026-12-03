@@ -8,6 +8,7 @@ import 'package:quickcart_customer/core/theme.dart';
 import 'package:quickcart_customer/data/providers.dart';
 import 'package:quickcart_customer/data/repositories/ads_repository.dart';
 import 'package:quickcart_customer/features/ads/ad_banner.dart';
+import 'package:quickcart_customer/features/offers/auto_rail.dart';
 
 class _FakeAds implements AdsRepository {
   _FakeAds(this.ads);
@@ -173,6 +174,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Second'), findsOneWidget);
       expect(repo.views, ['a1', 'a2']);
+    });
+
+    testWidgets('several ads slide on by themselves and come back to the first', (tester) async {
+      await _pump(tester, [_ad('a1', title: 'First'), _ad('a2', title: 'Second')]);
+      double at() => tester.widget<PageView>(find.byType(PageView)).controller!.page!;
+      expect(at(), 0);
+
+      await tester.pump(offerSlideEvery);
+      await tester.pumpAndSettle();
+      expect(at(), 1);
+
+      await tester.pump(offerSlideEvery);
+      await tester.pumpAndSettle();
+      expect(at(), 0);
     });
 
     testWidgets('has a screen reader label with the title, and the Ad mark in Marathi', (tester) async {

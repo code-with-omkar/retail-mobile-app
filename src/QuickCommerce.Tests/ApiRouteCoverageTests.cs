@@ -19,7 +19,7 @@ public sealed class ApiRouteCoverageTests : IClassFixture<ApiHarness>
     private static readonly string[] OpenPrefixes =
     [
         "api/auth", "api/signin", "api/account/register", "api/account/password", "api/catalog", "api/categories", "api/products", "api/stores/nearest", "api/health", "health", "media",
-        "api/analytics", "api/ads", "api/payments/options", "api/payments/razorpay/webhook", "api/config", "api/offers", "openapi",
+        "api/analytics", "api/ads", "api/payments/options", "api/payments/razorpay/webhook", "api/config", "api/offers", "openapi", "api/app-status",
     ];
 
     private IEnumerable<(string Route, string Methods, bool Open)> Routes()

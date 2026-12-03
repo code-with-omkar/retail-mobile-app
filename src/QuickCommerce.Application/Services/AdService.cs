@@ -94,7 +94,7 @@ public sealed class AdService(IAdStore ads, IAuthorizationScopeService scopeServ
         }
 
         var live = await ads.LiveAsync(placement, storeId, clock.GetUtcNow().UtcDateTime, ShownPerPlace, cancellationToken);
-        return live.Select(item => new AdPublic(item.Id, item.Placement, item.Title, item.ImageUrl, item.TargetType, item.Target, item.AnimationUrl, item.AnimationColor)).ToArray();
+        return live.Select(item => new AdPublic(item.Id, item.Placement, item.Title, item.ImageUrl, item.TargetType, item.Target, item.AnimationUrl, item.AnimationColor, item.PictureShape, item.EndsAt is { } ends ? DateTime.SpecifyKind(ends, DateTimeKind.Utc) : null, item.ShowCountdown)).ToArray();
     }
 
     public async Task RecordViewAsync(Guid id, CancellationToken cancellationToken = default) => await ads.CountViewAsync(id, cancellationToken);
@@ -115,16 +115,18 @@ public sealed class AdService(IAdStore ads, IAuthorizationScopeService scopeServ
     {
         ad.AnimationUrl = string.IsNullOrWhiteSpace(request.AnimationUrl) ? null : request.AnimationUrl.Trim();
         ad.AnimationColor = ad.AnimationUrl is null || string.IsNullOrWhiteSpace(request.AnimationColor) ? null : request.AnimationColor.Trim().ToUpperInvariant();
+        ad.PictureShape = PictureShapes.Normalize(request.PictureShape);
         ad.Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim();
         ad.TargetType = request.TargetType;
         ad.Target = AdRules.NormalizeTarget(request.TargetType, request.Target);
         ad.StoreId = request.StoreId;
         ad.StartsAt = startsAt;
         ad.EndsAt = request.EndsAt;
+        ad.ShowCountdown = request.ShowCountdown;
         ad.IsActive = request.IsActive;
         ad.SortOrder = request.SortOrder;
     }
 
     private static AdResponse Map(Ad ad, DateTime now) =>
-        new(ad.Id, ad.Placement, ad.Title, ad.ImageUrl, ad.TargetType, ad.Target, ad.StoreId, ad.StartsAt, ad.EndsAt, ad.IsActive, ad.SortOrder, ad.ViewCount, ad.ClickCount, AdRules.Status(ad, now), ad.AnimationUrl, ad.AnimationColor);
+        new(ad.Id, ad.Placement, ad.Title, ad.ImageUrl, ad.TargetType, ad.Target, ad.StoreId, ad.StartsAt, ad.EndsAt, ad.IsActive, ad.SortOrder, ad.ViewCount, ad.ClickCount, AdRules.Status(ad, now), ad.AnimationUrl, ad.AnimationColor, ad.PictureShape, ad.ShowCountdown);
 }

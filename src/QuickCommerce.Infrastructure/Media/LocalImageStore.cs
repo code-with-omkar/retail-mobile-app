@@ -9,12 +9,12 @@ public sealed partial class LocalImageStore(string rootPath) : IImageStore
     public const string RequestPath = "/media";
     private const string Folder = "products";
     private const string Animations = "animations";
-    private static readonly string[] Folders = [Folder, "offers", Animations];
+    private static readonly string[] Folders = [Folder, "offers", "categories", Animations];
 
     [GeneratedRegex("^[a-z0-9-]{1,80}$")]
     private static partial Regex SafeName();
 
-    [GeneratedRegex("^/media/(products|offers|animations)/([a-z0-9-]{1,80})\\.(jpg|png|webp|json|gif|mp4)$")]
+    [GeneratedRegex("^/media/(products|offers|categories|animations)/([a-z0-9-]{1,80})\\.(jpg|png|webp|json|gif|mp4)$")]
     private static partial Regex OwnPath();
 
     public string RootPath { get; } = Path.GetFullPath(rootPath);

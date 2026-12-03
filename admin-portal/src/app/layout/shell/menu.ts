@@ -5,6 +5,7 @@ const ADMINS = [Role.ApplicationAdmin, Role.Admin];
 const EVERYONE = [Role.ApplicationAdmin, Role.Admin, Role.StoreStaff];
 const PLATFORM = [Role.ApplicationAdmin];
 
+// Delivery times, commission and paid placement have no entry of their own: they are opened from Stores.
 /** Every entry of the portal menu, in order. The roles must match the route's roles in app.routes.ts. */
 export const MENU: NavItem[] = [
   { group: 'Daily', label: 'Overview', icon: 'home', route: '/dashboard', requiredRoles: ADMINS },
@@ -13,19 +14,14 @@ export const MENU: NavItem[] = [
   { group: 'Daily', label: 'Complaints', icon: 'complaint', route: '/complaints', requiredRoles: EVERYONE },
   { group: 'Daily', label: 'Approval requests', icon: 'check', route: '/approvals', requiredRoles: [Role.StoreStaff] },
   { group: 'Daily', label: 'Notifications', icon: 'bell', route: '/notifications', requiredRoles: EVERYONE },
-  { group: 'Catalogue', label: 'Catalog', icon: 'box', route: '/products', requiredRoles: EVERYONE },
-  { group: 'Catalogue', label: 'Categories', icon: 'grid', route: '/categories', requiredRoles: ADMINS },
-  { group: 'Catalogue', label: 'Stock', icon: 'layers', route: '/stock', requiredRoles: EVERYONE },
+  { group: 'Catalogue', label: 'Catalogue', icon: 'box', route: '/catalogue', requiredRoles: EVERYONE },
   { group: 'Catalogue', label: 'Stores', icon: 'store', route: '/stores', requiredRoles: EVERYONE },
   { group: 'Marketing', label: 'Offers', icon: 'tag', route: '/campaigns', requiredRoles: EVERYONE },
   { group: 'Marketing', label: 'Ads', icon: 'image', route: '/ads', requiredRoles: ADMINS },
   { group: 'Marketing', label: 'Coupons', icon: 'ticket', route: '/coupons', requiredRoles: ADMINS },
   { group: 'Marketing', label: 'Festivals', icon: 'sparkle', route: '/festivals', requiredRoles: ADMINS },
-  { group: 'Marketing', label: 'Placement', icon: 'up', route: '/placement', requiredRoles: EVERYONE },
   { group: 'Insights', label: 'Reports', icon: 'chart', route: '/reports', requiredRoles: EVERYONE },
   { group: 'Insights', label: 'Behaviour', icon: 'pulse', route: '/behaviour', requiredRoles: EVERYONE },
-  { group: 'Settings', label: 'Delivery times', icon: 'clock', route: '/delivery-times', requiredRoles: ADMINS },
-  { group: 'Settings', label: 'Commission', icon: 'percent', route: '/commission', requiredRoles: ADMINS },
   { group: 'Settings', label: 'Users', icon: 'users', route: '/admin/users', requiredRoles: PLATFORM },
   { group: 'Settings', label: 'Roles', icon: 'shield', route: '/admin/roles', requiredRoles: PLATFORM },
   { group: 'Settings', label: 'Permissions', icon: 'key', route: '/admin/permissions', requiredRoles: PLATFORM },

@@ -850,6 +850,10 @@ public sealed class CatalogAdminEfIntegrationTests
                 var elsewhere = await store.PageStockAsync(other.Id, new StockQuery(named, PageSize: 1));
                 Assert.True(elsewhere.MatchingCount >= 1 && elsewhere.Items.Count == 1);
                 Assert.Empty((await store.PageStockAsync(other.Id, new StockQuery(named, CarriedOnly: true, Page: 2, PageSize: 100))).Items);
+                var byProduct = await store.PageStockAsync(world.Store.Id, new StockQuery(named, CarriedOnly: true, PageSize: 1, ByProduct: true));
+                Assert.Contains(byProduct.Items, row => row.VariantId == variant.Id);
+                Assert.Single(byProduct.Items.Select(row => row.ProductId).Distinct());
+                Assert.Equal(byProduct.TotalCount, byProduct.CarriedCount);
                 await store.SetStockAsync(world.Store.Id, variant.Id, true, 14, 2);
                 Assert.Null(await store.SetStockAsync(world.Store.Id, Guid.NewGuid(), true, 1, 1));
                 await store.SetStockAsync(world.Store.Id, variant.Id, false, 0, 5);

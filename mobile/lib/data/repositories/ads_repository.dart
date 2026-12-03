@@ -34,10 +34,21 @@ class AppAd {
     this.target = AdTarget.none,
     this.targetValue,
     this.animation,
+    this.pictureShape,
+    this.endsAt,
+    this.showCountdown = false,
   });
+
+  final DateTime? endsAt;
+
+  /// Whether a running countdown to [endsAt] is shown under the ad.
+  final bool showCountdown;
   final String id, placement, imageUrl;
   final String? title, targetValue;
   final AdTarget target;
+
+  /// The ready size of its picture; null is the usual 3:1.
+  final String? pictureShape;
 
   /// An animation, picture or video that plays in the ad; the picture shows if it cannot play.
   final FestivalAnimationFile? animation;
@@ -48,10 +59,13 @@ class AppAd {
     if (image.startsWith('/') && imageBase != null) image = '$imageBase$image';
     final title = (j['title'] as String?)?.trim();
     return AppAd(
+      endsAt: j['endsAt'] is String ? DateTime.parse(j['endsAt'] as String).toLocal() : null,
+      showCountdown: j['showCountdown'] == true,
       id: '${j['id']}',
       placement: (j['placement'] as String?) ?? '',
       imageUrl: image,
       title: title == null || title.isEmpty ? null : title,
+      pictureShape: j['pictureShape'] as String?,
       target: adTargetOf(j['targetType'] as String?),
       targetValue: j['target'] as String?,
       animation: FestivalAnimationFile.readKeys(j, 'animationUrl', 'animationColor', imageBase: imageBase),

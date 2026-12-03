@@ -52,20 +52,44 @@ public sealed partial class CatalogAdminService(
     [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._-]*$")]
     private static partial Regex SkuPattern();
 
-    private static CatalogAdminResult<T> Forbidden<T>() => CatalogAdminResult<T>.Fail(CatalogAdminStatus.Forbidden, "Only an administrator can change the catalogue.");
+    private static CatalogAdminResult<T> Forbidden<T>() => CatalogAdminResult<T>.Fail(CatalogAdminStatus.Forbidden, "Only an administrator or a store manager can change the catalogue.");
     private static CatalogAdminResult<T> Invalid<T>(string message) => CatalogAdminResult<T>.Fail(CatalogAdminStatus.Invalid, message);
 
-    private async Task<bool> IsAdminAsync(CancellationToken cancellationToken)
+    private async Task<CatalogEditor?> EditorAsync(CancellationToken cancellationToken) =>
+        CatalogEditor.From(await contextResolver.ResolveAsync(cancellationToken));
+
+    /// <summary>Null when the caller may change this product, otherwise why not.</summary>
+    private async Task<CatalogAdminResult<AdminProductResponse>?> DenyAsync(Guid productId, CancellationToken cancellationToken)
     {
-        var context = await contextResolver.ResolveAsync(cancellationToken);
-        return context is { Role: Role.Admin or Role.ApplicationAdmin };
+        if (await EditorAsync(cancellationToken) is not { } editor)
+        {
+            return Forbidden<AdminProductResponse>();
+        }
+
+        if (editor.IsAdmin)
+        {
+            return null;
+        }
+
+        var bundle = await store.GetProductAsync(productId, cancellationToken);
+        if (bundle is null || !editor.CanSee(bundle.Product.StoreId))
+        {
+            return CatalogAdminResult<AdminProductResponse>.Fail(CatalogAdminStatus.NotFound, "Product not found.");
+        }
+
+        return editor.CanChange(bundle.Product.StoreId) ? null : CatalogAdminResult<AdminProductResponse>.Fail(CatalogAdminStatus.Forbidden, CatalogEditor.SharedMessage);
     }
 
     public async Task<CatalogAdminResult<AdminProductPage>> ListAsync(string? search, int page, int pageSize, ProductFilter? filter = null, CancellationToken cancellationToken = default)
     {
-        if (!await IsAdminAsync(cancellationToken))
+        if (await EditorAsync(cancellationToken) is not { } editor)
         {
             return Forbidden<AdminProductPage>();
+        }
+
+        if (!editor.IsAdmin)
+        {
+            filter = (filter ?? new ProductFilter()) with { VisibleStoreIds = editor.Stores.ToArray() };
         }
 
         page = Math.Max(1, page);
@@ -77,17 +101,18 @@ public sealed partial class CatalogAdminService(
 
     public async Task<CatalogAdminResult<AdminProductResponse>> GetAsync(Guid productId, CancellationToken cancellationToken = default)
     {
-        if (!await IsAdminAsync(cancellationToken))
+        if (await EditorAsync(cancellationToken) is not { } editor)
         {
             return Forbidden<AdminProductResponse>();
         }
 
-        return await ReloadAsync(productId, cancellationToken);
+        var result = await ReloadAsync(productId, cancellationToken);
+        return result.Value is { } found && !editor.CanSee(found.StoreId) ? CatalogAdminResult<AdminProductResponse>.Fail(CatalogAdminStatus.NotFound, "Product not found.") : result;
     }
 
     public async Task<CatalogAdminResult<AdminProductResponse>> CreateAsync(CreateProductRequest request, CancellationToken cancellationToken = default)
     {
-        if (!await IsAdminAsync(cancellationToken))
+        if (await EditorAsync(cancellationToken) is not { } editor || !editor.TryOwner(request.StoreId, out var owner))
         {
             return Forbidden<AdminProductResponse>();
         }
@@ -100,7 +125,7 @@ public sealed partial class CatalogAdminService(
             return Invalid<AdminProductResponse>(problem);
         }
 
-        var product = new Product { Sku = sku, Name = request.Name.Trim(), Description = (request.Description ?? string.Empty).Trim(), Price = request.Price, Mrp = request.Mrp, UnitOfMeasure = unit, CategoryId = request.CategoryId };
+        var product = new Product { Sku = sku, Name = request.Name.Trim(), Description = (request.Description ?? string.Empty).Trim(), Price = request.Price, Mrp = request.Mrp, UnitOfMeasure = unit, CategoryId = request.CategoryId, StoreId = owner };
         var first = new ProductVariant { ProductId = product.Id, Sku = sku, Label = unit, Price = request.Price, Mrp = request.Mrp, IsDefault = true };
         var change = await store.CreateProductAsync(product, first, cancellationToken);
         return change == CatalogChange.Succeeded ? await ReloadAsync(product.Id, cancellationToken) : Failure(change);
@@ -108,9 +133,9 @@ public sealed partial class CatalogAdminService(
 
     public async Task<CatalogAdminResult<AdminProductResponse>> UpdateAsync(Guid productId, UpdateProductRequest request, CancellationToken cancellationToken = default)
     {
-        if (!await IsAdminAsync(cancellationToken))
+        if (await DenyAsync(productId, cancellationToken) is { } denied)
         {
-            return Forbidden<AdminProductResponse>();
+            return denied;
         }
 
         var unit = request.UnitOfMeasure?.Trim() ?? string.Empty;
@@ -126,9 +151,9 @@ public sealed partial class CatalogAdminService(
 
     public async Task<CatalogAdminResult<AdminProductResponse>> SaveTranslationAsync(Guid productId, string locale, SaveTranslationRequest request, CancellationToken cancellationToken = default)
     {
-        if (!await IsAdminAsync(cancellationToken))
+        if (await DenyAsync(productId, cancellationToken) is { } denied)
         {
-            return Forbidden<AdminProductResponse>();
+            return denied;
         }
 
         locale = (locale ?? string.Empty).Trim().ToLowerInvariant();
@@ -144,9 +169,9 @@ public sealed partial class CatalogAdminService(
 
     public async Task<CatalogAdminResult<AdminProductResponse>> DeleteTranslationAsync(Guid productId, string locale, CancellationToken cancellationToken = default)
     {
-        if (!await IsAdminAsync(cancellationToken))
+        if (await DenyAsync(productId, cancellationToken) is { } denied)
         {
-            return Forbidden<AdminProductResponse>();
+            return denied;
         }
 
         var change = await store.DeleteTranslationAsync(productId, (locale ?? string.Empty).Trim().ToLowerInvariant(), cancellationToken);
@@ -155,9 +180,9 @@ public sealed partial class CatalogAdminService(
 
     public async Task<CatalogAdminResult<AdminProductResponse>> AddVariantAsync(Guid productId, SaveVariantRequest request, CancellationToken cancellationToken = default)
     {
-        if (!await IsAdminAsync(cancellationToken))
+        if (await DenyAsync(productId, cancellationToken) is { } denied)
         {
-            return Forbidden<AdminProductResponse>();
+            return denied;
         }
 
         var sku = request.Sku?.Trim() ?? string.Empty;
@@ -173,9 +198,9 @@ public sealed partial class CatalogAdminService(
 
     public async Task<CatalogAdminResult<AdminProductResponse>> UpdateVariantAsync(Guid productId, Guid variantId, SaveVariantRequest request, CancellationToken cancellationToken = default)
     {
-        if (!await IsAdminAsync(cancellationToken))
+        if (await DenyAsync(productId, cancellationToken) is { } denied)
         {
-            return Forbidden<AdminProductResponse>();
+            return denied;
         }
 
         var sku = request.Sku?.Trim() ?? string.Empty;
@@ -191,9 +216,9 @@ public sealed partial class CatalogAdminService(
 
     public async Task<CatalogAdminResult<AdminProductResponse>> MakeDefaultAsync(Guid productId, Guid variantId, CancellationToken cancellationToken = default)
     {
-        if (!await IsAdminAsync(cancellationToken))
+        if (await DenyAsync(productId, cancellationToken) is { } denied)
         {
-            return Forbidden<AdminProductResponse>();
+            return denied;
         }
 
         var change = await store.MakeDefaultAsync(productId, variantId, cancellationToken);
@@ -202,9 +227,9 @@ public sealed partial class CatalogAdminService(
 
     public async Task<CatalogAdminResult<AdminProductResponse>> SetImageAsync(Guid productId, Stream content, long length, CancellationToken cancellationToken = default)
     {
-        if (!await IsAdminAsync(cancellationToken))
+        if (await DenyAsync(productId, cancellationToken) is { } denied)
         {
-            return Forbidden<AdminProductResponse>();
+            return denied;
         }
 
         if (length <= 0 || length > MaxImageBytes)
@@ -241,9 +266,9 @@ public sealed partial class CatalogAdminService(
 
     public async Task<CatalogAdminResult<AdminProductResponse>> RemoveImageAsync(Guid productId, CancellationToken cancellationToken = default)
     {
-        if (!await IsAdminAsync(cancellationToken))
+        if (await DenyAsync(productId, cancellationToken) is { } denied)
         {
-            return Forbidden<AdminProductResponse>();
+            return denied;
         }
 
         var (change, previous) = await store.SetImageAsync(productId, null, cancellationToken);
@@ -315,7 +340,8 @@ public sealed partial class CatalogAdminService(
         return new AdminProductResponse(
             product.Id, product.Sku, product.Name, product.Description, product.CategoryId, bundle.CategoryName, product.UnitOfMeasure, product.ImageUrl, product.IsActive, product.Price, product.Mrp,
             bundle.Variants.OrderBy(variant => variant.SortOrder).ThenBy(variant => variant.Price).Select(variant => new AdminVariantResponse(variant.Id, variant.Sku, variant.Label, variant.Price, variant.Mrp, variant.SortOrder, variant.IsDefault, variant.IsActive)).ToArray(),
-            bundle.Translations.OrderBy(translation => translation.Locale).Select(translation => new AdminTranslationResponse(translation.Locale, translation.Name, translation.Description)).ToArray());
+            bundle.Translations.OrderBy(translation => translation.Locale).Select(translation => new AdminTranslationResponse(translation.Locale, translation.Name, translation.Description)).ToArray(),
+            product.StoreId);
     }
 }
 

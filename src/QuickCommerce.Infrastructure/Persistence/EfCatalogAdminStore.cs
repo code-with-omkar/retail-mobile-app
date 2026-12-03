@@ -10,9 +10,14 @@ public sealed class EfCatalogAdminStore(QuickCommerceDbContext db) : ICatalogAdm
 {
     private const int Attempts = 4;
 
-    private IQueryable<Product> Searched(string? search)
+    private IQueryable<Product> Searched(string? search, ProductFilter? filter = null)
     {
         var query = db.Products.AsNoTracking().AsQueryable();
+        if (filter?.VisibleStoreIds is { } visible)
+        {
+            query = query.Where(product => product.StoreId == null || visible.Contains(product.StoreId.Value));
+        }
+
         return search is null ? query : query.Where(product => product.Name.Contains(search) || product.Sku.Contains(search));
     }
 
@@ -24,15 +29,15 @@ public sealed class EfCatalogAdminStore(QuickCommerceDbContext db) : ICatalogAdm
 
     public async Task<ProductCounts> CountProductsAsync(string? search, ProductFilter? filter = null, CancellationToken cancellationToken = default)
     {
-        var categories = await OnSale(Searched(search), filter).GroupBy(product => product.CategoryId).Select(group => new { group.Key, Count = group.Count() }).ToListAsync(cancellationToken);
-        var inCategories = InCategories(Searched(search), filter);
+        var categories = await OnSale(Searched(search, filter), filter).GroupBy(product => product.CategoryId).Select(group => new { group.Key, Count = group.Count() }).ToListAsync(cancellationToken);
+        var inCategories = InCategories(Searched(search, filter), filter);
         return new ProductCounts(categories.ToDictionary(item => item.Key, item => item.Count),
             await inCategories.CountAsync(product => product.IsActive, cancellationToken), await inCategories.CountAsync(product => !product.IsActive, cancellationToken));
     }
 
     public async Task<(IReadOnlyList<ProductBundle> Items, int Total)> ListProductsAsync(string? search, int skip, int take, ProductFilter? filter = null, CancellationToken cancellationToken = default)
     {
-        var query = OnSale(InCategories(Searched(search), filter), filter);
+        var query = OnSale(InCategories(Searched(search, filter), filter), filter);
 
         var total = await query.CountAsync(cancellationToken);
         var products = await query.OrderBy(product => product.Name).ThenBy(product => product.Id).Skip(skip).Take(take).ToListAsync(cancellationToken);
@@ -67,10 +72,14 @@ public sealed class EfCatalogAdminStore(QuickCommerceDbContext db) : ICatalogAdm
 
     public async Task<CatalogChange> CreateProductAsync(Product product, ProductVariant firstVariant, CancellationToken cancellationToken = default)
     {
-        if (!await db.Categories.AnyAsync(category => category.Id == product.CategoryId && category.IsActive, cancellationToken))
+        var home = await db.Categories.AsNoTracking().FirstOrDefaultAsync(category => category.Id == product.CategoryId && category.IsActive, cancellationToken);
+        // A store's own category takes only that store's products.
+        if (home is null || (home.StoreId is not null && product.StoreId is not null && home.StoreId != product.StoreId))
         {
             return CatalogChange.CategoryMissing;
         }
+
+        product.StoreId ??= home.StoreId;
 
         if (await SkuTakenAsync(product.Sku, null, null, cancellationToken))
         {
@@ -101,7 +110,7 @@ public sealed class EfCatalogAdminStore(QuickCommerceDbContext db) : ICatalogAdm
             return CatalogChange.NotFound;
         }
 
-        if (!await db.Categories.AnyAsync(category => category.Id == categoryId && (category.IsActive || category.Id == product.CategoryId), cancellationToken))
+        if (!await db.Categories.AnyAsync(category => category.Id == categoryId && (category.IsActive || category.Id == product.CategoryId) && (category.StoreId == null || category.StoreId == product.StoreId), cancellationToken))
         {
             return CatalogChange.CategoryMissing;
         }
@@ -270,17 +279,22 @@ public sealed class EfCatalogAdminStore(QuickCommerceDbContext db) : ICatalogAdm
     {
         var rows = await db.ProductVariants.AsNoTracking()
             .Where(variant => variant.IsActive)
-            .Join(db.Products.AsNoTracking().Where(product => product.IsActive), variant => variant.ProductId, product => product.Id, (variant, product) => new { variant, product })
+            .Join(db.Products.AsNoTracking().Where(product => product.IsActive && (product.StoreId == null || product.StoreId == storeId)), variant => variant.ProductId, product => product.Id, (variant, product) => new { variant, product })
             .GroupJoin(db.StoreVariantInventory.AsNoTracking().Where(stock => stock.StoreId == storeId), row => row.variant.Id, stock => stock.VariantId, (row, stock) => new { row.variant, row.product, stock })
             .SelectMany(row => row.stock.DefaultIfEmpty(), (row, stock) => new { row.variant, row.product, stock })
             .OrderBy(row => row.product.Name).ThenBy(row => row.variant.SortOrder)
             .ToListAsync(cancellationToken);
-        return rows.Select(row => new StockRowResponse(row.product.Id, row.product.Name, row.variant.Id, row.variant.Label, row.stock is not null, row.stock?.AvailableQuantity ?? 0, row.stock?.ReorderThreshold ?? 5, row.stock?.PriceOverride, row.variant.Price, row.variant.Mrp)).ToArray();
+        return rows.Select(row => new StockRowResponse(row.product.Id, row.product.Name, row.variant.Id, row.variant.Label, row.stock is not null, row.stock?.AvailableQuantity ?? 0, row.stock?.ReorderThreshold ?? 5, row.stock?.PriceOverride, row.variant.Price, row.variant.Mrp, row.product.CategoryId, row.product.ImageUrl, row.product.StoreId)).ToArray();
     }
 
     public async Task<StockPage> PageStockAsync(Guid storeId, StockQuery query, CancellationToken cancellationToken = default)
     {
-        var products = db.Products.AsNoTracking().Where(product => product.IsActive);
+        var products = db.Products.AsNoTracking().Where(product => product.IsActive && (product.StoreId == null || product.StoreId == storeId));
+        if (query.CategoryId is { } categoryId)
+        {
+            products = products.Where(product => product.CategoryId == categoryId || db.Categories.Any(category => category.Id == product.CategoryId && category.ParentCategoryId == categoryId));
+        }
+
         if (query.Search is { } search)
         {
             products = products.Where(product => product.Name.Contains(search));
@@ -293,9 +307,24 @@ public sealed class EfCatalogAdminStore(QuickCommerceDbContext db) : ICatalogAdm
         var matchingCount = await matching.CountAsync(cancellationToken);
         var carriedCount = await carried.CountAsync(cancellationToken);
 
-        var rows = await (query.CarriedOnly ? carried : matching)
-            .OrderBy(row => row.product.Name).ThenBy(row => row.variant.SortOrder).ThenBy(row => row.variant.Id)
-            .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)
+        var chosen = query.CarriedOnly ? carried : matching;
+        if (query.ByProduct)
+        {
+            // The page is of products, so count and cut products, then read every size of those on the page.
+            var sized = products.Where(product => db.ProductVariants.Any(variant => variant.ProductId == product.Id && variant.IsActive));
+            var sold = sized.Where(product => db.ProductVariants.Any(variant => variant.ProductId == product.Id && variant.IsActive && db.StoreVariantInventory.Any(stock => stock.StoreId == storeId && stock.VariantId == variant.Id)));
+            matchingCount = await sized.CountAsync(cancellationToken);
+            carriedCount = await sold.CountAsync(cancellationToken);
+            var onPage = await (query.CarriedOnly ? sold : sized)
+                .OrderBy(product => product.Name).ThenBy(product => product.Id)
+                .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)
+                .Select(product => product.Id)
+                .ToListAsync(cancellationToken);
+            chosen = matching.Where(row => onPage.Contains(row.product.Id));
+        }
+
+        var ordered = chosen.OrderBy(row => row.product.Name).ThenBy(row => row.product.Id).ThenBy(row => row.variant.SortOrder).ThenBy(row => row.variant.Id);
+        var rows = await (query.ByProduct ? ordered : ordered.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize))
             .ToListAsync(cancellationToken);
         var ids = rows.Select(row => row.variant.Id).ToArray();
         var stockRows = await db.StoreVariantInventory.AsNoTracking()
@@ -305,7 +334,7 @@ public sealed class EfCatalogAdminStore(QuickCommerceDbContext db) : ICatalogAdm
         var items = rows.Select(row =>
         {
             var stock = stockRows.GetValueOrDefault(row.variant.Id);
-            return new StockRowResponse(row.product.Id, row.product.Name, row.variant.Id, row.variant.Label, stock is not null, stock?.AvailableQuantity ?? 0, stock?.ReorderThreshold ?? 5, stock?.PriceOverride, row.variant.Price, row.variant.Mrp);
+            return new StockRowResponse(row.product.Id, row.product.Name, row.variant.Id, row.variant.Label, stock is not null, stock?.AvailableQuantity ?? 0, stock?.ReorderThreshold ?? 5, stock?.PriceOverride, row.variant.Price, row.variant.Mrp, row.product.CategoryId, row.product.ImageUrl, row.product.StoreId);
         }).ToArray();
         return new StockPage(items, query.CarriedOnly ? carriedCount : matchingCount, query.Page, query.PageSize, matchingCount, carriedCount);
     }
@@ -316,7 +345,7 @@ public sealed class EfCatalogAdminStore(QuickCommerceDbContext db) : ICatalogAdm
         {
             var variant = await db.ProductVariants.AsNoTracking().FirstOrDefaultAsync(item => item.Id == variantId, cancellationToken);
             var product = variant is null ? null : await db.Products.AsNoTracking().FirstOrDefaultAsync(item => item.Id == variant.ProductId, cancellationToken);
-            if (variant is null || product is null)
+            if (variant is null || product is null || (product.StoreId is not null && product.StoreId != storeId))
             {
                 return null;
             }
@@ -344,7 +373,7 @@ public sealed class EfCatalogAdminStore(QuickCommerceDbContext db) : ICatalogAdm
 
                 await db.SaveChangesAsync(cancellationToken);
                 db.ChangeTracker.Clear();
-                return new StockRowResponse(product.Id, product.Name, variant.Id, variant.Label, carried, carried ? available : 0, carried ? reorderThreshold : 5, carried ? priceOverride : null, variant.Price, variant.Mrp);
+                return new StockRowResponse(product.Id, product.Name, variant.Id, variant.Label, carried, carried ? available : 0, carried ? reorderThreshold : 5, carried ? priceOverride : null, variant.Price, variant.Mrp, product.CategoryId, product.ImageUrl, product.StoreId);
             }
             catch (Exception ex) when ((ex is DbUpdateConcurrencyException || ex is DbUpdateException || SqlErrors.IsDeadlock(ex)) && attempt < Attempts)
             {

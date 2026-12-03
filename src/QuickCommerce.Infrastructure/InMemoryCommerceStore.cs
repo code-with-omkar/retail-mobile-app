@@ -69,7 +69,7 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
     public Task<(IReadOnlyList<Product> Items, int TotalCount)> GetActiveProductPageAsync(string? search, Guid? categoryId, int skip, int take, CancellationToken cancellationToken = default)
     {
         var query = Products
-            .Where(product => product.IsActive)
+            .Where(product => product.IsActive && product.StoreId is null)
             .Where(product => string.IsNullOrWhiteSpace(search)
                 || product.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
                 || product.Description.Contains(search, StringComparison.OrdinalIgnoreCase)
@@ -85,7 +85,7 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
     {
         var carried = CarriedProductIds(storeId);
         var query = Products
-            .Where(product => product.IsActive && carried.Contains(product.Id))
+            .Where(product => product.IsActive && (product.StoreId is null || product.StoreId == storeId) && carried.Contains(product.Id))
             .Where(product => string.IsNullOrWhiteSpace(search)
                 || product.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
                 || product.Description.Contains(search, StringComparison.OrdinalIgnoreCase)
@@ -785,6 +785,34 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
         }
     }
 
+    public Task<Campaign?> SetShowCountdownAsync(Guid id, bool show, CancellationToken cancellationToken = default)
+    {
+        lock (SyncRoot)
+        {
+            var campaign = Campaigns.FirstOrDefault(item => item.Id == id);
+            if (campaign is not null && campaign.IsActive)
+            {
+                campaign.ShowCountdown = show;
+            }
+
+            return Task.FromResult(campaign);
+        }
+    }
+
+    public Task<Campaign?> SetPictureShapeAsync(Guid id, string? shape, CancellationToken cancellationToken = default)
+    {
+        lock (SyncRoot)
+        {
+            var campaign = Campaigns.FirstOrDefault(item => item.Id == id);
+            if (campaign is not null && campaign.IsActive)
+            {
+                campaign.PictureShape = shape;
+            }
+
+            return Task.FromResult(campaign);
+        }
+    }
+
     public Task<Campaign?> SetCardAnimationAsync(Guid id, string? url, string? color, CancellationToken cancellationToken = default)
     {
         lock (SyncRoot)
@@ -819,6 +847,21 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
             }
 
             return Task.FromResult(campaign);
+        }
+    }
+
+    public Task RemoveCampaignAsync(Guid id, DateTime now, CancellationToken cancellationToken = default)
+    {
+        lock (SyncRoot)
+        {
+            var campaign = Campaigns.FirstOrDefault(item => item.Id == id && item.RemovedAt is null);
+            if (campaign is not null)
+            {
+                campaign.IsActive = false;
+                campaign.RemovedAt = now;
+            }
+
+            return Task.CompletedTask;
         }
     }
 
@@ -865,7 +908,7 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
             return Task.FromResult<IReadOnlyList<ActiveOffer>>(Campaigns
                 .Where(campaign => OfferRules.ShowsAsBanner(campaign, now) && OfferRules.AppliesToStore(campaign, storeId))
                 .OrderByDescending(campaign => campaign.StartsAt)
-                .Select(campaign => new ActiveOffer(campaign.Id, campaign.TitleEn, string.IsNullOrEmpty(campaign.BodyEn) ? null : campaign.BodyEn, campaign.TitleMr, campaign.BodyMr, campaign.ImageUrl, campaign.DiscountPercent, campaign.EndsAt, campaign.Products.Select(link => link.ProductId).ToArray(), campaign.ShowOnLoad, OfferRules.CardDesign(campaign), campaign.Ribbon, campaign.Animation, OfferRules.Theme(campaign)) { ShowOnWelcome = campaign.ShowOnWelcome, WelcomeAnimationUrl = campaign.WelcomeAnimationUrl, WelcomeAnimationColor = campaign.WelcomeAnimationColor, CardAnimationUrl = campaign.CardAnimationUrl, CardAnimationColor = campaign.CardAnimationColor })
+                .Select(campaign => new ActiveOffer(campaign.Id, campaign.TitleEn, string.IsNullOrEmpty(campaign.BodyEn) ? null : campaign.BodyEn, campaign.TitleMr, campaign.BodyMr, campaign.ImageUrl, campaign.DiscountPercent, campaign.EndsAt is { } ends ? DateTime.SpecifyKind(ends, DateTimeKind.Utc) : null, campaign.Products.Select(link => link.ProductId).ToArray(), campaign.ShowOnLoad, OfferRules.CardDesign(campaign), campaign.Ribbon, campaign.Animation, OfferRules.Theme(campaign)) { ShowOnWelcome = campaign.ShowOnWelcome, WelcomeAnimationUrl = campaign.WelcomeAnimationUrl, WelcomeAnimationColor = campaign.WelcomeAnimationColor, CardAnimationUrl = campaign.CardAnimationUrl, CardAnimationColor = campaign.CardAnimationColor, PictureShape = campaign.PictureShape, ShowCountdown = campaign.ShowCountdown })
                 .ToArray());
         }
     }
@@ -1325,7 +1368,7 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
     {
         lock (SyncRoot)
         {
-            var searched = Products.Where(item => search is null || item.Name.Contains(search, StringComparison.OrdinalIgnoreCase) || item.Sku.Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
+            var searched = Products.Where(item => (filter?.VisibleStoreIds is not { } stores || item.StoreId is null || stores.Contains(item.StoreId.Value))).Where(item => search is null || item.Name.Contains(search, StringComparison.OrdinalIgnoreCase) || item.Sku.Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
             var inCategories = searched.Where(item => filter?.CategoryIds is not { Count: > 0 } ids || ids.Contains(item.CategoryId)).ToArray();
             return Task.FromResult(new ProductCounts(
                 searched.Where(item => filter?.Active is not { } active || item.IsActive == active).GroupBy(item => item.CategoryId).ToDictionary(group => group.Key, group => group.Count()),
@@ -1338,6 +1381,7 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
         lock (SyncRoot)
         {
             var matches = Products
+                .Where(item => (filter?.VisibleStoreIds is not { } stores || item.StoreId is null || stores.Contains(item.StoreId.Value)))
                 .Where(product => search is null || product.Name.Contains(search, StringComparison.OrdinalIgnoreCase) || product.Sku.Contains(search, StringComparison.OrdinalIgnoreCase))
                 .Where(product => filter?.CategoryIds is not { Count: > 0 } ids || ids.Contains(product.CategoryId))
                 .Where(product => filter?.Active is not { } active || product.IsActive == active)
@@ -1359,10 +1403,13 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
     {
         lock (SyncRoot)
         {
-            if (!Categories.Any(category => category.Id == product.CategoryId && category.IsActive))
+            var home = Categories.FirstOrDefault(category => category.Id == product.CategoryId && category.IsActive);
+            if (home is null || (home.StoreId is not null && product.StoreId is not null && home.StoreId != product.StoreId))
             {
                 return Task.FromResult(CatalogChange.CategoryMissing);
             }
+
+            product.StoreId ??= home.StoreId;
 
             if (SkuInUse(product.Sku, null, null))
             {
@@ -1385,7 +1432,7 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
                 return Task.FromResult(CatalogChange.NotFound);
             }
 
-            if (!Categories.Any(category => category.Id == categoryId && (category.IsActive || category.Id == product.CategoryId)))
+            if (!Categories.Any(category => category.Id == categoryId && (category.IsActive || category.Id == product.CategoryId) && (category.StoreId is null || category.StoreId == product.StoreId)))
             {
                 return Task.FromResult(CatalogChange.CategoryMissing);
             }
@@ -1523,9 +1570,18 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
     async Task<StockPage> ICatalogAdminStore.PageStockAsync(Guid storeId, StockQuery query, CancellationToken cancellationToken)
     {
         var all = await ((ICatalogAdminStore)this).ListStockAsync(storeId, cancellationToken);
-        var matching = all.Where(row => query.Search is null || row.ProductName.Contains(query.Search, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var matching = all.Where(row => query.CategoryId is not { } wanted || row.CategoryId == wanted || Categories.Any(category => category.Id == row.CategoryId && category.ParentCategoryId == wanted))
+            .Where(row => query.Search is null || row.ProductName.Contains(query.Search, StringComparison.OrdinalIgnoreCase)).ToArray();
         var carried = matching.Where(row => row.Carried).ToArray();
         var chosen = query.CarriedOnly ? carried : matching;
+        if (query.ByProduct)
+        {
+            var sized = matching.GroupBy(row => row.ProductId).ToArray();
+            var sold = sized.Where(sizes => sizes.Any(row => row.Carried)).ToArray();
+            var wanted = query.CarriedOnly ? sold : sized;
+            return new StockPage(wanted.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).SelectMany(sizes => sizes).ToArray(), wanted.Length, query.Page, query.PageSize, sized.Length, sold.Length);
+        }
+
         return new StockPage(chosen.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToArray(), chosen.Length, query.Page, query.PageSize, matching.Length, carried.Length);
     }
 
@@ -1535,12 +1591,12 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
         {
             return Task.FromResult<IReadOnlyList<StockRowResponse>>(Variants
                 .Where(variant => variant.IsActive)
-                .Join(Products.Where(product => product.IsActive), variant => variant.ProductId, product => product.Id, (variant, product) => (variant, product))
+                .Join(Products.Where(product => product.IsActive && (product.StoreId is null || product.StoreId == storeId)), variant => variant.ProductId, product => product.Id, (variant, product) => (variant, product))
                 .OrderBy(row => row.product.Name).ThenBy(row => row.variant.SortOrder)
                 .Select(row =>
                 {
                     var stock = Inventory.FirstOrDefault(item => item.StoreId == storeId && item.VariantId == row.variant.Id);
-                    return new StockRowResponse(row.product.Id, row.product.Name, row.variant.Id, row.variant.Label, stock is not null, stock?.AvailableQuantity ?? 0, stock?.ReorderThreshold ?? 5, stock?.PriceOverride, row.variant.Price, row.variant.Mrp);
+                    return new StockRowResponse(row.product.Id, row.product.Name, row.variant.Id, row.variant.Label, stock is not null, stock?.AvailableQuantity ?? 0, stock?.ReorderThreshold ?? 5, stock?.PriceOverride, row.variant.Price, row.variant.Mrp, row.product.CategoryId, row.product.ImageUrl, row.product.StoreId);
                 }).ToArray());
         }
     }
@@ -1551,7 +1607,7 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
         {
             var variant = Variants.FirstOrDefault(item => item.Id == variantId);
             var product = variant is null ? null : Products.FirstOrDefault(item => item.Id == variant.ProductId);
-            if (variant is null || product is null)
+            if (variant is null || product is null || (product.StoreId is not null && product.StoreId != storeId))
             {
                 return Task.FromResult<StockRowResponse?>(null);
             }
@@ -1575,7 +1631,7 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
                 row.PriceOverride = priceOverride;
             }
 
-            return Task.FromResult<StockRowResponse?>(new StockRowResponse(product.Id, product.Name, variant.Id, variant.Label, carried, carried ? available : 0, carried ? reorderThreshold : 5, carried ? priceOverride : null, variant.Price, variant.Mrp));
+            return Task.FromResult<StockRowResponse?>(new StockRowResponse(product.Id, product.Name, variant.Id, variant.Label, carried, carried ? available : 0, carried ? reorderThreshold : 5, carried ? priceOverride : null, variant.Price, variant.Mrp, product.CategoryId, product.ImageUrl, product.StoreId));
         }
     }
 

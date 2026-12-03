@@ -99,7 +99,7 @@ import { Role } from '../../core/models/domain.model';
 
     /* other screens keep their natural height and the page scrolls; a list screen takes the rest of the window */
     .content > * { flex-shrink: 0; }
-    .content ::ng-deep app-orders, .content ::ng-deep app-user-master, .content ::ng-deep app-stores, .content ::ng-deep app-categories, .content ::ng-deep app-delivery-slots, .content ::ng-deep app-commission, .content ::ng-deep app-ads, .content ::ng-deep app-coupons, .content ::ng-deep app-festivals, .content ::ng-deep app-campaigns, .content ::ng-deep app-approvals, .content ::ng-deep app-complaints, .content ::ng-deep app-notifications, .content ::ng-deep app-placement { flex: 1 1 0; min-height: 430px; display: flex; flex-direction: column; }
+    .content ::ng-deep app-catalogue, .content ::ng-deep app-orders, .content ::ng-deep app-user-master, .content ::ng-deep app-stores, .content ::ng-deep app-categories, .content ::ng-deep app-delivery-slots, .content ::ng-deep app-commission, .content ::ng-deep app-ads, .content ::ng-deep app-coupons, .content ::ng-deep app-festivals, .content ::ng-deep app-campaigns, .content ::ng-deep app-approvals, .content ::ng-deep app-complaints, .content ::ng-deep app-notifications, .content ::ng-deep app-placement { flex: 1 1 0; min-height: 430px; display: flex; flex-direction: column; }
 
     .page-help { display: flex; align-items: center; gap: 7px; margin: -8px 0 8px; font-size: 11px; font-weight: 700; color: var(--muted); }
 

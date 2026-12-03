@@ -69,7 +69,8 @@ public sealed record CatalogCategoryResponse(
     Guid Id,
     string Name,
     Guid? ParentCategoryId,
-    IReadOnlyDictionary<string, CatalogCategoryTranslation> Translations);
+    IReadOnlyDictionary<string, CatalogCategoryTranslation> Translations,
+    string? ImageUrl = null);
 
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount)
 {

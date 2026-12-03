@@ -1,6 +1,7 @@
 import { FilterLayoutComponent } from '../../shared/components/filter-layout/filter-layout.component';
 import { FilterGroup, Selection } from '../../shared/components/filter-layout/filter-state';
 import { LoaderComponent } from '../../shared/components/loader/loader.component';
+import { FileUploadComponent } from '../../shared/components/file-upload/file-upload.component';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -11,7 +12,7 @@ import { Store } from '../../core/models/domain.model';
 import { SidePanelComponent } from '../../shared/components/side-panel/side-panel.component';
 import { storeChoices } from '../../shared/utils/stores';
 
-export interface AdminCategory { id: string; name: string; parentCategoryId: string | null; isActive: boolean; productCount: number; }
+export interface AdminCategory { id: string; name: string; parentCategoryId: string | null; isActive: boolean; productCount: number; imageUrl?: string | null; }
 
 /** A top-level category with the sub-categories under it. */
 export interface CategoryGroup { category: AdminCategory; subs: AdminCategory[]; }
@@ -41,13 +42,14 @@ const MAX_PAGES = 20;
 @Component({
   selector: 'app-categories',
   standalone: true,
-  imports: [CommonModule, FormsModule, SidePanelComponent, LoaderComponent, FilterLayoutComponent],
+  imports: [CommonModule, FormsModule, SidePanelComponent, LoaderComponent, FilterLayoutComponent, FileUploadComponent],
   template: `
     <section class="page">
       <div class="top"><div><h2>Categories</h2>
       <p class="muted">Choose a category, then move products between the two boxes. A product's category is the same in every shop.</p></div>
         <div class="top-actions">
           <ng-container *ngIf="selected() as c">
+            <img class="cat-pic" *ngIf="c.imageUrl" [src]="img(c.imageUrl)" [alt]="'Picture of ' + c.name" />
             <span class="state" [class.off]="!c.isActive">{{ c.isActive ? 'Shown in the app' : 'Hidden' }}</span>
             <button type="button" class="ghost" (click)="edit(c)">Edit category</button>
             <button type="button" class="ghost" *ngIf="!c.parentCategoryId" (click)="startNew(c.id)">＋ Sub-category</button>
@@ -119,6 +121,7 @@ const MAX_PAGES = 20;
             <option *ngFor="let p of parentChoices()" [value]="p.id">{{ p.name }}</option>
           </select>
         </label>
+        <app-file-upload label="Picture" hint="A square picture looks best. The app shows an icon when there is none." [previewUrl]="preview()" [busy]="busy()" (fileSelected)="pickPicture($event)" (removed)="dropPicture()"></app-file-upload>
         <label class="check"><input type="checkbox" name="active" [(ngModel)]="isActive" /> Shown in the app</label>
         <div panelActions class="bar">
           <button type="button" class="pill" (click)="reset()">Cancel</button>
@@ -132,6 +135,7 @@ const MAX_PAGES = 20;
     .page{max-width:1280px;width:100%;flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
     header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
     h2{font-family:var(--display);font-size:28px;letter-spacing:-1px;margin:0 0 4px}
+    .cat-pic{width:40px;height:40px;border-radius:10px;object-fit:cover;align-self:center;border:1px solid var(--line)}
     h3{margin:0;font:800 14px 'Plus Jakarta Sans',sans-serif;display:flex;gap:8px;align-items:center}
     h3 small{background:var(--soft);border-radius:999px;padding:2px 9px;font-size:11px}
     .muted{color:var(--muted);font-size:12px;margin:0}
@@ -366,11 +370,39 @@ export class CategoriesComponent implements OnInit {
 
   startNew(parentId: string) { this.reset(); this.parentId = parentId; this.error.set(null); this.notice.set(null); this.panelOpen.set(true); }
 
-  reset() { this.panelOpen.set(false); this.editing.set(null); this.name = ''; this.parentId = ''; this.isActive = true; }
+  reset() { this.panelOpen.set(false); this.editing.set(null); this.name = ''; this.parentId = ''; this.isActive = true; this.clearPicture(); }
+
+  /** The picture chosen in the panel; it is sent when the category is saved. */
+  private picture: File | null = null;
+  private removePicture = false;
+  /** What the panel shows: the chosen file, otherwise the saved picture. */
+  readonly preview = signal<string | null>(null);
+
+  pickPicture(file: File) {
+    this.picture = file; this.removePicture = false;
+    this.preview.set(typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null);
+  }
+
+  dropPicture() { this.removePicture = !!this.editing()?.imageUrl; this.picture = null; this.preview.set(null); }
+
+  private clearPicture() { this.picture = null; this.removePicture = false; this.preview.set(null); }
+
+  /** The picture call that follows saving, or nothing to do. */
+  private savePicture(id: string | undefined): Observable<unknown> {
+    if (!id) return of(null);
+    const url = '/admin/catalog/categories/' + id + '/image';
+    if (this.picture) {
+      const data = new FormData();
+      data.append('file', this.picture);
+      return this.api.post(url, data);
+    }
+    return this.removePicture ? this.api.delete(url) : of(null);
+  }
 
   edit(c: AdminCategory) {
     this.editing.set(c);
     this.name = c.name; this.parentId = c.parentCategoryId ?? ''; this.isActive = c.isActive;
+    this.clearPicture(); this.preview.set(c.imageUrl ? this.img(c.imageUrl) : null);
     this.error.set(null); this.notice.set(null); this.panelOpen.set(true);
   }
 
@@ -380,13 +412,19 @@ export class CategoriesComponent implements OnInit {
     const editing = this.editing();
     const body = { name: this.name.trim(), parentCategoryId: this.parentId || null, isActive: this.isActive };
     const call = editing ? this.api.put<AdminCategory>('/admin/catalog/categories/' + editing.id, body) : this.api.post<AdminCategory>('/admin/catalog/categories', body);
-    call.subscribe({
-      next: r => {
-        this.busy.set(false);
+    call.pipe(
+      switchMap(r => {
         const id = editing?.id ?? r.data?.id;
+        // The category is saved even when its picture is refused, so that is said instead of failing the whole save.
+        return this.savePicture(id).pipe(map(() => ({ id, problem: '' })), catchError(e => of({ id, problem: e?.message ?? 'The picture could not be saved.' })));
+      }),
+    ).subscribe({
+      next: ({ id, problem }) => {
+        this.busy.set(false);
         this.reset();
         if (id && !editing) this.choose(id); // a new category is shown at once, ready to be filled
-        this.notice.set(editing ? 'Category saved.' : 'Category added.');
+        if (problem) this.error.set('Category saved, but not its picture: ' + problem);
+        else this.notice.set(editing ? 'Category saved.' : 'Category added.');
         this.load();
       },
       error: e => { this.busy.set(false); this.error.set(e?.message ?? 'Could not save the category.'); },

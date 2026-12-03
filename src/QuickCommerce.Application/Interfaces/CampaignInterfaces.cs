@@ -31,7 +31,8 @@ public sealed record CampaignRequest(
     Guid? FestivalId = null,
     bool ShowOnWelcome = false,
     string? WelcomeAnimationUrl = null,
-    string? WelcomeAnimationColor = null);
+    string? WelcomeAnimationColor = null,
+    string? PictureShape = null, bool ShowCountdown = false);
 
 public sealed record CampaignStoreInfo(Guid Id, string Name);
 
@@ -67,7 +68,8 @@ public sealed record CampaignResponse(
     string? FestivalName = null,
     bool ShowOnWelcome = false,
     string? CardAnimationUrl = null,
-    string? CardAnimationColor = null);
+    string? CardAnimationColor = null,
+    string? PictureShape = null, bool ShowCountdown = false);
 
 /// <summary>Where a campaign is: waiting for its start time, sent (to <see cref="CampaignResponse.RecipientCount"/> customers) or cancelled before it was sent.</summary>
 public static class CampaignStatuses
@@ -99,7 +101,7 @@ public static class CampaignReasons
 }
 
 /// <param name="CardAnimationUrl">An animation, picture or video for the card; null leaves it as it is, empty removes it.</param>
-public sealed record CampaignCardRequest(string? CardDesign, string? ImageUrl, string? Ribbon = null, string? Animation = null, string? CardAnimationUrl = null, string? CardAnimationColor = null);
+public sealed record CampaignCardRequest(string? CardDesign, string? ImageUrl, string? Ribbon = null, string? Animation = null, string? CardAnimationUrl = null, string? CardAnimationColor = null, string? PictureShape = null, bool? ShowCountdown = null);
 
 public interface ICampaignAdminService
 {
@@ -117,6 +119,9 @@ public interface ICampaignAdminService
     /// </summary>
     Task<CampaignOperationResult<CampaignResponse>> CancelAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>Takes an offer out of the customer app and the portal list, ending any discount. One not sent yet is cancelled first.</summary>
+    Task<CampaignOperationResult<CampaignResponse>> RemoveAsync(Guid id, CancellationToken cancellationToken = default);
+
     /// <summary>Ends a running discount now (the message already sent stays sent). 409 when it has no discount or the discount is not running.</summary>
     Task<CampaignOperationResult<CampaignResponse>> EndDiscountAsync(Guid id, CancellationToken cancellationToken = default);
 
@@ -131,6 +136,10 @@ public interface ICampaignStore
 {
     /// <summary>Sets the card design, picture, ribbon and animation of an offer that is not cancelled; null when it does not exist. Unless <paramref name="keepFestival"/>, the offer stops wearing its festival theme.</summary>
     /// <summary>Sets the card animation (empty removes it) of an offer that is not cancelled; null when it does not exist.</summary>
+    /// <summary>Sets the picture size (null is the default) of an offer that is not cancelled; null when it does not exist.</summary>
+    Task<Campaign?> SetPictureShapeAsync(Guid id, string? shape, CancellationToken cancellationToken = default);
+    Task<Campaign?> SetShowCountdownAsync(Guid id, bool show, CancellationToken cancellationToken = default);
+
     Task<Campaign?> SetCardAnimationAsync(Guid id, string? url, string? color, CancellationToken cancellationToken = default);
 
     Task<Campaign?> TrySetCardAsync(Guid id, string? cardDesign, string? imageUrl, string? ribbon, string? animation, bool keepFestival, CancellationToken cancellationToken = default);
@@ -143,6 +152,9 @@ public interface ICampaignStore
 
     /// <summary>The active stores of the organization with these ids (an unknown or other organization's id is simply missing).</summary>
     Task<IReadOnlyList<Store>> GetStoresAsync(IReadOnlyCollection<Guid> ids, Guid organizationId, CancellationToken cancellationToken = default);
+
+    /// <summary>Marks a campaign removed and inactive, so it no longer shows to customers or in the offer list. The record is kept.</summary>
+    Task RemoveCampaignAsync(Guid id, DateTime now, CancellationToken cancellationToken = default);
 
     /// <summary>Marks a campaign cancelled unless it was already sent. A fee already paid is queued for a refund; an unpaid one is closed. Returns the campaign as it now is, or null when there is none.</summary>
     Task<Campaign?> TryCancelCampaignAsync(Guid id, CancellationToken cancellationToken = default);
@@ -170,7 +182,7 @@ public interface ICampaignStore
 public sealed record NotificationPreferences(bool Offers);
 
 /// <summary>An offer that is running at a store, for the customer's Home banner.</summary>
-public sealed record ActiveOffer(Guid Id, string TitleEn, string? BodyEn, string? TitleMr, string? BodyMr, string? ImageUrl, int DiscountPercent, DateTime? EndsAt, IReadOnlyList<Guid> ProductIds, bool ShowOnLoad = false, string? CardDesign = null, string? Ribbon = null, string? Animation = null, PublicFestival? Festival = null, bool ShowOnWelcome = false, string? WelcomeAnimationUrl = null, string? WelcomeAnimationColor = null, string? CardAnimationUrl = null, string? CardAnimationColor = null);
+public sealed record ActiveOffer(Guid Id, string TitleEn, string? BodyEn, string? TitleMr, string? BodyMr, string? ImageUrl, int DiscountPercent, DateTime? EndsAt, IReadOnlyList<Guid> ProductIds, bool ShowOnLoad = false, string? CardDesign = null, string? Ribbon = null, string? Animation = null, PublicFestival? Festival = null, bool ShowOnWelcome = false, string? WelcomeAnimationUrl = null, string? WelcomeAnimationColor = null, string? CardAnimationUrl = null, string? CardAnimationColor = null, string? PictureShape = null, bool ShowCountdown = false);
 
 /// <summary>One offer opened from a notification or a banner. Anyone can read an offer that has started and was not cancelled; its fee state is never shown.</summary>
 public sealed record OfferDetail(
@@ -190,7 +202,8 @@ public sealed record OfferDetail(
     string? Animation = null,
     PublicFestival? Festival = null,
     string? CardAnimationUrl = null,
-    string? CardAnimationColor = null);
+    string? CardAnimationColor = null,
+    string? PictureShape = null, bool ShowCountdown = false);
 
 /// <summary>What is on offer at a store right now. A discount runs from its start to its end, only when it is not cancelled and (with a fee) is paid.</summary>
 public interface IOfferDiscountLookup

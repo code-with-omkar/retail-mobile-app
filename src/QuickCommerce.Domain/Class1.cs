@@ -231,6 +231,11 @@ public sealed class Category
 	public required string Name { get; set; }
 	public Guid? ParentCategoryId { get; set; }
 	public bool IsActive { get; set; } = true;
+	/// <summary>The public path of the category's picture, or null to show an icon.</summary>
+	[System.ComponentModel.DataAnnotations.MaxLength(400)]
+	public string? ImageUrl { get; set; }
+	/// <summary>The store this category belongs to; only that store shows it. Null: shared by all stores.</summary>
+	public Guid? StoreId { get; set; }
 }
 
 public sealed class Product
@@ -247,6 +252,8 @@ public sealed class Product
 	public Guid CategoryId { get; set; }
 	public string? ImageUrl { get; set; }
 	public bool IsActive { get; set; } = true;
+	/// <summary>The store this product belongs to; only that store sells it. Null: shared by all stores.</summary>
+	public Guid? StoreId { get; set; }
 }
 
 /// <summary>A password reset code. Only a keyed hash of the code is stored, never the code itself.</summary>
@@ -719,6 +726,9 @@ public sealed class Campaign
 	/// <summary>False once cancelled before it was sent.</summary>
 	public bool IsActive { get; set; } = true;
 
+	/// <summary>When it was removed from the app and the portal list; null while it is kept. A removed offer is also inactive. The record stays for reports and payments.</summary>
+	public DateTime? RemovedAt { get; set; }
+
 	/// <summary>When it was sent; null while it is waiting for its start time.</summary>
 	public DateTime? PublishedAt { get; set; }
 	public int RecipientCount { get; set; }
@@ -761,6 +771,13 @@ public sealed class Campaign
 
 	/// <summary>The products the discount is for.</summary>
 	public List<CampaignProduct> Products { get; set; } = [];
+
+	/// <summary>One of the ready picture sizes (PictureShapes); null is the old fixed shape.</summary>
+	[System.ComponentModel.DataAnnotations.MaxLength(10)]
+	public string? PictureShape { get; set; }
+
+	/// <summary>The app shows a running sale countdown to the end time.</summary>
+	public bool ShowCountdown { get; set; }
 
 	/// <summary>Also shown as a pop-up when a customer opens the app. Costs the extra "app open" fee the administrator sets.</summary>
 	public bool ShowOnLoad { get; set; }

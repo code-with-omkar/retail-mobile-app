@@ -3,9 +3,10 @@ import { CommonModule } from '@angular/common';
 import { OfferCardComponent } from '../offer-card/offer-card.component';
 import { designOf } from '../offer-card/offer-card-designs';
 import { CARD_ANIMATIONS, animationName } from '../offer-card/card-extras';
+import { sizeOf } from '../size-picker/picture-sizes';
 
-export interface OfferPreview { titleEn: string; titleMr: string; bodyEn: string; bodyMr: string; discountPercent: number; design: string; imageUrl: string | null; endsAt: string | null; popup: boolean; ribbon?: string; animation?: string; }
-export interface AdPreview { placement: string; title: string; imageUrl: string | null; }
+export interface OfferPreview { titleEn: string; titleMr: string; bodyEn: string; bodyMr: string; discountPercent: number; design: string; imageUrl: string | null; endsAt: string | null; popup: boolean; ribbon?: string; animation?: string; shape?: string; }
+export interface AdPreview { placement: string; title: string; imageUrl: string | null; shape?: string; }
 export interface CouponPreview { code: string; kind: 'Percent' | 'Flat' | 'FreeDelivery'; value: number; cap: number; minSubtotal: number; design?: string; imageUrl?: string | null; ribbon?: string; popup?: boolean; animation?: string; }
 
 /** What a coupon would take off an order of this size, as the app would show it. */
@@ -50,10 +51,11 @@ const PLACES: Record<string, { screen: string; before: string[]; after: string[]
             <div class="block">Shopping from your store</div>
             <div class="section">Offers for you</div>
             <div class="dressed"><span class="ribbon" *ngIf="o.ribbon?.trim()">{{ o.ribbon }}</span>
-            <app-offer-card *ngIf="o.design; else slim" [designKey]="o.design" [title]="offerTitle(o)" [imageUrl]="o.imageUrl" [endsAt]="o.endsAt"></app-offer-card>
+            <app-offer-card *ngIf="o.design; else slim" [designKey]="o.design" [title]="offerTitle(o)" [imageUrl]="o.imageUrl" [endsAt]="o.endsAt" [ratio]="ratio(o.shape, 'banner')"></app-offer-card>
             <ng-template #slim>
-              <div class="slim"><img *ngIf="o.imageUrl; else tagIcon" [src]="o.imageUrl" alt="" /><ng-template #tagIcon><span class="tag">%</span></ng-template>
-                <span class="text"><b>{{ offerTitle(o) || 'Offer title' }}</b><small>{{ offerLine(o) }}</small></span><span class="go">›</span></div>
+              <img class="shaped" *ngIf="o.imageUrl && o.shape; else strip" [src]="o.imageUrl" alt="" [style.aspectRatio]="ratio(o.shape, 'banner')" />
+              <ng-template #strip><div class="slim"><img *ngIf="o.imageUrl; else tagIcon" [src]="o.imageUrl" alt="" /><ng-template #tagIcon><span class="tag">%</span></ng-template>
+                <span class="text"><b>{{ offerTitle(o) || 'Offer title' }}</b><small>{{ offerLine(o) }}</small></span><span class="go">›</span></div></ng-template>
             </ng-template>
             </div>
             <div class="block tall">Popular near you</div>
@@ -66,7 +68,7 @@ const PLACES: Record<string, { screen: string; before: string[]; after: string[]
           <ng-container *ngIf="ad as a">
             <div class="title">{{ place(a).screen }}</div>
             <div class="block" *ngFor="let b of place(a).before">{{ b }}</div>
-            <div class="ad">
+            <div class="ad" [style.aspectRatio]="ratio(a.shape, 'wide')">
               <img *ngIf="a.imageUrl; else noPicture" [src]="a.imageUrl" alt="" />
               <ng-template #noPicture><span class="no-picture">Add a picture (3:1)</span></ng-template>
               <span class="mark">Ad</span><span class="caption" *ngIf="a.title">{{ a.title }}</span>
@@ -129,6 +131,7 @@ const PLACES: Record<string, { screen: string; before: string[]; after: string[]
     .block.tall{padding:30px 12px}
     .slim,.coupon{display:flex;gap:9px;align-items:center;background:#FFF4D6;border-radius:16px;padding:10px}
     .coupon{background:#E7F6E7;border:1px dashed #14A44D}
+    .shaped{width:100%;object-fit:cover;border-radius:16px;display:block}
     .slim img{width:38px;height:38px;border-radius:50%;object-fit:cover}
     .tag{width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;font-weight:800;flex-shrink:0}
     .text{flex:1;min-width:0;display:grid}
@@ -180,6 +183,7 @@ export class PhonePreviewComponent {
   readonly sample = 300;
   readonly fee = 25;
 
+  ratio(shape: string | undefined, fallback: 'banner' | 'wide') { return sizeOf(shape, fallback).ratio; }
   offerTitle(o: OfferPreview) { return (this.marathi() && o.titleMr.trim()) || o.titleEn.trim(); }
   offerLine(o: OfferPreview) {
     if (o.discountPercent > 0) return this.marathi() ? `${o.discountPercent}% सूट` : `${o.discountPercent}% off`;

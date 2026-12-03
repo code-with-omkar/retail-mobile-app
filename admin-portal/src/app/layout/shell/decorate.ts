@@ -49,7 +49,7 @@ const ACTIONS: [RegExp, string][] = [
   [/^(edit|set own)/, 'edit'], [/^view/, 'eye'], [/^decide/, 'gavel'], [/^password/, 'key'], [/^(deactivate|activate|switch o)/, 'power'],
   [/^delete/, 'trash'], [/^end discount/, 'stop'], [/^pay/, 'rupee'], [/^cash paid/, 'cash'], [/^use default/, 'undo'], [/^save/, 'save'],
   [/^open map/, 'pin'], [/^open /, 'external'], [/^mark read/, 'mail'], [/^permissions/, 'shield'], [/^place bid/, 'gavel'], [/^offer to customer/, 'send'],
-  [/^add\b/, 'plus'], [/^remove/, 'minus'], [/^replace/, 'undo'],
+  [/^add\b/, 'plus'], [/^remove offer/, 'trash'], [/^remove/, 'minus'], [/^replace/, 'undo'],
 ];
 
 /** A status word, to its icon and colour. */
@@ -106,6 +106,19 @@ function toolButton(kind: 'min' | 'max', card: HTMLElement): HTMLButtonElement {
   return button;
 }
 
+/** Shown only while a card fills the screen: a plain way back. */
+function backButton(card: HTMLElement): HTMLButtonElement {
+  const button = card.ownerDocument.createElement('button');
+  button.type = 'button';
+  button.className = 'card-back';
+  button.textContent = card.matches('app-stores article, app-data-table .frame') ? '← Back to list' : '← Back';
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    card.querySelector<HTMLButtonElement>(':scope > .card-tools > .card-tool:last-child')?.click();
+  });
+  return button;
+}
+
 /** Gives the buttons and statuses of lists their icons (the words stay as the tooltip), and cards their minimise and maximise buttons. */
 export function decorate(root: HTMLElement) {
   root.querySelectorAll<HTMLElement>(BUTTONS).forEach(button => {
@@ -127,7 +140,7 @@ export function decorate(root: HTMLElement) {
     tools.className = 'card-tools';
     card.classList.add('has-tools');
     tools.append(toolButton('min', card), toolButton('max', card));
-    card.append(tools);
+    card.append(tools, backButton(card));
   });
 }
 

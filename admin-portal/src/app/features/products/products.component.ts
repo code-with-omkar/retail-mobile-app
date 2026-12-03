@@ -32,6 +32,7 @@ interface Category { id: string; name: string; isActive?: boolean; }
   imports: [CommonModule, FormsModule, RouterLink, FileUploadComponent, SidePanelComponent, BulkUploadComponent, FilterLayoutComponent, LoaderComponent],
   template: `
     <section class="page">
+      <a class="back-link" routerLink="/catalogue">← Back to Catalogue</a>
       <h2>Catalog</h2>
       <p class="muted" *ngIf="isAdmin()">Products are shared by every store. Prices and pictures you change here change for all stores. Each store sets its own stock on the <a routerLink="/stock">Stock</a> page.</p>
       <p class="muted" *ngIf="!isAdmin()">The catalogue is managed by an administrator. Set your own store's stock on the <a routerLink="/stock">Stock</a> page.</p>

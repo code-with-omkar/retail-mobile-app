@@ -371,7 +371,7 @@ class FestivalCard extends StatelessWidget {
       // The whole card is the control: its parts are not separate stops for a screen reader.
       excludeSemantics: true,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(QC.rBanner),
         child: Container(
           height: height,
           color: picture != null ? const Color(0xFF141118) : theme.bg,

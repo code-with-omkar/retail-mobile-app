@@ -37,6 +37,24 @@ function open(opts: { post?: Call; put?: Call; fail?: boolean; items?: typeof pr
 }
 
 describe('CategoriesComponent', () => {
+  it('sends the chosen picture after saving the category, and removes a saved one when asked', () => {
+    const del = vi.fn(() => of({ success: true }));
+    const { c, api } = open();
+    (api as any).delete = del;
+
+    c.startNew('');
+    c.name = 'Bakery';
+    c.pickPicture(new File(['x'], 'b.png', { type: 'image/png' }));
+    c.save();
+    expect(api.post.mock.calls.map((x: any[]) => x[0])).toEqual(['/admin/catalog/categories', '/admin/catalog/categories/n/image']);
+
+    c.edit(cat('d', 'Dairy', null, { imageUrl: '/media/categories/d.png' }));
+    expect(c.preview()).toContain('/media/categories/d.png');
+    c.dropPicture();
+    c.save();
+    expect(del).toHaveBeenCalledWith('/admin/catalog/categories/d/image');
+  });
+
   it('groups sub-categories under their main category, A to Z, and treats an orphan as a main category', () => {
     const groups = groupCategories([...tree, cat('x', 'Lost', 'gone')]);
     expect(groups.map(g => g.category.name)).toEqual(['Dairy', 'Lost', 'Snacks']);

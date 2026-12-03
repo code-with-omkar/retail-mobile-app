@@ -76,7 +76,7 @@ class ApiCatalogRepository implements CatalogRepository {
   Future<List<Category>> categories({String? storeId}) async {
     final cached = _categories[storeId];
     if (cached != null) return cached;
-    final fresh = await _api.get('/api/catalog/categories', query: {'storeId': ?storeId}, parse: (data) => asList(data, CatalogCategoryDto.fromJson).map(categoryFromCatalogDto).toList());
+    final fresh = await _api.get('/api/catalog/categories', query: {'storeId': ?storeId}, parse: (data) => asList(data, CatalogCategoryDto.fromJson).map((d) => categoryFromCatalogDto(d, imageBase: _api.baseUrl)).toList());
     return _categories[storeId] = fresh;
   }
 
@@ -148,7 +148,7 @@ class CachingCatalogRepository implements CatalogRepository {
   }
 }
 
-Category categoryFromCatalogDto(CatalogCategoryDto d) => Category(d.id, d.name, iconForCategoryKey(categoryKeyFor(d.name)), labelMr: d.translations['mr']?.name, parentId: d.parentCategoryId);
+Category categoryFromCatalogDto(CatalogCategoryDto d, {String? imageBase}) => Category(d.id, d.name, iconForCategoryKey(categoryKeyFor(d.name)), labelMr: d.translations['mr']?.name, parentId: d.parentCategoryId, imageUrl: absoluteImageUrl(d.imageUrl, imageBase));
 
 // Defaults for fields the API does not provide: no pack sizes (variants are phase P3). Stock is unknown (treated as in stock)
 // when the product was requested without a store.

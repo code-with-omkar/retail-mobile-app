@@ -175,6 +175,26 @@ Set-up: create a free account at sentry.io and a Flutter project, build once wit
 
 The delivery app can keep these in its `config/*.local.json` file (`--dart-define-from-file`).
 
+### API diagnostics (customer app, developers only)
+
+Profile shows no "API diagnostics" entry unless the debug build asks for it. Release builds never show it, whatever is set.
+
+    flutter run --dart-define=API_BASE_URL=<address> --dart-define=API_DIAGNOSTICS=true
+
+### Maintenance and app updates
+
+Section `AppStatus` of the API settings. A change in `appsettings.json` takes effect without a restart (environment variables need one).
+
+| Setting | Meaning |
+|---|---|
+| `AppStatus:Maintenance` | `true`: every API call answers 503 and the apps and portal show "We will be back soon". Payment webhooks are refused too; the gateway sends them again later. |
+| `AppStatus:Message` | Optional words to show during maintenance. |
+| `AppStatus:Customer:MinVersion` / `Delivery:MinVersion` | Older app versions must update before they can be used, for example `1.2.0`. Empty: no limit. |
+| `...:LatestVersion` | Older versions are offered the update and can skip it. |
+| `...:StoreUrl` | The Play Store page the Update button opens. Empty: no button. |
+
+When releasing a new app version, change `version:` in `pubspec.yaml` and `appVersion` in the app together (a test checks they match).
+
 ## 8. Not yet configurable
 
 | Item | Today | Planned |

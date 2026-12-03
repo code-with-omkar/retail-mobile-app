@@ -34,7 +34,9 @@ public static class CampaignMapping
         campaign.Festival?.NameEnglish,
         campaign.ShowOnWelcome,
         campaign.CardAnimationUrl,
-        campaign.CardAnimationColor);
+        campaign.CardAnimationColor,
+        campaign.PictureShape,
+        campaign.ShowCountdown);
 
     public static string StatusOf(Campaign campaign) =>
         !campaign.IsActive ? CampaignStatuses.Cancelled

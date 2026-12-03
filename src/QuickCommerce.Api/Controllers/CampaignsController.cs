@@ -51,6 +51,10 @@ public sealed class CampaignsController(ICampaignAdminService campaigns, ICampai
     [HttpPost("{id:guid}/cancel")]
     public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken) => Respond(await campaigns.CancelAsync(id, cancellationToken));
 
+    /// <summary>Hides an offer from customers and from this list; the record is kept.</summary>
+    [HttpPost("{id:guid}/remove")]
+    public async Task<IActionResult> Remove(Guid id, CancellationToken cancellationToken) => Respond(await campaigns.RemoveAsync(id, cancellationToken));
+
     /// <summary>Starts or resumes paying the fee of an offer: returns what the payment screen needs. No secrets.</summary>
     [HttpPost("{id:guid}/payment")]
     public async Task<IActionResult> StartPayment(Guid id, CancellationToken cancellationToken) => Respond(await payments.StartAsync(id, cancellationToken));

@@ -11,9 +11,10 @@ import '../../data/providers.dart';
 import '../../data/repositories/offers_repository.dart';
 import '../stores/stores_screen.dart';
 import 'card_extras.dart';
-import 'festival_card.dart';
+import 'offer_products.dart';
 import 'offers_controller.dart';
 import 'offers_widgets.dart';
+import 'sale_countdown.dart';
 
 /// One offer: its picture, message, what it takes off and until when, and a way into the store.
 class OfferScreen extends ConsumerWidget {
@@ -52,14 +53,15 @@ class _Body extends ConsumerWidget {
     final here = offer.stores.isEmpty ? serviceable : serviceable.where((s) => offer.stores.any((o) => o.id == s.id)).toList();
     final selectedHasIt = selected != null && (offer.stores.isEmpty || offer.stores.any((s) => s.id == selected.id));
     return ListView(padding: const EdgeInsets.fromLTRB(QC.gutter, 8, QC.gutter, 24), children: [
-      CelebrateOnce(offer.animation, child: Ribbon(offer.ribbon, child: OfferMedia(offer, showTitle: false, child: themeOfOffer(offer) != null ? FestivalCard(offer, height: 176) : OfferImage(offer.imageUrl, height: 190)))),
+      CelebrateOnce(offer.animation, child: LayoutBuilder(builder: (_, size) => OfferHero(offer, width: size.maxWidth))),
+      if (offer.showCountdown && offer.running && ends != null) SaleCountdown(endsAt: ends, padding: const EdgeInsets.only(top: 10)),
       const SizedBox(height: 14),
       Text(offer.titleIn(marathi), style: TextStyle(color: context.pal.onGround, fontSize: 24, fontWeight: FontWeight.w900, height: 1.15)),
       const SizedBox(height: 8),
       Wrap(spacing: 8, runSpacing: 6, children: [
         if (offer.discountPercent > 0) _Chip(context.tr('{n}% off', {'n': '${offer.discountPercent}'}), Pal.yellow, Pal.ink),
         if (offer.discountPercent > 0 && ends != null)
-          _Chip(offer.running ? context.tr('Ends {date}', {'date': _date(ends)}) : context.tr('Offer has ended'), offer.running ? Pal.green : Colors.white24, offer.running ? Pal.ink : Colors.white),
+          _Chip(offer.running ? context.tr('Ends {date}', {'date': offerDate(ends)}) : context.tr('Offer has ended'), offer.running ? Pal.green : Colors.white24, offer.running ? Pal.ink : Colors.white),
       ]),
       if (body != null) ...[
         const SizedBox(height: 12),
@@ -74,6 +76,8 @@ class _Body extends ConsumerWidget {
         Text(context.tr('Products in this offer'), style: TextStyle(color: context.pal.onGround, fontSize: 18, fontWeight: FontWeight.w900)),
         const SizedBox(height: 8),
         _Products(offer.productIds),
+        if (offer.productIds.length > homeOfferProducts)
+          TextButton(onPressed: () => context.push('/offer/${offer.id}/products'), child: Text(context.tr('See all products'))),
       ],
       const SizedBox(height: 18),
       if (selectedHasIt)
@@ -88,11 +92,6 @@ class _Body extends ConsumerWidget {
           const SizedBox(height: 8),
         ],
     ]);
-  }
-
-  static String _date(DateTime at) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return '${at.day} ${months[at.month - 1]}';
   }
 }
 

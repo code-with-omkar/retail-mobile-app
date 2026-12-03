@@ -10,13 +10,15 @@ import { DEFAULT_PAGE_SIZE, PaginationComponent, pageCount } from '../../shared/
 import { FilterLayoutComponent } from '../../shared/components/filter-layout/filter-layout.component';
 import { FilterGroup, Selection, facets, filterState } from '../../shared/components/filter-layout/filter-state';
 import { SidePanelComponent } from '../../shared/components/side-panel/side-panel.component';
+import { SizePickerComponent } from '../../shared/components/size-picker/size-picker.component';
+import { sizeHint, sizeOf } from '../../shared/components/size-picker/picture-sizes';
 import { ApiService } from '../../core/services/api.service';
 import { ConfigService } from '../../core/services/config.service';
 
 export type AdTarget = 'None' | 'Product' | 'Category' | 'Offer' | 'Url';
 
 export interface Ad {
-  id: string; placement: string; title: string | null; imageUrl: string; targetType: AdTarget; target: string | null; storeId: string | null;
+  id: string; pictureShape?: string | null; showCountdown?: boolean; placement: string; title: string | null; imageUrl: string; targetType: AdTarget; target: string | null; storeId: string | null;
   startsAt: string; endsAt: string | null; isActive: boolean; sortOrder: number; views: number; taps: number; status: string;
   animationUrl?: string | null; animationColor?: string | null;
 }
@@ -25,13 +27,13 @@ interface Choice { id: string; name: string; }
 
 /** Where an ad can be shown, with the key the API and the app use. */
 export const AD_PLACEMENTS: { key: string; label: string; hint: string }[] = [
-  { key: 'home', label: 'Home: top banner', hint: 'Under the search bar. Wide picture, about 1080 x 360 (3:1).' },
-  { key: 'home_middle', label: 'Home: between rows', hint: 'Between Home sections. Wide picture, about 1080 x 360 (3:1).' },
-  { key: 'categories', label: 'Categories', hint: 'Above the products of a category. About 1080 x 360 (3:1).' },
-  { key: 'search', label: 'Search results', hint: 'Above search results. About 1080 x 360 (3:1).' },
-  { key: 'cart', label: 'Cart', hint: 'In the cart, above the bill. About 1080 x 360 (3:1).' },
-  { key: 'order', label: 'Order screens', hint: 'On the order placed and order screens. About 1080 x 360 (3:1).' },
-  { key: 'product', label: 'Product page', hint: 'Under You might also like. About 1080 x 360 (3:1).' },
+  { key: 'home', label: 'Home: top banner', hint: 'Under the search bar.' },
+  { key: 'home_middle', label: 'Home: between rows', hint: 'Between Home sections.' },
+  { key: 'categories', label: 'Categories', hint: 'Above the products of a category.' },
+  { key: 'search', label: 'Search results', hint: 'Above search results.' },
+  { key: 'cart', label: 'Cart', hint: 'In the cart, above the bill.' },
+  { key: 'order', label: 'Order screens', hint: 'On the order placed and order screens.' },
+  { key: 'product', label: 'Product page', hint: 'Under You might also like.' },
 ];
 
 export const placementLabel = (key: string) => AD_PLACEMENTS.find(p => p.key === key)?.label ?? key;
@@ -51,7 +53,7 @@ const toLocal = (iso: string | null): string => {
 @Component({
   selector: 'app-ads',
   standalone: true,
-  imports: [CommonModule, FormsModule, AnimationFieldComponent, FileUploadComponent, PhonePreviewComponent, DataTableComponent, CellDirective, PaginationComponent, LoaderComponent, FilterLayoutComponent, SidePanelComponent],
+  imports: [CommonModule, FormsModule, AnimationFieldComponent, FileUploadComponent, PhonePreviewComponent, DataTableComponent, CellDirective, PaginationComponent, LoaderComponent, FilterLayoutComponent, SidePanelComponent, SizePickerComponent],
   template: `
     <section class="page">
       <div class="top"><div><h2>Ads</h2>
@@ -103,12 +105,15 @@ const toLocal = (iso: string | null): string => {
             <label>Starts<input type="datetime-local" name="startsAt" [(ngModel)]="startsAt" /></label>
             <label>Ends (optional)<input type="datetime-local" name="endsAt" [(ngModel)]="endsAt" /></label>
           </div>
+          <label class="check"><input type="checkbox" name="showCountdown" [(ngModel)]="showCountdown" [disabled]="!endsAt" /> Show a sale countdown in the app (needs an end time)</label>
           <small class="hint">{{ hint() }}</small>
 
           <div class="picture">
-            <app-file-upload label="Ad picture" hint="Wide picture, about 1080 x 360 (3:1)." [previewUrl]="imageUrl() ? img(imageUrl()) : null" [busy]="busy()" [removable]="false" (fileSelected)="takeImage($event)"></app-file-upload>
+            <strong>Size (the app draws the ad in this shape)</strong>
+            <app-size-picker fallback="wide" [value]="pictureShape" (valueChange)="pictureShape = $event"></app-size-picker>
+            <app-file-upload label="Ad picture" [hint]="'Picture ' + shapeHint() + '.'" [previewUrl]="imageUrl() ? img(imageUrl()) : null" [busy]="busy()" [removable]="false" (fileSelected)="takeImage($event)"></app-file-upload>
           </div>
-          <app-animation-field label="Animation, picture or video (optional)" hint="Lottie (.json, .lottie), GIF, WebP, PNG, JPEG or MP4, 1080 × 360 (3:1). The picture above shows if it cannot play." shape="3 / 1" [(url)]="animationUrl" [(color)]="animationColor"></app-animation-field>
+          <app-animation-field label="Animation, picture or video (optional)" [hint]="'Lottie (.json, .lottie), GIF, WebP, PNG, JPEG or MP4, ' + shapeHint() + '. The picture above shows if it cannot play.'" [shape]="shapeRatio()" [(url)]="animationUrl" [(color)]="animationColor"></app-animation-field>
 
           <div class="grid">
             <label>When tapped, open
@@ -142,7 +147,7 @@ const toLocal = (iso: string | null): string => {
             <button type="button" class="ghost" *ngIf="editing()" (click)="reset()">Cancel</button>
           </div>
         </form>
-          <app-phone-preview [ad]="{ placement: placement, title: title, imageUrl: imageUrl() ? img(imageUrl()) : null }"></app-phone-preview>
+          <app-phone-preview [ad]="{ placement: placement, title: title, imageUrl: imageUrl() ? img(imageUrl()) : null, shape: pictureShape }"></app-phone-preview>
         </div>
       </app-side-panel>
     </section>
@@ -240,11 +245,15 @@ export class AdsComponent implements OnInit {
   private readonly pickedName = signal<string | null>(null);
 
   placement = 'home';
+  pictureShape = '';
+  shapeRatio() { return sizeOf(this.pictureShape, 'wide').ratio; }
+  shapeHint() { return sizeHint(this.pictureShape, 'wide'); }
   title = '';
   storeId = '';
   sortOrder = 0;
   startsAt = '';
   endsAt = '';
+  showCountdown = false;
   targetType: AdTarget = 'None';
   target = '';
   isActive = true;
@@ -314,6 +323,7 @@ export class AdsComponent implements OnInit {
   private body(over: Partial<{ isActive: boolean }> = {}) {
     return {
       placement: this.placement,
+      pictureShape: this.pictureShape || null,
       imageUrl: this.imageUrl(),
       animationUrl: this.animationUrl,
       animationColor: this.animationColor,
@@ -323,6 +333,7 @@ export class AdsComponent implements OnInit {
       storeId: this.storeId || null,
       startsAt: this.startsAt ? new Date(this.startsAt).toISOString() : null,
       endsAt: this.endsAt ? new Date(this.endsAt).toISOString() : null,
+      showCountdown: !!this.endsAt && this.showCountdown,
       isActive: this.isActive,
       sortOrder: Number(this.sortOrder ?? 0),
       ...over,
@@ -332,7 +343,7 @@ export class AdsComponent implements OnInit {
   reset() {
     this.creating.set(false);
     this.editing.set(null);
-    this.placement = 'home'; this.title = ''; this.storeId = ''; this.sortOrder = 0; this.startsAt = ''; this.endsAt = '';
+    this.placement = 'home'; this.pictureShape = ''; this.title = ''; this.storeId = ''; this.sortOrder = 0; this.startsAt = ''; this.endsAt = ''; this.showCountdown = false;
     this.targetType = 'None'; this.target = ''; this.isActive = true; this.productSearch = ''; this.uploadFile = null;
     this.imageUrl.set(null); this.animationUrl = null; this.animationColor = null; this.pickedName.set(null); this.productResults.set([]);
   }
@@ -340,9 +351,9 @@ export class AdsComponent implements OnInit {
   edit(a: Ad) {
     this.editing.set(a);
     this.creating.set(true);
-    this.placement = a.placement; this.title = a.title ?? ''; this.storeId = a.storeId ?? ''; this.sortOrder = a.sortOrder;
+    this.placement = a.placement; this.pictureShape = a.pictureShape ?? ''; this.title = a.title ?? ''; this.storeId = a.storeId ?? ''; this.sortOrder = a.sortOrder;
     this.startsAt = toLocal(a.startsAt); this.endsAt = toLocal(a.endsAt); this.targetType = a.targetType; this.target = a.target ?? '';
-    this.isActive = a.isActive; this.imageUrl.set(a.imageUrl); this.animationUrl = a.animationUrl ?? null; this.animationColor = a.animationColor ?? null; this.pickedName.set(null);
+    this.isActive = a.isActive; this.showCountdown = !!a.showCountdown; this.imageUrl.set(a.imageUrl); this.animationUrl = a.animationUrl ?? null; this.animationColor = a.animationColor ?? null; this.pickedName.set(null);
     this.error.set(null); this.notice.set(null);
   }
 
@@ -361,7 +372,7 @@ export class AdsComponent implements OnInit {
   toggle(a: Ad) {
     if (this.busy()) return;
     this.busy.set(true); this.error.set(null); this.notice.set(null);
-    const body = { placement: a.placement, imageUrl: a.imageUrl, animationUrl: a.animationUrl ?? null, animationColor: a.animationColor ?? null, title: a.title, targetType: a.targetType, target: a.target, storeId: a.storeId, startsAt: a.startsAt, endsAt: a.endsAt, isActive: !a.isActive, sortOrder: a.sortOrder };
+    const body = { placement: a.placement, imageUrl: a.imageUrl, animationUrl: a.animationUrl ?? null, animationColor: a.animationColor ?? null, title: a.title, targetType: a.targetType, target: a.target, storeId: a.storeId, startsAt: a.startsAt, endsAt: a.endsAt, isActive: !a.isActive, sortOrder: a.sortOrder, pictureShape: a.pictureShape ?? null, showCountdown: !!a.showCountdown };
     this.api.put<Ad>('/admin/ads/' + a.id, body).subscribe({
       next: () => { this.busy.set(false); this.notice.set(a.isActive ? 'Ad switched off.' : 'Ad switched on.'); this.load(); },
       error: e => { this.busy.set(false); this.error.set(e?.message ?? 'Could not change the ad.'); },

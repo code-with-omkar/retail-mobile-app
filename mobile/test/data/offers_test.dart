@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quickcart_customer/app.dart';
+import 'package:quickcart_customer/core/widgets.dart';
+import 'package:quickcart_customer/features/offers/offer_products.dart';
+import 'package:quickcart_customer/features/offers/offers_widgets.dart';
+import 'package:quickcart_customer/features/offers/sale_countdown.dart';
 import 'package:quickcart_customer/core/config/app_config.dart';
 import 'package:quickcart_customer/core/prefs.dart';
 import 'package:quickcart_customer/core/riverpod_config.dart';
@@ -17,7 +21,9 @@ import 'package:quickcart_customer/data/repositories/offers_repository.dart';
 import 'package:quickcart_customer/data/repositories/product_store.dart';
 import 'package:quickcart_customer/data/seed.dart' as seed;
 import 'package:quickcart_customer/features/auth/auth_controller.dart';
+import 'package:quickcart_customer/features/offers/auto_rail.dart';
 import 'package:quickcart_customer/features/offers/festival_card.dart';
+import 'package:quickcart_customer/features/offers/offers_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/commerce_fakes.dart';
@@ -192,6 +198,63 @@ void main() {
       expect(find.text('Shop Holi'), findsOneWidget);
     });
 
+    testWidgets('a discount shows up to three products under its card, and "See all products" lists every one', (tester) async {
+      final ids = [for (final product in seed.products.take(5)) product.id];
+      final big = Offer(id: 'o4', title: 'Big week', discountPercent: 10, productIds: ids);
+      final offers = _Offers(active_: [big], single: big);
+      await _open(tester, offers);
+
+      expect(find.descendant(of: find.byType(OfferBlock), matching: find.byType(ProductCard)), findsNWidgets(3));
+      await tester.tap(find.text('See all products'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(OfferProductsScreen), findsOneWidget);
+      expect(find.descendant(of: find.byType(OfferProductsScreen), matching: find.byType(ProductCard)), findsNWidgets(5));
+      expect(find.text('Big week'), findsOneWidget);
+      expect(find.text('10% off'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a chosen picture size shapes the card', (tester) async {
+      const square = Offer(id: 'o5', title: 'Square', imageUrl: 'http://test.invalid/media/offers/s.jpg', pictureShape: 'square');
+      await _open(tester, _Offers(active_: const [square]));
+
+      final size = tester.getSize(find.byType(OfferImage));
+      expect(size.height, closeTo(size.width, 1));
+    });
+
+    testWidgets('several offers slide on by themselves and come back to the first', (tester) async {
+      const first = Offer(id: 'a', title: 'First', imageUrl: 'http://test.invalid/media/offers/a.jpg');
+      const second = Offer(id: 'b', title: 'Second', imageUrl: 'http://test.invalid/media/offers/b.jpg');
+      await _open(tester, _Offers(active_: const [first, second]));
+      final row = find.descendant(of: find.byType(AutoRail), matching: find.byType(Scrollable));
+      double at() => tester.state<ScrollableState>(row.first).position.pixels;
+      expect(at(), 0);
+
+      await tester.pump(offerSlideEvery);
+      await tester.pumpAndSettle();
+      expect(at(), greaterThan(0));
+
+      await tester.pump(offerSlideEvery);
+      await tester.pumpAndSettle();
+      expect(at(), 0);
+    });
+
+    testWidgets('the top of Home takes the colour of the offer on show', (tester) async {
+      const first = Offer(id: 'a', title: 'First', imageUrl: 'http://test.invalid/media/offers/a.jpg');
+      const second = Offer(id: 'b', title: 'Second', imageUrl: 'http://test.invalid/media/offers/b.jpg');
+      await _open(tester, _Offers(active_: const [first, second]));
+      final header = find.byKey(const ValueKey('offer-header'));
+      expect(header, findsOneWidget);
+      expect(((tester.widget<DecoratedBox>(header).decoration as BoxDecoration).gradient! as LinearGradient).colors.first, offerBackground(first));
+      final front = ProviderScope.containerOf(tester.element(header));
+      expect(front.read(frontOfferProvider), 0);
+
+      await tester.pump(offerSlideEvery);
+      await tester.pumpAndSettle();
+      expect(front.read(frontOfferProvider), 1);
+    });
+
     testWidgets('with no offers there is no banner row', (tester) async {
       await _open(tester, _Offers());
 
@@ -209,14 +272,33 @@ void main() {
       expect(find.text('See the offer'), findsNothing);
     });
 
-    testWidgets('the stores the customer bought from show as cards', (tester) async {
+    testWidgets('Home has no separate row of the stores bought from', (tester) async {
       final offers = _Offers(recent: [
         RecentStore(id: 's9', name: 'Old Town Mart', address: 'Lane 4', lastOrderedAt: DateTime(2026, 10, 14)),
       ]);
       await _open(tester, offers);
 
-      expect(find.text('Your stores'), findsOneWidget);
-      expect(find.text('Old Town Mart'), findsOneWidget);
+      expect(find.text('Your stores'), findsNothing);
+    });
+
+    testWidgets('a sale that asks for a countdown shows one on Home and on its page', (tester) async {
+      final offer = Offer(id: 'o1', title: 'Tomato week', discountPercent: 20, showCountdown: true, endsAt: DateTime.now().add(const Duration(days: 1, hours: 2)));
+      await _open(tester, _Offers(active_: [offer], single: offer));
+      expect(find.byType(SaleCountdown), findsOneWidget);
+      expect(find.text('Sale ends in'), findsOneWidget);
+      expect(find.text('1d'), findsOneWidget);
+
+      await tester.tap(find.byType(SaleCountdown));
+      await tester.pumpAndSettle();
+      expect(find.byType(SaleCountdown), findsOneWidget);
+    });
+
+    testWidgets('an offer without the countdown, or one that has ended, shows none', (tester) async {
+      final plain = Offer(id: 'o1', title: 'Plain', discountPercent: 10, endsAt: DateTime.now().add(const Duration(days: 1)));
+      final over = Offer(id: 'o2', title: 'Over', discountPercent: 10, showCountdown: true, endsAt: DateTime.now().subtract(const Duration(minutes: 1)));
+      await _open(tester, _Offers(active_: [plain, over]));
+
+      expect(find.text('Sale ends in'), findsNothing);
     });
   });
 

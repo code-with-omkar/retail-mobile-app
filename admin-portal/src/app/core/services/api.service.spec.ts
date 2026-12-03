@@ -54,6 +54,16 @@ describe('ApiService', () => {
   });
 
   it('with no message the status is shown', () => {
-    expect(fail({}, 500).message).toBe('Error: 500 Bad');
+    expect(fail({}, 418).message).toBe('Error: 418 Bad');
+  });
+
+  it('says plainly when the server fails, is unavailable, in maintenance or has nothing', () => {
+    expect(fail({ message: 'An unexpected error occurred.' }, 500).message).toBe('Something went wrong on our side. Please try again.');
+    TestBed.resetTestingModule();
+    expect(fail({}, 502).message).toBe('The service is unavailable right now. Please try again.');
+    TestBed.resetTestingModule();
+    expect(fail({ reason: 'Maintenance', message: 'Back at 6.' }, 503).message).toBe('Back at 6.');
+    TestBed.resetTestingModule();
+    expect(fail({}, 404).message).toBe('Not found. It may have been removed.');
   });
 });

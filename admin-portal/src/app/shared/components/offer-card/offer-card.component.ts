@@ -12,7 +12,7 @@ import { MotifComponent } from './motif.component';
   standalone: true,
   imports: [CommonModule, MotifComponent],
   template: `
-    <div class="card" *ngIf="design as d" [style.background]="imageUrl ? '#141118' : d.bg" [style.color]="d.ink">
+    <div class="card" *ngIf="design as d" [style.height]="imageUrl && ratio ? 'auto' : null" [style.aspectRatio]="imageUrl && ratio ? ratio : null" [style.background]="imageUrl ? '#141118' : d.bg" [style.color]="d.ink">
       <img *ngIf="imageUrl" class="art" [src]="imageUrl" alt="" />
       <app-motif *ngIf="!imageUrl" class="motif" [design]="d"></app-motif>
       <div class="text">
@@ -45,6 +45,9 @@ export class OfferCardComponent {
   @Input() imageUrl: string | null = null;
   /** When the offer's discount ends, for the countdown chip. */
   @Input() endsAt: string | null = null;
+
+  /** The CSS aspect ratio of an uploaded picture's chosen size; without it the card keeps its own size. */
+  @Input() ratio: string | null = null;
 
   design: OfferCardDesign | null = null;
 

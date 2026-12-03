@@ -125,6 +125,58 @@ public sealed class OfferDiscountTests
     private static async Task<CatalogProductResponse> ShownAt(Rig rig, Store store) =>
         (await rig.Catalogue.GetCatalogProductForStoreAsync(rig.Tomato.Id, store.Id)).Product!;
 
+    // ---------------- sale countdown ----------------
+
+    [Fact]
+    public async Task A_countdown_needs_an_end_time_and_can_be_switched_on_the_card()
+    {
+        var rig = Create();
+
+        var message = rig.Discount(10) with { DiscountPercent = 0, EndsAt = null, ProductIds = [], ShowCountdown = true };
+        Assert.Equal(CampaignOperationStatus.InvalidRequest, (await rig.Admin.CreateAsync(message)).Status);
+
+        var made = (await rig.Admin.CreateAsync(rig.Discount(10) with { ShowCountdown = true })).Value!;
+        Assert.True(made.ShowCountdown);
+        Assert.True((await rig.Admin.UpdateCardAsync(made.Id, new CampaignCardRequest(null, null))).Value!.ShowCountdown);
+        Assert.False((await rig.Admin.UpdateCardAsync(made.Id, new CampaignCardRequest(null, null, ShowCountdown: false))).Value!.ShowCountdown);
+    }
+
+    // ---------------- picture sizes ----------------
+
+    [Fact]
+    public async Task An_offer_keeps_its_picture_size_and_an_unknown_one_is_refused()
+    {
+        var rig = Create();
+
+        Assert.Equal(CampaignOperationStatus.InvalidRequest, (await rig.Admin.CreateAsync(rig.Discount(10) with { PictureShape = "huge" })).Status);
+        var made = (await rig.Admin.CreateAsync(rig.Discount(10) with { PictureShape = " Square " })).Value!;
+        Assert.Equal("square", made.PictureShape);
+        Assert.Equal("square", (await rig.Admin.UpdateCardAsync(made.Id, new CampaignCardRequest(null, null))).Value!.PictureShape);
+        Assert.Equal("tall", (await rig.Admin.UpdateCardAsync(made.Id, new CampaignCardRequest(null, null, PictureShape: "tall"))).Value!.PictureShape);
+        Assert.Null((await rig.Admin.UpdateCardAsync(made.Id, new CampaignCardRequest(null, null, PictureShape: ""))).Value!.PictureShape);
+    }
+
+    // ---------------- removing ----------------
+
+    [Fact]
+    public async Task A_removed_offer_leaves_the_list_and_stops_its_discount_but_is_kept()
+    {
+        var rig = Create();
+        var offer = (await rig.Admin.CreateAsync(rig.Discount(20))).Value!;
+        await rig.Data.PublishDueCampaignsAsync(rig.Now);
+
+        var removed = await rig.Admin.RemoveAsync(offer.Id);
+
+        Assert.Equal(CampaignOperationStatus.Succeeded, removed.Status);
+        Assert.Empty((await rig.Admin.ListAsync()).Value!);
+        var kept = Assert.Single(rig.Data.Campaigns);
+        Assert.False(kept.IsActive);
+        Assert.NotNull(kept.RemovedAt);
+        Assert.False(OfferRules.IsOpenable(kept, rig.Now));
+        Assert.False(OfferRules.DiscountRunning(kept, rig.Now));
+        Assert.Equal(CampaignOperationStatus.NotFound, (await rig.Admin.RemoveAsync(offer.Id)).Status);
+    }
+
     // ---------------- the price rule ----------------
 
     [Theory]

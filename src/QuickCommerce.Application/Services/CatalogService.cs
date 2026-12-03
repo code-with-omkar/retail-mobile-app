@@ -26,7 +26,7 @@ public sealed class CatalogService(ICommerceStore data, IStoreSelectionService s
         }
 
         var result = (await data.GetCategoriesAsync(cancellationToken))
-            .Where(category => category.IsActive)
+            .Where(category => category.IsActive && category.StoreId is null)
             .Select(Map)
             .ToArray();
         await cache.SetAsync(key, result, CategoriesTtl, cancellationToken);
@@ -122,6 +122,11 @@ public sealed class CatalogService(ICommerceStore data, IStoreSelectionService s
             return new CatalogProductDetailResult(CatalogQueryStatus.StoreNotFound, Message: "Store not found");
         }
 
+        if ((await data.GetProductAsync(id, cancellationToken))?.StoreId is { } owner && owner != storeId)
+        {
+            return new CatalogProductDetailResult(CatalogQueryStatus.NotFound, Message: "Product not found");
+        }
+
         return new CatalogProductDetailResult(CatalogQueryStatus.Succeeded, (await WithStockAsync([product], storeId, cancellationToken))[0]);
     }
 
@@ -192,7 +197,11 @@ public sealed class CatalogService(ICommerceStore data, IStoreSelectionService s
             return new CatalogCategoryListResult(CatalogQueryStatus.StoreNotFound, Message: "Store not found");
         }
 
-        var all = await GetCatalogCategoriesAsync(cancellationToken);
+        // The store's own categories are read fresh and never cached with the shared list.
+        var own = (await data.GetCategoriesAsync(cancellationToken))
+            .Where(category => category.IsActive && category.StoreId == storeId)
+            .Select(category => new CatalogCategoryResponse(category.Id, category.Name, category.ParentCategoryId, new Dictionary<string, CatalogCategoryTranslation>(), category.ImageUrl));
+        CatalogCategoryResponse[] all = [.. await GetCatalogCategoriesAsync(cancellationToken), .. own];
         var keep = (await data.GetCarriedCategoryIdsAsync(storeId, cancellationToken)).ToHashSet();
         var byId = all.ToDictionary(category => category.Id);
         // A sub-category the store carries keeps its parent visible.
@@ -292,14 +301,15 @@ public sealed class CatalogService(ICommerceStore data, IStoreSelectionService s
 
         var translations = (await data.GetCategoryTranslationsAsync(cancellationToken)).ToLookup(translation => translation.CategoryId);
         var result = (await data.GetCategoriesAsync(cancellationToken))
-            .Where(category => category.IsActive)
+            .Where(category => category.IsActive && category.StoreId is null)
             .Select(category => new CatalogCategoryResponse(
                 category.Id,
                 category.Name,
                 category.ParentCategoryId,
                 translations[category.Id]
                     .GroupBy(translation => translation.Locale.ToLowerInvariant())
-                    .ToDictionary(group => group.Key, group => new CatalogCategoryTranslation(group.First().Name))))
+                    .ToDictionary(group => group.Key, group => new CatalogCategoryTranslation(group.First().Name)),
+                category.ImageUrl))
             .ToArray();
         await cache.SetAsync(CatalogCacheKeys.CatalogCategories, result, CategoriesTtl, cancellationToken);
         return result;

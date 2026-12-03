@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -24,11 +25,14 @@ import 'features/auth/phone_screens.dart';
 import 'features/cart/cart_screen.dart';
 import 'features/checkout/checkout_screen.dart';
 import 'features/dev/api_diagnostics_screen.dart';
+import 'core/widgets.dart';
 import 'features/home/categories_screen.dart';
+import 'features/service/service_gate.dart';
 import 'features/home/home_screen.dart';
 import 'features/notifications/notifications_controller.dart';
 import 'features/notifications/notifications_screen.dart';
 import 'features/notifications/push_registration.dart';
+import 'features/offers/offer_products.dart';
 import 'features/offers/offer_screen.dart';
 import 'features/orders/orders_controller.dart';
 import 'features/orders/order_detail_screen.dart';
@@ -48,6 +52,11 @@ const _signInRequired = ['/checkout', '/account'];
 /// [auth] is read at navigation time; [refresh] re-runs the redirect when the sign-in state changes.
 GoRouter createRouter({AuthState Function()? auth, Listenable? refresh}) => GoRouter(
       refreshListenable: refresh,
+      // A link to a page that does not exist.
+      errorBuilder: (context, _) => AppScaffold(
+        appBar: appTopBar(context, context.tr('Page not found')),
+        body: EmptyState(icon: LucideIcons.searchX, title: context.tr('Page not found'), message: context.tr('This page does not exist or has moved.'), actionLabel: context.tr('Go to home'), onAction: () => context.go('/')),
+      ),
       redirect: (_, state) {
         final current = auth?.call();
         // While the stored session is being checked, stay put; the redirect runs again when the answer arrives.
@@ -66,7 +75,7 @@ GoRouter createRouter({AuthState Function()? auth, Listenable? refresh}) => GoRo
             StatefulShellBranch(routes: [GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen())]),
           ],
         ),
-        if (kDebugMode) GoRoute(path: '/dev/api', builder: (_, _) => const ApiDiagnosticsScreen()),
+        if (apiDiagnostics) GoRoute(path: '/dev/api', builder: (_, _) => const ApiDiagnosticsScreen()),
         GoRoute(path: '/stores', builder: (_, _) => const StoresScreen()),
         GoRoute(path: '/cart', builder: (_, _) => const CartScreen()),
         GoRoute(path: '/category/:id', builder: (_, s) => CategoryProductsScreen(s.pathParameters['id']!)),
@@ -89,6 +98,7 @@ GoRouter createRouter({AuthState Function()? auth, Listenable? refresh}) => GoRo
         GoRoute(path: '/favourites', builder: (_, _) => const FavouritesScreen()),
         GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen()),
         GoRoute(path: '/offer/:id', builder: (_, s) => OfferScreen(s.pathParameters['id']!)),
+        GoRoute(path: '/offer/:id/products', builder: (_, s) => OfferProductsScreen(s.pathParameters['id']!)),
         GoRoute(path: '/addresses/new', builder: (_, s) => AddressEditorScreen(args: s.extra as AddressEditorArgs?)),
         GoRoute(path: '/addresses/:id/edit', builder: (_, s) => _EditAddressRoute(s.pathParameters['id']!, s.extra as AddressEditorArgs?)),
         GoRoute(path: '/checkout', builder: (_, _) => const CheckoutScreen()),
@@ -219,6 +229,6 @@ class _QuickCartAppState extends ConsumerState<QuickCartApp> with WidgetsBinding
         localizationsDelegates: const [AppStrings.delegate, GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
         routerConfig: _router,
         scaffoldMessengerKey: _messenger,
-        builder: (_, child) => WelcomeGate(onOpenOffer: (id) => _router.push('/offer/$id'), child: child ?? const SizedBox.shrink()),
+        builder: (_, child) => ServiceGate(child: WelcomeGate(onOpenOffer: (id) => _router.push('/offer/$id'), child: child ?? const SizedBox.shrink())),
       );
 }

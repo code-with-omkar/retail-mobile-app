@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { PlacementComponent } from './placement.component';
 import { ApiService } from '../../core/services/api.service';
@@ -28,6 +29,7 @@ function apiWith(routes: { get?: Routes; post?: Routes; put?: Routes }) {
 function open(role: Role, api: ReturnType<typeof apiWith>) {
   TestBed.configureTestingModule({
     providers: [
+      provideRouter([]),
       { provide: ApiService, useValue: api },
       { provide: AuthService, useValue: { hasRole: (r: Role) => r === role } },
     ],

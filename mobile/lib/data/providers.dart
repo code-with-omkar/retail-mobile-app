@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/analytics.dart';
 import '../core/config/app_config.dart';
 import '../core/prefs.dart';
+import '../core/service_status.dart';
 import 'api/api_client.dart';
 import '../features/address/address_controller.dart';
 import '../features/auth/auth_controller.dart';
@@ -65,6 +66,7 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     languageCode: () => ref.read(localeProvider).languageCode,
     tokenProvider: binding.accessToken,
     onUnauthorized: binding.refresh,
+    health: ref.watch(serviceHealthProvider),
   );
 });
 

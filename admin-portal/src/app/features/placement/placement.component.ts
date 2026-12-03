@@ -8,6 +8,7 @@ import { FilterGroup, Selection, facets, filterState } from '../../shared/compon
 import { DEFAULT_PAGE_SIZE, pageCount } from '../../shared/components/pagination/pagination.component';
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { storeChoices } from '../../shared/utils/stores';
 import { ApiService } from '../../core/services/api.service';
@@ -29,13 +30,15 @@ declare const Razorpay: any;
 @Component({
   selector: 'app-placement',
   standalone: true,
-  imports: [CommonModule, FormsModule, FilterLayoutComponent, DataTableComponent, CellDirective, PaginationComponent, SidePanelComponent],
+  imports: [CommonModule, FormsModule, FilterLayoutComponent, DataTableComponent, CellDirective, PaginationComponent, SidePanelComponent, RouterLink],
   template: `
     <section class="page">
+      <a class="back-link" routerLink="/stores">← Back to Stores</a>
       <div class="top"><div><h2>Paid placement</h2>
       <p class="muted">Bid for first place in a pincode for a week. Pay up front; the highest paid bid is shown first, marked Sponsored. If someone bids higher, your payment is refunded in full.</p></div><div class="top-actions"><button type="button" class="ghost" *ngIf="isAdmin() && rules()" (click)="panel.set('rules')">Rules</button><button type="button" class="primary" (click)="panel.set('market')">Find a pincode</button></div></div>
       <p class="error" role="alert" *ngIf="error() && !panel()">{{ error() }}</p>
       <p class="notice" role="status" *ngIf="notice() && !panel()">{{ notice() }}</p>
+      <div class="only" *ngIf="onlyStore()"><span>Showing one store.</span><button type="button" class="act" (click)="showAll()">Show all</button></div>
       <app-filter-layout [fill]="true" [groups]="groups()" [selected]="filters.selected()" (selectedChange)="onFilters($event)" (cleared)="clearFilters()">
         <app-data-table [fill]="true" [columns]="columns" [rows]="pageRows()" [loading]="loading()" [startIndex]="(shownPage() - 1) * pageSize()" emptyText="No bids yet.">
           <ng-template appCell="shop" let-b><strong>{{ b.storeName }}</strong></ng-template>
@@ -126,6 +129,8 @@ declare const Razorpay: any;
     .top-actions{display:flex;gap:10px;flex-wrap:wrap}
     app-data-table small{display:block;font-size:11px;color:var(--muted);margin-top:2px}
     app-side-panel .card{background:transparent;padding:0}
+    .only{display:flex;gap:10px;align-items:center;font-size:12px;font-weight:700}
+    .only a{color:var(--ink)}
     .actions{display:flex;gap:6px;flex-wrap:wrap}
 `],
 })
@@ -133,7 +138,7 @@ export class PlacementComponent implements OnInit {
   readonly columns: DataColumn[] = [{ key: 'shop', label: 'Store' }, { key: 'pincode', label: 'Pincode' }, { key: 'week', label: 'Week' }, { key: 'amount', label: 'Amount' }, { key: 'status', label: 'Status' }, { key: 'action', label: 'Action' }];
   readonly panel = signal<'rules' | 'market' | null>(null);
   readonly filters = filterState('placement');
-  private readonly found = computed(() => facets<Bid>(this.bids(), this.filters.selected(), { status: b => b.status, shop: b => b.storeName }));
+  private readonly found = computed(() => facets<Bid>(this.bids().filter(b => !this.onlyStore() || b.storeId === this.onlyStore()), this.filters.selected(), { status: b => b.status, shop: b => b.storeName }));
   readonly shown = computed(() => this.found().shown);
   readonly groups = computed<FilterGroup[]>(() => [
     { key: 'status', label: 'Status', options: [['AwaitingPayment', 'Awaiting payment'], ['Leading', 'Leading'], ['Outbid', 'Outbid'], ['Cancelled', 'Cancelled']].map(([value, label]) => ({ value, label, count: this.found().count('status', value) })) },
@@ -147,6 +152,9 @@ export class PlacementComponent implements OnInit {
   readonly pageRows = computed(() => this.shown().slice((this.shownPage() - 1) * this.pageSize(), this.shownPage() * this.pageSize()));
   private api = inject(ApiService);
   private auth = inject(AuthService);
+  /** Set when opened from a store's card: only that store's bids are listed, and it is the one bid for. */
+  readonly onlyStore = signal<string>(inject(ActivatedRoute, { optional: true })?.snapshot?.queryParamMap?.get('store') ?? '');
+  showAll() { this.onlyStore.set(''); this.page.set(1); }
 
   readonly rules = signal<Rules | null>(null);
   readonly market = signal<Market | null>(null);
@@ -181,6 +189,7 @@ export class PlacementComponent implements OnInit {
 
   ngOnInit() {
     this.loading.set(true);
+    this.storeId = this.onlyStore();
     this.loadBids();
     this.api.get<Rules>('/placement/rules').subscribe({ next: r => this.showRules(r.data), error: () => {} });
     if (this.isAdmin()) this.api.get<Store[]>('/stores').subscribe({ next: r => { this.stores.set(storeChoices(r.data)); if (!this.storeId) this.storeId = this.stores()[0]?.id ?? ''; }, error: () => {} });
