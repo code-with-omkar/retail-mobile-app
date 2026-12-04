@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +14,7 @@ import '../animation/media_slot.dart';
 import '../offers/auto_rail.dart';
 import '../offers/picture_shapes.dart';
 import '../offers/sale_countdown.dart';
+import '../../core/net_image.dart';
 
 /// The ads running now at one place, for the store being shopped in. Any failure just means no ad.
 final adsProvider = FutureProvider.autoDispose.family<List<AppAd>, String>((
@@ -229,7 +229,7 @@ class _AdCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.pal;
-    final picture = CachedNetworkImage(
+    final picture = NetImage(
       imageUrl: ad.imageUrl,
       fit: BoxFit.cover,
       placeholder: (_, _) => ColoredBox(color: p.card),

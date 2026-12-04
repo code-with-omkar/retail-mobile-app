@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/l10n.dart';
 import '../../core/language_toggle.dart';
+import '../../core/legal.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/providers.dart';
@@ -16,42 +17,13 @@ import 'auth_widgets.dart';
 
 /// Welcome screen (see docs/design 03/06). Customers continue with their phone number (a text-message code), with Google
 /// when this build has a Google client id, or with an email and password.
-class WelcomeScreen extends ConsumerStatefulWidget {
+class WelcomeScreen extends ConsumerWidget {
   const WelcomeScreen({super.key, this.next});
   final String? next;
 
   @override
-  ConsumerState<WelcomeScreen> createState() => _WelcomeScreenState();
-}
-
-class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
-  bool _busy = false;
-  String? _error;
-
-  Future<void> _google() async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final token = await ref.read(googleSignInServiceProvider).idToken();
-      if (token == null) return; // the person closed the account picker
-      await ref.read(authProvider.notifier).loginWithGoogle(token);
-      if (mounted) context.go(safeNext(widget.next));
-    } catch (e) {
-      if (kDebugMode) debugPrint('[auth] google sign-in failed: $e');
-      if (mounted) setState(() => _error = context.tr('Google sign-in did not work. Please try again.'));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.pal;
-    final next = widget.next;
-    final googleOn = ref.watch(googleSignInServiceProvider).isConfigured;
     final phoneOn = ref.watch(signInOptionsProvider).value?.phone ?? true;
     return AppScaffold(
       body: SafeArea(
@@ -92,15 +64,11 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   Text(context.tr('Your local shop,\nnow in your hand.'), style: TextStyle(color: context.pal.onGround, fontSize: 34, fontWeight: FontWeight.w900, height: 1.05)),
                   const Spacer(),
                   const SizedBox(height: 24),
-                  if (_error != null) ErrorBanner(_error!),
                   if (phoneOn)
-                    PillButton(context.tr('Continue with phone'), arrow: true, onPressed: _busy ? null : () => context.push(withNext('/phone', next)))
+                    PillButton(context.tr('Continue with phone'), arrow: true, onPressed: () => context.push(withNext('/phone', next)))
                   else
-                    PillButton(context.tr('Log in'), arrow: true, onPressed: _busy ? null : () => context.push(withNext('/login', next))),
-                  if (googleOn) ...[
-                    const SizedBox(height: 12),
-                    SoftPillButton(context.tr(_busy ? 'Please wait…' : 'Continue with Google'), height: 60, onPressed: _google),
-                  ],
+                    PillButton(context.tr('Log in'), arrow: true, onPressed: () => context.push(withNext('/login', next))),
+                  _GoogleButton(next),
                   const SizedBox(height: 4),
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     if (phoneOn) Flexible(child: TextButton(onPressed: () => context.push(withNext('/login', next)), child: Text(context.tr('Log in'), maxLines: 1, overflow: TextOverflow.ellipsis))),
@@ -114,6 +82,60 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Continue with Google": signs in, creating the account the first time. Nothing is shown in a build without a Google client id.
+class _GoogleButton extends ConsumerStatefulWidget {
+  const _GoogleButton(this.next, {this.terms = false});
+  final String? next;
+
+  /// Say what is agreed to, where this button creates an account without the form's tick box.
+  final bool terms;
+
+  @override
+  ConsumerState<_GoogleButton> createState() => _GoogleButtonState();
+}
+
+class _GoogleButtonState extends ConsumerState<_GoogleButton> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _google() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final token = await ref.read(googleSignInServiceProvider).idToken();
+      if (token == null) return; // the person closed the account picker
+      await ref.read(authProvider.notifier).loginWithGoogle(token);
+      if (mounted) context.go(safeNext(widget.next));
+    } catch (e) {
+      if (kDebugMode) debugPrint('[auth] google sign-in failed: $e');
+      if (mounted) setState(() => _error = context.tr('Google sign-in did not work. Please try again.'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ref.watch(googleSignInServiceProvider).isConfigured) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 12),
+        if (_error != null) ErrorBanner(_error!),
+        SoftPillButton(context.tr(_busy ? 'Please wait…' : 'Continue with Google'), height: 60, onPressed: _google),
+        if (widget.terms)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(context.tr('By continuing with Google you agree to the Terms of Service and Privacy Policy'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: context.pal.mutedOnGround)),
+          ),
+      ],
     );
   }
 }
@@ -212,6 +234,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with _Submitting {
           Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => context.push('/forgot'), child: Text(context.tr('Forgot password?')))),
           if (error != null) ErrorBanner(error!),
           PillButton(context.tr(busy ? 'Please wait…' : 'Log in'), arrow: !busy, onPressed: busy ? null : _login),
+          _GoogleButton(widget.next),
           const SizedBox(height: 12),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Flexible(child: Text(context.tr('New here?'), style: TextStyle(color: context.pal.mutedOnGround))),
@@ -284,9 +307,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> with _Submittin
             onChanged: busy ? null : (v) => setState(() => _agree = v ?? false),
             title: Text(context.tr('I agree to the Terms of Service and Privacy Policy'), style: TextStyle(fontSize: 13, color: context.pal.onGround)),
           ),
+          const LegalLinks(),
           const SizedBox(height: 8),
           if (error != null) ErrorBanner(error!),
           PillButton(context.tr(busy ? 'Please wait…' : 'Create account'), arrow: !busy, onPressed: (_agree && !busy) ? _register : null),
+          _GoogleButton(widget.next, terms: true),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Flexible(child: Text(context.tr('Already registered?'), style: TextStyle(color: context.pal.mutedOnGround))),
             TextButton(onPressed: () => context.pushReplacement(withNext('/login', widget.next)), child: Text(context.tr('Log in'))),

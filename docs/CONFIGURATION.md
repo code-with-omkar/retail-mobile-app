@@ -138,6 +138,17 @@ Read only in `Development`, and only for accounts that have no password yet.
 | `Caching:RedisConnectionString` | none | not needed | not needed for one server |
 | `Sentry:Dsn` | none (off) | off | optional |
 
+### Turning on Google sign-in
+
+Nothing in the code changes. The button appears on Sign in, Log in and Create account once the app has a client id.
+
+1. Firebase console, project of `google-services.json`: Authentication, Sign-in method, enable **Google** (this makes the Web client).
+2. Project settings, customer Android app: add the **SHA-1** of each signing certificate (debug, release, and the one Play signs with). Debug: `keytool -list -v -keystore %USERPROFILE%.androiddebug.keystore -alias androiddebugkey`.
+3. API: set `Google:ClientIds:0` to the **Web** client id (user-secrets in development) and restart.
+4. App: build with `--dart-define=GOOGLE_SERVER_CLIENT_ID=<web client id>`.
+
+Development (Firebase project `quickcart-f5f5f`, Google sign-in enabled, debug SHA-1 added 4 Dec 2026): Web client id `605360978986-1dt308e0b6n9epah1c68br70dlcs7539.apps.googleusercontent.com` (public, not a secret). Release and Play signing SHA-1 are still to be added.
+
 ## 7. Apps and portal
 
 | Part | Setting | Development | UAT and production |
@@ -146,6 +157,7 @@ Read only in `Development`, and only for accounts that have no password yet.
 | Customer app | `USE_SEED_DATA` | optional | off |
 | Customer app | `DEFAULT_LAT`, `DEFAULT_LNG` | optional | business area |
 | Customer app | `SENTRY_DSN`, `GOOGLE_SERVER_CLIENT_ID` | off | optional |
+| Customer app | `TERMS_URL`, `PRIVACY_URL` | not set: links hidden | the published `https` pages (drafts in `docs/legal/`) |
 | Customer app | `WELCOME_EVERY_TIME` | `true` shows the welcome screen at every start instead of once a day (testing) | off |
 | Customer app | `SENTRY_ENVIRONMENT`, `SENTRY_TEST_EVENT` | off | see Crash reporting below |
 | Customer app | `MAPS_API_KEY` in `android/local.properties` (secret) | optional | restricted key |

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +15,7 @@ import '../festival/festival_widgets.dart';
 import '../notifications/push_registration.dart';
 import '../offers/festival_card.dart';
 import 'welcome_store.dart';
+import '../../core/net_image.dart';
 
 /// How long the welcome screen stays before it closes by itself.
 const welcomeDuration = Duration(seconds: 3);
@@ -252,7 +252,7 @@ class WelcomeSplash extends ConsumerWidget {
         if (picture != null)
           ClipRRect(
             borderRadius: BorderRadius.circular(QC.rCard),
-            child: AspectRatio(aspectRatio: 700 / 352, child: CachedNetworkImage(imageUrl: picture, fit: BoxFit.cover, errorWidget: (_, _, _) => ColoredBox(color: background))),
+            child: AspectRatio(aspectRatio: 700 / 352, child: NetImage(imageUrl: picture, fit: BoxFit.cover, errorWidget: (_, _, _) => ColoredBox(color: background))),
           )
         else if (theme != null && theme.key != 'custom')
           ExcludeSemantics(child: SizedBox(width: welcome is FestivalWelcome ? 230 : 150, height: welcome is FestivalWelcome ? 230 : 150, child: CustomPaint(painter: FestivalMotifPainter(theme)))),

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 /// A push message: its words, and the order it is about (if any).
 typedef PushNotice = ({String title, String body, String? orderId});
@@ -16,7 +19,11 @@ abstract class PushClient {
   /// Messages arriving while the app is open: the phone shows nothing for these, so the app does.
   Stream<PushNotice> get arrivals;
 
-  /// Taps on a notification while the app was in the background.
+  /// Puts a message that arrived while the app is open in the phone's notification tray.
+  /// False when it could not (notifications switched off), so the app says it on screen instead.
+  Future<bool> show(PushNotice notice);
+
+  /// Taps on a notification while the app was running.
   Stream<PushNotice> get taps;
 
   /// The notification whose tap started the app, if one did.
@@ -37,6 +44,8 @@ class NoPush implements PushClient {
   @override
   Stream<PushNotice> get arrivals => const Stream.empty();
   @override
+  Future<bool> show(PushNotice notice) async => false;
+  @override
   Stream<PushNotice> get taps => const Stream.empty();
   @override
   Future<PushNotice?> openedBy() async => null;
@@ -45,7 +54,14 @@ class NoPush implements PushClient {
 }
 
 class FirebasePush implements PushClient {
-  FirebasePush._();
+  FirebasePush._() {
+    FirebaseMessaging.onMessageOpenedApp.listen((m) => _taps.add(_read(m)));
+  }
+
+  final _taps = StreamController<PushNotice>.broadcast();
+  final _tray = FlutterLocalNotificationsPlugin();
+  Future<bool>? _trayReady;
+  var _shown = 0;
 
   /// Push is on only when the app was built with android/app/google-services.json; otherwise this answers [NoPush] and the app runs as usual.
   static Future<PushClient> start() async {
@@ -77,7 +93,42 @@ class FirebasePush implements PushClient {
   @override
   Stream<PushNotice> get arrivals => FirebaseMessaging.onMessage.where((m) => m.notification != null).map(_read);
   @override
-  Stream<PushNotice> get taps => FirebaseMessaging.onMessageOpenedApp.map(_read);
+  Stream<PushNotice> get taps => _taps.stream;
+
+  Future<bool> _prepareTray() async {
+    await _tray.initialize(
+      settings: const InitializationSettings(android: AndroidInitializationSettings('ic_notification')),
+      onDidReceiveNotificationResponse: (response) {
+        final order = response.payload ?? '';
+        _taps.add((title: '', body: '', orderId: order.isEmpty ? null : order));
+      },
+    );
+    return true;
+  }
+
+  @override
+  Future<bool> show(PushNotice notice) async {
+    if (defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      await (_trayReady ??= _prepareTray());
+      final android = _tray.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (await android?.areNotificationsEnabled() != true) return false;
+      await _tray.show(
+        id: ++_shown,
+        title: notice.title,
+        body: notice.body,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails('updates', 'Order updates and offers', importance: Importance.high, priority: Priority.high),
+        ),
+        payload: notice.orderId,
+      );
+      return true;
+    } catch (e) {
+      debugPrint('Could not show the notification ($e)');
+      _trayReady = null;
+      return false;
+    }
+  }
 
   @override
   Future<PushNotice?> openedBy() async {

@@ -672,3 +672,4 @@ Needs the `AddStoreOwnedCatalogue` database update. The menu now has **Catalogue
 | CT9 | Another store's manager: Catalogue and Offers product search. | The first store's own categories and products are not there. | ☐ | |
 | CT10 | Catalogue → a product with more than one size (e.g. Daily Rice). | One line with a size dropdown; changing size shows that size's price and stock; Save keeps it. | ☐ | |
 | CT11 | Stores → maximise a store card. | Card opens in the middle with **← Back to list**, which returns to the list. | ☐ | |
+| NA1 | Portal signed out; place an order; then sign in to the portal. | The new order banner (and chime, after a click) announces the waiting order. | ☐ | |

@@ -18,6 +18,8 @@ class FakePush implements PushClient {
   final bool available;
   final arriving = StreamController<PushNotice>.broadcast();
   var deleted = 0;
+  @override
+  Future<bool> show(PushNotice notice) async => false;
 
   @override
   Future<String?> token() async => 'phone-1';

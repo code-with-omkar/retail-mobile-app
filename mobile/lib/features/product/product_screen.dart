@@ -17,6 +17,7 @@ import '../stores/store_widgets.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_widgets.dart';
 import '../cart/cart_controller.dart';
+import '../cart/cart_strip.dart';
 import '../favourites/favourites_controller.dart';
 
 /// Loads the product, then shows [_ProductView]. Loading and failure keep the back button available.
@@ -412,7 +413,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 // The running cart (items and total), so what was added from "You might also like" shows right here.
-                const _CartStrip(),
+                const CartStrip(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     QC.gutter,
@@ -480,67 +481,6 @@ class _ProductViewState extends ConsumerState<_ProductView> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// A slim bar above the Add button: how many items are in the cart and what they come to, with a way to open it. Nothing when the cart is empty.
-class _CartStrip extends ConsumerWidget {
-  const _CartStrip();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final totals = ref.watch(cartTotalsProvider);
-    if (totals.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(QC.gutter, 4, QC.gutter, 0),
-      child: Semantics(
-        button: true,
-        label: context.tr('View cart'),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => context.push('/cart'),
-          child: Container(
-            key: const Key('cart-strip'),
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            decoration: BoxDecoration(
-              color: Pal.ink,
-              borderRadius: BorderRadius.circular(QC.rPill),
-            ),
-            child: Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    '${context.tr(totals.count == 1 ? '{n} item' : '{n} items', {'n': '${totals.count}'})} · ${rupees(totals.subtotal)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 14,
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  context.tr('View cart'),
-                  style: const TextStyle(
-                    color: Pal.yellow,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
-                  ),
-                ),
-                const Icon(
-                  LucideIcons.chevronRight,
-                  color: Pal.yellow,
-                  size: 20,
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

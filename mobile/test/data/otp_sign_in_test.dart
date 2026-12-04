@@ -313,6 +313,23 @@ void main() {
       expect(container.read(authProvider).isSignedIn, isTrue);
     });
 
+    testWidgets('Google is offered while creating an account and logging in', (tester) async {
+      final auth = AuthHarness();
+      await _pump(tester, auth, google: _Google());
+      await _openWelcome(tester);
+
+      await tester.tap(find.text('Create account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.textContaining('By continuing with Google'), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.text('Log in'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Log in'));
+      await tester.pumpAndSettle();
+      expect(find.text('Continue with Google'), findsOneWidget);
+    });
+
     testWidgets('closing the Google account picker does nothing', (tester) async {
       final auth = AuthHarness();
       await _pump(tester, auth, google: _Google(token: null));

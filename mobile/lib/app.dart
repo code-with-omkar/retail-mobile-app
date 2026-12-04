@@ -185,12 +185,15 @@ class _QuickCartAppState extends ConsumerState<QuickCartApp> with WidgetsBinding
     }
   }
 
-  void _showPush(PushNotice notice) {
+  Future<void> _showPush(PushNotice notice) async {
     unawaited(ref.read(unreadCountProvider.notifier).poll());
     unawaited(_refreshOrder(notice.orderId));
+    if (notice.title.isEmpty && notice.body.isEmpty) return;
+    // In the tray like any other notification; on screen only when the phone would not take it.
+    if (await ref.read(pushClientProvider).show(notice) || !mounted) return;
     final screen = _router.routerDelegate.navigatorKey.currentContext;
     final text = [notice.title, notice.body].where((part) => part.isNotEmpty).join('\n');
-    if (screen == null || text.isEmpty) return;
+    if (screen == null || !screen.mounted || text.isEmpty) return;
     _messenger.currentState
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(

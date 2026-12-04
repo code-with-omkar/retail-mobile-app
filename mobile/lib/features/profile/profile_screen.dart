@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../data/providers.dart';
 import '../../core/l10n.dart';
 import '../../core/language_toggle.dart';
+import '../../core/legal.dart';
+import '../ads/ad_banner.dart' show urlOpenerProvider;
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -243,6 +245,13 @@ class ProfileScreen extends ConsumerWidget {
                   null,
                   () => soon(context.tr('Support')),
                 ),
+                for (final (name, uri) in ref.watch(legalPagesProvider).links)
+                  _Tile(
+                    LucideIcons.fileText,
+                    context.tr(name),
+                    null,
+                    () => ref.read(urlOpenerProvider).open(uri),
+                  ),
                 if (user != null)
                   _Tile(
                     LucideIcons.trash2,

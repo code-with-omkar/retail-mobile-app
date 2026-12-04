@@ -22,17 +22,17 @@ describe('new order alerts', () => {
   beforeEach(() => { localStorage.clear(); vi.useFakeTimers(); document.title = 'Console'; });
   afterEach(() => vi.useRealTimers());
 
-  it('says nothing about orders already waiting, then announces each new one once', () => {
+  it('announces an order already waiting, then each new one once', () => {
     const { service, get, chime } = watch({ items: [order('1')] }, { items: [order('2'), order('1')] }, { items: [order('2'), order('1')] });
 
     service.start();
-    expect(chime).not.toHaveBeenCalled();
+    expect(chime).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(CHECK_EVERY_MS * 2);
 
     expect(get).toHaveBeenCalledWith('/orders/paged', { params: { status: ['Pending'], pageSize: 20 } });
-    expect(chime).toHaveBeenCalledTimes(1);
-    expect(service.arrived()).toEqual([{ id: '2', orderNumber: 'ORD-2', store: 'Belapur' }]);
-    expect(document.title).toBe('(1) Console');
+    expect(chime).toHaveBeenCalledTimes(2);
+    expect(service.arrived().map(o => o.id)).toEqual(['2', '1']);
+    expect(document.title).toBe('(2) Console');
     service.stop();
     expect(document.title).toBe('Console');
   });

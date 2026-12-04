@@ -2,7 +2,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,6 +31,8 @@ import '../offers/offers_widgets.dart';
 import '../orders/orders_controller.dart';
 import '../stores/store_widgets.dart';
 import 'product_pager.dart';
+import '../../core/theme/app_category_gradients.dart';
+import '../../core/net_image.dart';
 
 enum _Mode { deals, all }
 
@@ -610,7 +611,7 @@ class _FestivalHero extends ConsumerWidget {
                   playing: ref.watch(festivalMotionProvider),
                   fallback: festival.imageUrl == null
                       ? Center(child: SizedBox(width: 120, height: 120, child: CustomPaint(painter: FestivalMotifPainter(theme))))
-                      : CachedNetworkImage(imageUrl: festival.imageUrl!, fit: BoxFit.cover, errorWidget: (_, _, _) => const SizedBox.shrink()),
+                      : NetImage(imageUrl: festival.imageUrl!, fit: BoxFit.cover, errorWidget: (_, _, _) => const SizedBox.shrink()),
                 ),
               ),
               const SizedBox(height: 14),
@@ -620,7 +621,7 @@ class _FestivalHero extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(QC.rCard),
                   child: AspectRatio(
                     aspectRatio: 700 / 352,
-                    child: CachedNetworkImage(imageUrl: festival.imageUrl!, fit: BoxFit.cover, errorWidget: (_, _, _) => ColoredBox(color: festival.background)),
+                    child: NetImage(imageUrl: festival.imageUrl!, fit: BoxFit.cover, errorWidget: (_, _, _) => ColoredBox(color: festival.background)),
                   ),
                 ),
               ),
@@ -888,6 +889,13 @@ class _Tile extends StatelessWidget {
 class _CategoryRow extends ConsumerWidget {
   const _CategoryRow();
 
+  static const _borders = [
+    AppCategoryGradients.vegetables,
+    AppCategoryGradients.fruits,
+    AppCategoryGradients.dairy,
+    AppCategoryGradients.grains,
+  ];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.pal;
@@ -899,7 +907,9 @@ class _CategoryRow extends ConsumerWidget {
         children: [
           for (var i = 0; i < 4; i++) ...[
             if (i > 0) const SizedBox(width: 10),
-            const Expanded(child: SkeletonBox(height: 64, radius: QC.rCard)),
+            const Expanded(
+              child: AspectRatio(aspectRatio: 1, child: SkeletonBox(height: 80, radius: QC.rCard)),
+            ),
           ],
         ],
       ),
@@ -911,42 +921,55 @@ class _CategoryRow extends ConsumerWidget {
       data: (list) {
         final shown = list.where((c) => c.parentId == null).take(4).toList();
         return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (var i = 0; i < 4; i++) ...[
               if (i > 0) const SizedBox(width: 10),
               Expanded(
                 child: i >= shown.length
-                    ? const SizedBox(height: 64)
+                    ? const SizedBox.shrink()
                     : GestureDetector(
                         onTap: () => context.push('/category/${shown[i].id}'),
-                        child: Container(
-                          height: 64,
-                          decoration: BoxDecoration(
-                            color: festive?.bg ?? p.tiles[i],
-                            borderRadius: BorderRadius.circular(QC.rCard),
-                            border: festive == null
-                                ? null
-                                : Border.all(
-                                    color: festive.m1.withValues(alpha: .7),
+                        child: Column(
+                          children: [
+                            // The whole picture, inside a gradient border.
+                            AspectRatio(
+                              aspectRatio: 1,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: festive == null
+                                      ? _borders[i].background
+                                      : LinearGradient(colors: [festive.m1, festive.bg]),
+                                  borderRadius: BorderRadius.circular(QC.rCard),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(3),
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: p.tiles[i],
+                                      borderRadius: BorderRadius.circular(QC.rCard - 3),
+                                    ),
+                                    child: LayoutBuilder(
+                                      builder: (context, box) => CategoryArt(
+                                        shown[i],
+                                        size: box.maxWidth,
+                                        iconSize: 30,
+                                        radius: QC.rCard - 3,
+                                        color: Pal.ink,
+                                      ),
+                                    ),
                                   ),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              CategoryArt(shown[i], size: 34, iconSize: 22, radius: 8, color: festive?.ink ?? Pal.ink),
-                              const SizedBox(height: 4),
-                              Text(
-                                categoryLabel(context, shown[i]),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: festive?.ink ?? Pal.ink,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 12,
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              categoryLabel(context, shown[i]),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                            ),
+                          ],
                         ),
                       ),
               ),

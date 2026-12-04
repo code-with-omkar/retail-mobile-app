@@ -11,6 +11,7 @@ import '../stores/store_widgets.dart';
 import '../../data/repositories/ads_repository.dart';
 import '../ads/ad_banner.dart';
 import 'product_pager.dart';
+import '../cart/cart_strip.dart';
 
 /// Categories tab (v4): the shop at the top, a rail of categories on the left and the chosen category's products, three across, on the right.
 class CategoriesScreen extends ConsumerStatefulWidget {
@@ -306,6 +307,8 @@ class CategoryProductsScreen extends ConsumerWidget {
           Expanded(child: CategoryProducts(id, showCount: true)),
         ],
       ),
+      // This page has no tabs, so it carries its own way to the cart.
+      bottom: const SafeArea(minimum: EdgeInsets.only(bottom: 8), child: CartStrip()),
     );
   }
 }

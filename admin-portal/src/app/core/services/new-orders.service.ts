@@ -11,7 +11,7 @@ interface Pending { items?: { id: string; orderNumber: string; store?: string; s
 
 /**
  * Watches for new orders on every screen: a chime and a banner when one arrives, for those who may act on orders. Orders already waiting
- * when the portal is opened are not announced. Whether the chime sounds is remembered in this browser.
+ * when the portal is opened (or signed in to again) are announced too: nobody has answered them. Whether the chime sounds is remembered in this browser.
  */
 @Injectable({ providedIn: 'root' })
 export class NewOrdersService {
@@ -54,8 +54,7 @@ export class NewOrdersService {
         if (run !== this.run) return;
         this.asking = false;
         const items = r.data?.items ?? [];
-        const first = this.known === null;
-        const fresh = first ? [] : items.filter(o => !this.known!.has(o.id));
+        const fresh = items.filter(o => !this.known?.has(o.id));
         this.known = new Set([...(this.known ?? []), ...items.map(o => o.id)]);
         // Orders no longer waiting leave the banner: somebody has answered them.
         const waiting = new Set(items.map(o => o.id));

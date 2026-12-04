@@ -2,7 +2,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'dart:math' as math;
 
-import 'package:cached_network_image/cached_network_image.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +14,7 @@ import '../features/offers/festival_card.dart';
 import '../features/offers/offers_controller.dart';
 import 'l10n.dart';
 import 'theme.dart';
+import 'net_image.dart';
 
 String productName(BuildContext context, Product p) =>
     context.isMarathi ? p.nameMr : p.name;
@@ -393,7 +393,7 @@ class ProductVisual extends StatelessWidget {
         child: Center(
           child: url == null
               ? fallback
-              : CachedNetworkImage(
+              : NetImage(
                   imageUrl: url,
                   fit: BoxFit.cover,
                   width: double.infinity,
@@ -1054,7 +1054,7 @@ class CategoryArt extends StatelessWidget {
           ? icon
           : ClipRRect(
               borderRadius: BorderRadius.circular(radius),
-              child: CachedNetworkImage(imageUrl: url, fit: BoxFit.cover, placeholder: (_, _) => icon, errorWidget: (_, _, _) => icon),
+              child: NetImage(imageUrl: url, memCacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(), placeholder: (_, _) => icon, errorWidget: (_, _, _) => icon),
             ),
     );
   }

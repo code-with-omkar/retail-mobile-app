@@ -1,11 +1,11 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/repositories/festival_repository.dart';
 import '../../data/repositories/offers_repository.dart';
+import '../../core/net_image.dart';
 
 /// One festival's look on an offer card, from the QuickCart design file (Festival offer cards). The key is what the API stores on the offer;
 /// the portal draws the same eight.
@@ -379,7 +379,7 @@ class FestivalCard extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               if (picture != null)
-                CachedNetworkImage(
+                NetImage(
                   imageUrl: picture,
                   fit: BoxFit.cover,
                   placeholder: (_, _) => ColoredBox(color: theme.bg),

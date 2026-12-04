@@ -1,5 +1,4 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +16,7 @@ import 'offer_products.dart';
 import 'offers_controller.dart';
 import 'picture_shapes.dart';
 import 'sale_countdown.dart';
+import '../../core/net_image.dart';
 
 /// The picture of an offer, or a plain coloured block when it has none or it cannot be loaded.
 class OfferImage extends StatelessWidget {
@@ -41,7 +41,7 @@ class OfferImage extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       child: url == null
           ? fallback
-          : CachedNetworkImage(
+          : NetImage(
               imageUrl: url!,
               height: height,
               width: double.infinity,

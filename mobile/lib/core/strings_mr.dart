@@ -572,6 +572,10 @@ const marathi = <String, String>{
   'Your password is not correct.': 'तुमचा पासवर्ड बरोबर नाही.',
   'This erases your name, phone, email, addresses and notifications for good. Past orders stay with the store without your details.': 'हे तुमचे नाव, फोन, ईमेल, पत्ते आणि सूचना कायमचे पुसते. जुन्या ऑर्डर तुमच्या माहितीशिवाय दुकानाकडे राहतात.',
   'Continue with Google': 'Google ने सुरू करा',
+  'Terms of Service': 'सेवा अटी',
+  'Privacy Policy': 'गोपनीयता धोरण',
+  'By continuing with Google you agree to the Terms of Service and Privacy Policy':
+      'Google ने सुरू ठेवल्यास तुम्ही सेवा अटी आणि गोपनीयता धोरण मान्य करता',
   'Google sign-in did not work. Please try again.':
       'Google ने साइन इन झाले नाही. पुन्हा प्रयत्न करा.',
   'Your phone number': 'तुमचा फोन नंबर',
