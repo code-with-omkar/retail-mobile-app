@@ -12,7 +12,6 @@ const marathi = <String, String>{
   'or continue with': 'किंवा यासह सुरू ठेवा',
   'Log in with email': 'ईमेलने लॉग इन करा',
   'Create account': 'खाते तयार करा',
-  'Browse as guest': 'पाहुणा म्हणून पहा',
   'Welcome back': 'पुन्हा स्वागत आहे',
   'Log in to see your orders and saved addresses.':
       'तुमच्या ऑर्डर आणि जतन केलेले पत्ते पाहण्यासाठी लॉग इन करा.',

@@ -54,6 +54,7 @@ Future<_App> _open(WidgetTester tester, {bool signedIn = true, bool failPricing 
   await tester.pumpWidget(ProviderScope(retry: noAutomaticRetry, overrides: [
     sharedPrefsProvider.overrideWithValue(sp),
     appConfigProvider.overrideWithValue(const AppConfig(env: AppEnv.dev, apiBaseUrl: 'http://test.invalid')),
+    requireSignInProvider.overrideWithValue(false), // these tests are about what a signed-out person sees
     authProvider.overrideWith(() => auth),
     addressRepositoryProvider.overrideWithValue(addresses),
     cartRepositoryProvider.overrideWithValue(cartRepo),

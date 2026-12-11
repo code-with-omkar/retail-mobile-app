@@ -154,7 +154,7 @@ Development (Firebase project `quickcart-f5f5f`, Google sign-in enabled, debug S
 | Part | Setting | Development | UAT and production |
 |---|---|---|---|
 | Customer app | `API_BASE_URL` | local default | HTTPS address (required) |
-| Customer app | `USE_SEED_DATA` | optional | off |
+| Customer app | `USE_SEED_DATA` | optional | off. A real build opens on the sign-in page and nothing opens signed out (no guest browsing). With `USE_SEED_DATA` on (offline demo, no server) guests can browse and only checkout and the account pages ask for a sign-in |
 | Customer app | `DEFAULT_LAT`, `DEFAULT_LNG` | optional | business area |
 | Customer app | `SENTRY_DSN`, `GOOGLE_SERVER_CLIENT_ID` | off | optional |
 | Customer app | `TERMS_URL`, `PRIVACY_URL` | not set: links hidden | the published `https` pages (drafts in `docs/legal/`) |

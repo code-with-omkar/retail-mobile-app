@@ -46,11 +46,21 @@ import 'data/providers.dart';
 import 'features/stores/stores_screen.dart';
 import 'features/welcome/welcome_screen.dart';
 
-/// Screens that need a signed-in customer. The API enforces this too; this only saves a guest from a dead end.
+/// Pages a person who is not signed in can open: the start page and the sign-in and password pages. Everything else needs a sign-in
+/// (the API enforces this too), so the app starts on the start page and there is no browsing as a guest.
+/// Whether nothing but the start page opens signed out. On in every real build; off for offline demo data, which has no server to sign in to
+/// (and in tests of what a signed-out person sees).
+final requireSignInProvider = Provider<bool>((ref) => !ref.watch(appConfigProvider).useSeedData);
+
+/// Screens that need a signed-in customer even where guests are allowed (offline demo data). The API enforces this too.
 const _signInRequired = ['/checkout', '/account'];
 
+const _signedOutPages = ['/welcome', '/phone', '/otp', '/login', '/register', '/forgot', '/reset', '/dev/api'];
+
 /// [auth] is read at navigation time; [refresh] re-runs the redirect when the sign-in state changes.
-GoRouter createRouter({AuthState Function()? auth, Listenable? refresh}) => GoRouter(
+/// With [requireSignIn] (every real build) the app starts on the start page and nothing else opens signed out. Offline demo data has no
+/// server to sign in to, so there guests browse and only checkout and the account pages ask for a sign-in.
+GoRouter createRouter({AuthState Function()? auth, Listenable? refresh, bool requireSignIn = true}) => GoRouter(
       refreshListenable: refresh,
       // A link to a page that does not exist.
       errorBuilder: (context, _) => AppScaffold(
@@ -62,8 +72,10 @@ GoRouter createRouter({AuthState Function()? auth, Listenable? refresh}) => GoRo
         // While the stored session is being checked, stay put; the redirect runs again when the answer arrives.
         if (current == null || current.status != AuthStatus.signedOut) return null;
         final path = state.uri.path;
-        if (_signInRequired.any((p) => path == p || path.startsWith('$p/'))) return withNext('/welcome', state.uri.toString());
-        return null;
+        if (!requireSignIn) return _signInRequired.any((p) => path == p || path.startsWith('$p/')) ? withNext('/welcome', state.uri.toString()) : null;
+        if (_signedOutPages.any((p) => path == p || path.startsWith('$p/'))) return null;
+        // Opening the app lands on the start page; a link or alert that points inside the app comes back there after signing in.
+        return path == '/' ? '/welcome' : withNext('/welcome', state.uri.toString());
       },
       routes: [
         StatefulShellRoute.indexedStack(
@@ -133,7 +145,7 @@ class QuickCartApp extends ConsumerStatefulWidget {
 
 class _QuickCartAppState extends ConsumerState<QuickCartApp> with WidgetsBindingObserver {
   final _signInChanged = ValueNotifier<int>(0);
-  late final _router = createRouter(auth: () => ref.read(authProvider), refresh: _signInChanged);
+  late final _router = createRouter(auth: () => ref.read(authProvider), refresh: _signInChanged, requireSignIn: ref.read(requireSignInProvider));
 
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   final _push = <StreamSubscription<Object?>>[];

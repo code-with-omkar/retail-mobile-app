@@ -81,6 +81,7 @@ Future<({ProviderContainer container, _Repo repo, _Auth auth})> _open(WidgetTest
   await tester.pumpWidget(ProviderScope(retry: noAutomaticRetry, overrides: [
     sharedPrefsProvider.overrideWithValue(sp),
     appConfigProvider.overrideWithValue(const AppConfig(env: AppEnv.dev, apiBaseUrl: 'http://test.invalid')),
+    requireSignInProvider.overrideWithValue(false), // these tests are about what a signed-out person sees
     authProvider.overrideWith(() => auth),
     sessionStoreProvider.overrideWithValue(MemorySessionStore()),
     favouritesRepositoryProvider.overrideWithValue(repo),

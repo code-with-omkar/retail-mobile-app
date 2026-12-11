@@ -74,7 +74,6 @@ class WelcomeScreen extends ConsumerWidget {
                     if (phoneOn) Flexible(child: TextButton(onPressed: () => context.push(withNext('/login', next)), child: Text(context.tr('Log in'), maxLines: 1, overflow: TextOverflow.ellipsis))),
                     Flexible(child: TextButton(onPressed: () => context.push(withNext('/register', next)), child: Text(context.tr('Create account'), maxLines: 1, overflow: TextOverflow.ellipsis))),
                   ]),
-                  Center(child: TextButton(onPressed: () => context.go('/'), child: Text(context.tr('Browse as guest'), style: TextStyle(color: context.pal.mutedOnGround)))),
                   const SizedBox(height: 8),
                 ]),
               ),

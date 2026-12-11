@@ -89,6 +89,7 @@ Future<_App> _pump(
   await tester.pumpWidget(ProviderScope(retry: noAutomaticRetry, overrides: [
     sharedPrefsProvider.overrideWithValue(sp),
     appConfigProvider.overrideWithValue(const AppConfig(env: AppEnv.dev, apiBaseUrl: 'http://test.invalid')),
+    requireSignInProvider.overrideWithValue(false), // these tests are about what a signed-out person sees
     authProvider.overrideWith(() => _Auth(auth)),
     addressRepositoryProvider.overrideWithValue(addresses),
     locationServiceProvider.overrideWithValue(locator),
