@@ -260,7 +260,9 @@ public sealed class DeliveryService(
         {
             case DeliveryChangeStatus.Succeeded or DeliveryChangeStatus.Unchanged:
                 var order = change.Order!;
-                var storeRow = (await store.ListForPartnerAsync(partnerId, time.GetUtcNow().UtcDateTime - RecentlyDelivered, cancellationToken)).First(row => row.Order.Id == order.Id).Store;
+                // A failed delivery goes back to the store with no partner, so it is no longer in the partner's list: the order then carries its own store.
+                var listed = (await store.ListForPartnerAsync(partnerId, time.GetUtcNow().UtcDateTime - RecentlyDelivered, cancellationToken)).Where(row => row.Order.Id == order.Id).Select(row => row.Store).FirstOrDefault();
+                var storeRow = listed ?? change.Store ?? throw new InvalidOperationException("The order's store is missing from the delivery change.");
                 return DeliveryResult<PartnerDeliveryResponse>.Ok(ForPartner(order, storeRow));
             case DeliveryChangeStatus.NotFound:
                 return DeliveryResult<PartnerDeliveryResponse>.Fail(DeliveryResultStatus.NotFound, "Delivery not found.");

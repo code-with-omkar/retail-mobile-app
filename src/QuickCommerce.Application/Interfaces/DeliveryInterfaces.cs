@@ -52,7 +52,8 @@ public enum DeliveryChangeStatus
     Conflict
 }
 
-public sealed record DeliveryChange(DeliveryChangeStatus Status, Order? Order = null);
+/// <param name="Store">The order's store, when the change took the order out of the partner's list (a failed delivery), so the answer can still name it.</param>
+public sealed record DeliveryChange(DeliveryChangeStatus Status, Order? Order = null, Store? Store = null);
 
 public enum DeliveryResultStatus { Succeeded, NotFound, Forbidden, Invalid, WrongState, WrongOtp, Locked, Conflict }
 

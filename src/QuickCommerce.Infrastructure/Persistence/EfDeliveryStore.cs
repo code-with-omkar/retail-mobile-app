@@ -157,7 +157,7 @@ public sealed class EfDeliveryStore(QuickCommerceDbContext db) : IDeliveryStore
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        return new DeliveryChange(status, order);
+        return new DeliveryChange(status, order, await db.Stores.AsNoTracking().SingleAsync(store => store.Id == order.StoreId, cancellationToken));
     });
 
     private async Task NotifyAsync(Order order, OrderStatus status, CancellationToken cancellationToken)

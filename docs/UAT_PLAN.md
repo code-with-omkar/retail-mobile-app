@@ -148,6 +148,13 @@ Total: **4.5 days**.
 | Live map tracking, rejection penalty, partner reports | Leave out | Later |
 | Public Play Store listing | Leave out | Not needed for 5 testers |
 
+### Payment methods (added 11 December)
+
+| # | Item | When |
+|---|---|---|
+| PM1 | **Done (11 December):** removed the "Payment methods" row in Profile, which only said "coming soon" | Before feature freeze (18 December) |
+| PM2 | Saved cards and UPI through Razorpay: link each customer to a Razorpay customer record and enable saved cards on the account. The app and server never store card details | After the 25 December release |
+
 ## 4. Development testing
 
 ### Where we are
@@ -160,7 +167,7 @@ Total: **4.5 days**.
 | Delivery app tests | 30 passed (same time); run again |
 | Live on the phone | Order placed, accepted, ready, assigned and picked up; phone sign-in through MSG91 |
 | Manual lists | `docs/test-cases.md` (sections A to AC, and Festivals FV1 to FV17) and `docs/testing-notes.md` (most items unticked) |
-| Not yet tried live | Cancel after acceptance, failed delivery, complaints, temporary passwords |
+| Tried by automated HTTP tests (11 December) | Cancel after acceptance, failed delivery, complaint and decision, temporary passwords (`UatFlowHttpTests`, `StaffPasswordHttpTests`). Still to try by hand on the phone |
 
 ### During coding
 Each item is finished only with its automated tests passing and a check on the test server.

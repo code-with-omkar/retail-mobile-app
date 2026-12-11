@@ -314,3 +314,5 @@ Push notifications (needs Firebase project), crash reporting (needs an account),
 - Heredocs in the bash tool break on long scripts: write files with the Write tool and run node scripts from the scratchpad.
 - Development sign-in codes are in the phone API log: line "DEVELOPMENT sign-in code for +91...".
 - Customer app tests: 510 pass (`flutter test`), analyzer clean. Portal: `npx ng build --configuration development`.
+
+- 11 Dec: Payment methods row removed from Profile (saved cards later, UAT_PLAN PM2). Appearance buttons 48 high. New `UatFlowHttpTests` (store cancel after accept, failed delivery, complaint). It found a 500 after a partner reported a failed delivery (the order left the partner list, so the answer had no store): `DeliveryChange` now carries the store. Not yet republished to the dev API. Uncommitted.

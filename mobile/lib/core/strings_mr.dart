@@ -212,7 +212,6 @@ const marathi = <String, String>{
   'My orders': 'माझ्या ऑर्डर',
   '{n} placed': '{n} दिल्या',
   'Saved addresses': 'जतन केलेले पत्ते',
-  'Payment methods': 'पेमेंट पद्धती',
   'Help & support': 'मदत आणि सहाय्य',
   'Support': 'सहाय्य',
   '{what} is coming soon': '{what} लवकरच येत आहे',

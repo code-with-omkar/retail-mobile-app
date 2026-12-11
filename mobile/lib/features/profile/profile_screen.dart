@@ -234,12 +234,6 @@ class ProfileScreen extends ConsumerWidget {
             child: Column(
               children: [
                 _Tile(
-                  LucideIcons.banknote,
-                  context.tr('Payment methods'),
-                  null,
-                  () => soon(context.tr('Payment methods')),
-                ),
-                _Tile(
                   LucideIcons.circleHelp,
                   context.tr('Help & support'),
                   null,
@@ -316,7 +310,7 @@ class ProfileScreen extends ConsumerWidget {
                                   .read(themeModeProvider.notifier)
                                   .set(m.$1),
                               child: Container(
-                                height: 44,
+                                height: 48,
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
                                   color: mode == m.$1
