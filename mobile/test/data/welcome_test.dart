@@ -59,11 +59,11 @@ late SharedPreferences _prefs;
 final _opened = <String>[];
 
 Future<void> _start(WidgetTester tester, {Festival? festival, PushClient push = const NoPush(), bool everyTime = false, Future<void>? visible, AnimationCache? cache, bool animations = true}) async {
-  await _prefs.setBool('festival_animation', animations);
   await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(ProviderScope(
     overrides: [
       sharedPrefsProvider.overrideWithValue(_prefs),
+      festivalAnimationProvider.overrideWithValue(animations),
       activeFestivalProvider.overrideWithValue(festival),
       festivalClockProvider.overrideWithValue(() => _now),
       pushClientProvider.overrideWithValue(push),

@@ -215,5 +215,6 @@ public interface IOfferDiscountLookup
     Task<OfferDetail?> GetOfferAsync(Guid id, DateTime now, CancellationToken cancellationToken = default);
 
     /// <summary>The offers to show on Home: running discounts, and sent messages that have a picture, newest first.</summary>
-    Task<IReadOnlyList<ActiveOffer>> GetActiveOffersAsync(Guid storeId, DateTime now, CancellationToken cancellationToken = default);
+    /// <summary>Running offers. With a store, those that apply to it; without one (null), every running offer, so Home shows them before a store is chosen.</summary>
+    Task<IReadOnlyList<ActiveOffer>> GetActiveOffersAsync(Guid? storeId, DateTime now, CancellationToken cancellationToken = default);
 }

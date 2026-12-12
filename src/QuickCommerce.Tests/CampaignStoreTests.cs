@@ -173,29 +173,28 @@ public sealed class CampaignStoreTests
     }
 
     [Fact]
-    public async Task An_offer_for_a_store_reaches_that_stores_customers_with_offers_on_and_names_the_store()
+    public async Task An_offer_for_a_store_reaches_that_stores_customers_even_with_the_old_offers_switch_off_and_names_the_store()
     {
         var rig = Create();
         var orderer = AddCustomer(rig.Data);
         var shopper = AddCustomer(rig.Data);
         var stranger = AddCustomer(rig.Data);
         var otherStore = AddCustomer(rig.Data);
-        var optedOut = AddCustomer(rig.Data, offers: false);
+        var switchedOff = AddCustomer(rig.Data, offers: false); // the old switch no longer stops offers
         rig.Data.Orders.Add(new Order { OrderNumber = "x1", UserId = orderer.UserId, StoreId = rig.A.Id, DeliveryAddress = "a", TotalAmount = 1, Items = [] });
         rig.Data.Carts.Add(new Cart { CustomerId = shopper.Id, StoreId = rig.A.Id });
         rig.Data.Orders.Add(new Order { OrderNumber = "x2", UserId = otherStore.UserId, StoreId = rig.B.Id, DeliveryAddress = "a", TotalAmount = 1, Items = [] });
-        rig.Data.Orders.Add(new Order { OrderNumber = "x3", UserId = optedOut.UserId, StoreId = rig.A.Id, DeliveryAddress = "a", TotalAmount = 1, Items = [] });
+        rig.Data.Orders.Add(new Order { OrderNumber = "x3", UserId = switchedOff.UserId, StoreId = rig.A.Id, DeliveryAddress = "a", TotalAmount = 1, Items = [] });
         await rig.StaffOfA.CreateAsync(Offer("A only"));
 
         await rig.Data.PublishDueCampaignsAsync(DateTime.UtcNow.AddMinutes(1));
 
         var got = rig.Data.Notifications.Where(item => item.Category == NotificationCategories.Offer).Select(item => item.CustomerId).ToHashSet();
-        Assert.Equal(new[] { orderer.Id, shopper.Id }.ToHashSet(), got);
+        Assert.Equal(new[] { orderer.Id, shopper.Id, switchedOff.Id }.ToHashSet(), got);
         Assert.DoesNotContain(stranger.Id, got);
         Assert.DoesNotContain(otherStore.Id, got);
-        Assert.DoesNotContain(optedOut.Id, got);
         Assert.All(rig.Data.Notifications, note => Assert.Equal(rig.A.Name, NotificationCatalog.ReadStore(note.DataJson)));
-        Assert.Equal(2, (await rig.Admin.ListAsync()).Value!.Single().RecipientCount);
+        Assert.Equal(3, (await rig.Admin.ListAsync()).Value!.Single().RecipientCount);
     }
 
     [Fact]

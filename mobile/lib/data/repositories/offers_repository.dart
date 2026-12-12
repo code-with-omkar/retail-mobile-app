@@ -92,8 +92,8 @@ class RecentStore {
 
 /// What is on offer, and what the customer bought before. The customer comes from the sign-in, never from the app.
 abstract class OffersRepository {
-  /// Running discounts and picture messages at this store, newest first.
-  Future<List<Offer>> active(String storeId);
+  /// Running discounts and picture messages, newest first. With a store, those that apply to it; without one, every running offer.
+  Future<List<Offer>> active([String? storeId]);
 
   /// One offer, for the screen a notification or banner opens. Null when it is gone (not started, cancelled).
   Future<Offer?> offer(String id);
@@ -140,8 +140,8 @@ class ApiOffersRepository implements OffersRepository {
   final ApiClient _api;
 
   @override
-  Future<List<Offer>> active(String storeId) =>
-      _api.get('/api/catalog/offers', query: {'storeId': storeId}, parse: (d) => [for (final j in (d as List? ?? const [])) offerFromJson(asObject(j), imageBase: _api.baseUrl)]);
+  Future<List<Offer>> active([String? storeId]) =>
+      _api.get('/api/catalog/offers', query: {'storeId': ?storeId}, parse: (d) => [for (final j in (d as List? ?? const [])) offerFromJson(asObject(j), imageBase: _api.baseUrl)]);
 
   @override
   Future<Offer?> offer(String id) async {
@@ -168,7 +168,7 @@ class ApiOffersRepository implements OffersRepository {
 /// Offline development and previews: nothing is on offer and nothing was bought.
 class LocalOffersRepository implements OffersRepository {
   @override
-  Future<List<Offer>> active(String storeId) async => const [];
+  Future<List<Offer>> active([String? storeId]) async => const [];
 
   @override
   Future<Offer?> offer(String id) async => null;

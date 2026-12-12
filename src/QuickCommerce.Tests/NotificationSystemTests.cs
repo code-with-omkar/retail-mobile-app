@@ -146,7 +146,7 @@ public sealed class NotificationSystemTests
         (await Admin(data).CreateAsync(new CampaignRequest(title, "10% off all fruit today.", titleMr, bodyMr, startsAt))).Value!;
 
     [Fact]
-    public async Task An_offer_reaches_only_customers_with_offers_on_and_only_once()
+    public async Task An_offer_reaches_every_customer_even_with_the_old_offers_switch_off_and_only_once()
     {
         var rig = Create();
         var customer = rig.Customer;
@@ -159,9 +159,9 @@ public sealed class NotificationSystemTests
 
         var mine = Assert.Single(rig.Data.Notifications, item => item.CustomerId == customer.Id);
         Assert.Equal((NotificationTypes.Offer, NotificationCategories.Offer), (mine.Type, mine.Category));
-        Assert.DoesNotContain(rig.Data.Notifications, item => item.CustomerId == other.Id);
+        Assert.Single(rig.Data.Notifications, item => item.CustomerId == other.Id);
         var sent = (await Admin(rig.Data).ListAsync()).Value!.Single();
-        Assert.Equal((offer.Id, CampaignStatuses.Sent, 1), (sent.Id, sent.Status, sent.RecipientCount));
+        Assert.Equal((offer.Id, CampaignStatuses.Sent, 2), (sent.Id, sent.Status, sent.RecipientCount));
     }
 
     [Fact]
@@ -249,17 +249,17 @@ public sealed class NotificationSystemTests
     // ---------------- preferences ----------------
 
     [Fact]
-    public async Task A_customer_can_switch_offers_off_and_on_but_order_notifications_keep_coming()
+    public async Task Offers_and_announcements_cannot_be_switched_off_and_order_notifications_keep_coming()
     {
         var rig = Create();
         Assert.True((await rig.Service.GetPreferencesAsync())!.Offers);
 
-        Assert.False((await rig.Service.SetOffersAsync(false))!.Offers);
+        Assert.True((await rig.Service.SetOffersAsync(false))!.Offers); // asking to switch them off changes nothing
         await CreateOffer(rig.Data);
         await rig.Data.PublishDueCampaignsAsync(DateTime.UtcNow.AddMinutes(1));
         await rig.Payments.PlaceOnlineAsync(method: PaymentMethods.CashOnDelivery);
 
-        Assert.DoesNotContain(rig.Data.Notifications, item => item.Category == NotificationCategories.Offer);
+        Assert.Contains(rig.Data.Notifications, item => item.Category == NotificationCategories.Offer);
         Assert.Contains(rig.Data.Notifications, item => item.Type == NotificationTypes.OrderPlaced);
         Assert.True((await rig.Service.SetOffersAsync(true))!.Offers);
         Assert.True((await rig.Service.GetPreferencesAsync())!.Offers);
@@ -279,12 +279,12 @@ public sealed class NotificationSystemTests
         var data = (IReadOnlyList<NotificationResponse>)list.Value!.GetType().GetProperty("data")!.GetValue(list.Value)!;
         Assert.Contains(order.OrderNumber, data.Single().Message);
         Assert.NotEqual("Order placed", data.Single().Title);
-        Assert.Equal(false, ((NotificationPreferences)set.Value!.GetType().GetProperty("data")!.GetValue(set.Value)!).Offers);
-        Assert.Equal(false, ((NotificationPreferences)read.Value!.GetType().GetProperty("data")!.GetValue(read.Value)!).Offers);
+        Assert.True(((NotificationPreferences)set.Value!.GetType().GetProperty("data")!.GetValue(set.Value)!).Offers); // offers cannot be switched off
+        Assert.True(((NotificationPreferences)read.Value!.GetType().GetProperty("data")!.GetValue(read.Value)!).Offers);
     }
 }
 
-/// <summary>The same on SQL Server: one offer per customer even when several servers send at once, opt-out, and the cancel race.</summary>
+/// <summary>The same on SQL Server: one offer per customer even when several servers send at once, every customer, and the cancel race.</summary>
 [Collection("SqlServer")]
 public sealed class NotificationEfIntegrationTests
 {
@@ -340,7 +340,7 @@ public sealed class NotificationEfIntegrationTests
     }
 
     [Fact]
-    public async Task A_customer_with_offers_off_is_skipped_and_a_future_or_cancelled_offer_is_not_sent()
+    public async Task A_customer_with_the_old_offers_switch_off_still_gets_the_offer_and_a_future_or_cancelled_offer_is_not_sent()
     {
         if (ConnectionString is null)
         {
@@ -372,7 +372,7 @@ public sealed class NotificationEfIntegrationTests
             await using var verify = world.Db();
             var sentTo = await verify.Notifications.AsNoTracking().Where(item => item.CampaignId == now).Select(item => item.CustomerId).ToListAsync();
             Assert.Contains(world.CustomerIds[0], sentTo);
-            Assert.DoesNotContain(optedOut, sentTo);
+            Assert.Contains(optedOut, sentTo);
             Assert.Equal(0, await verify.Notifications.CountAsync(item => item.CampaignId == future || item.CampaignId == cancelled));
             Assert.Null((await verify.Campaigns.AsNoTracking().SingleAsync(item => item.Id == future)).PublishedAt);
         }

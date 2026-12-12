@@ -14,8 +14,6 @@ import '../../core/widgets.dart';
 import '../address/address_controller.dart';
 import '../auth/auth_controller.dart';
 import '../dev/api_diagnostics_screen.dart';
-import '../festival/festival.dart';
-import '../notifications/notifications_controller.dart';
 import '../orders/orders_controller.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -332,55 +330,6 @@ class ProfileScreen extends ConsumerWidget {
                           ),
                         ),
                     ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-                // Saved on the server against the account, so only a signed-in customer has it.
-                if (user != null)
-                  Material(
-                    type: MaterialType.transparency,
-                    child: SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: ref.watch(offersProvider).value ?? true,
-                      onChanged: (value) => ref
-                          .read(offersProvider.notifier)
-                          .set(value)
-                          .catchError((Object _) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(context.tr('Could not save your choice. Please try again.'))),
-                              );
-                            }
-                          }),
-                      title: Text(
-                        context.tr('Offers and announcements'),
-                        style: TextStyle(color: p.onCard, fontWeight: FontWeight.w900),
-                      ),
-                      subtitle: Text(
-                        context.tr('Order and payment updates are always sent.'),
-                        style: TextStyle(color: p.mutedOnCard, fontSize: 12),
-                      ),
-                    ),
-                  ),
-                Material(
-                  type: MaterialType.transparency,
-                  child: SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: ref.watch(festivalAnimationProvider),
-                    onChanged: ref.read(festivalAnimationProvider.notifier).set,
-                    title: Text(
-                      context.tr('Festival animations'),
-                      style: TextStyle(
-                        color: p.onCard,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    subtitle: Text(
-                      context.tr(
-                        'Falling lights and petals on Home during festivals',
-                      ),
-                      style: TextStyle(color: p.mutedOnCard, fontSize: 12),
-                    ),
                   ),
                 ),
               ],

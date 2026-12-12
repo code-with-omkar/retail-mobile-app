@@ -63,7 +63,7 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
 /**
  * Offers and announcements for customers. An administrator picks the stores an offer is from (none picked means every store); store staff
  * announce for their own store. An offer is written once (English, and Marathi if you want), given a start time, and sent to the customers
- * of those stores who have offers switched on when that time comes. A scheduled offer can be cancelled; one already sent cannot be taken back.
+ * of those stores when that time comes (customers cannot switch offers off). A scheduled offer can be cancelled; one already sent cannot be taken back.
  */
 @Component({
   selector: 'app-campaigns',
@@ -72,7 +72,7 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
   template: `
     <section class="page">
       <div class="top"><div><h2>Offers</h2>
-      <p class="muted">Offers and announcements shown in the customer app. Customers can switch offers off; order and payment messages are always sent.</p></div><div class="top-actions"><button type="button" class="ghost" *ngIf="isAdmin()" (click)="feesOpen.set(true)">Offer fees</button><button type="button" class="primary" (click)="creating.set(true)">＋ New offer</button></div></div>
+      <p class="muted">Offers and announcements shown in the customer app. Customers cannot switch offers off; order and payment messages are always sent too.</p></div><div class="top-actions"><button type="button" class="ghost" *ngIf="isAdmin()" (click)="feesOpen.set(true)">Offer fees</button><button type="button" class="primary" (click)="creating.set(true)">＋ New offer</button></div></div>
 
 
 

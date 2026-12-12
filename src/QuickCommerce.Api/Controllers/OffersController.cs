@@ -19,13 +19,10 @@ public sealed class OffersController(IOfferDiscountLookup offers, TimeProvider c
     }
 
     [HttpGet]
-    public async Task<IActionResult> Active([FromQuery] Guid storeId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Active([FromQuery] Guid? storeId, CancellationToken cancellationToken)
     {
-        if (storeId == Guid.Empty)
-        {
-            return BadRequest(new { success = false, message = "Choose a store.", errors = Array.Empty<string>() });
-        }
-
-        return Ok(new { success = true, data = await offers.GetActiveOffersAsync(storeId, clock.GetUtcNow().UtcDateTime, cancellationToken) });
+        // No store: every running offer, so Home shows offers before a store is chosen.
+        var only = storeId is { } id && id != Guid.Empty ? storeId : null;
+        return Ok(new { success = true, data = await offers.GetActiveOffersAsync(only, clock.GetUtcNow().UtcDateTime, cancellationToken) });
     }
 }

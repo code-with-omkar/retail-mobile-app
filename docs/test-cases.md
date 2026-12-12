@@ -494,7 +494,7 @@ Set-up: administrator in the portal; a store manager and a store employee; the c
 | FV7 | Delete a draft; try a published one. | The draft goes; a published one offers no delete. | ☐ | |
 | FV8 | Phone, on a festival day (or preview): reopen the app. | Festival header and greeting, falling effect for 30 seconds, category tiles in the colours. No new app build. | ☐ | |
 | FV9 | Switch the app to Marathi. | Greeting and line in Marathi, correctly written. | ☐ | |
-| FV10 | Profile: Festival animations off. | Nothing falls; the header stays. | ☐ | |
+| FV10 | Profile: look for a Festival animations switch. | There is none; animations cannot be turned off in the app. | ☐ | |
 | FV11 | Turn off the phone's connection and reopen the app. | The same festival still shows. | ☐ | |
 | FV12 | Store manager: New offer, choose the festival, a discount and products. | The end fills with the festival's last day; the offer is created. | ☐ | |
 | FV13 | Try dates before or after the festival. | Refused: "Dates must be inside ...". | ☐ | |
@@ -560,7 +560,7 @@ Set-up: administrator in the portal; the customer app. A festival shows only on 
 | WS2 | Open the app again the same day (without the testing setting). | No welcome screen. | ☐ | |
 | WS3 | Tap Skip at once. | Home, ready to use. | ☐ | |
 | WS4 | No marked festival: make an administrator offer with a discount, ticked "Show on the welcome screen". Open the app twice. | The offer with its percent; "View offer" opens it. | ☐ | |
-| WS5 | Marathi; then Profile: Festival animations off. | Marathi words; the screen stands still, nothing falls. | ☐ | |
+| WS5 | Marathi; then set the phone to reduce motion (Settings, Accessibility). | Marathi words; the screen stands still, nothing falls. | ☐ | |
 | WS6 | Close the app and tap a notification. | The order opens with no welcome screen. | ☐ | |
 | WS7 | Store manager: New offer. | No welcome screen tick. | ☐ | |
 | WS8 | Cancel the offer; open the app twice. | Gone by the second start. | ☐ | |
@@ -576,7 +576,7 @@ Set-up: `docs/ANIMATIONS.md`; a tall and a 2:1 Lottie file.
 | LT3 | Try a .gif renamed .json, a file over 500 KB, and one with expressions. | Each refused with its reason. | ☐ | |
 | LT4 | Phone on a festival day: open the app twice. | Welcome animation whole, on its colour to the screen edges, words readable. Home top plays the header animation on its colour. | ☐ | |
 | LT5 | Switch to another tab and back; wait 30 seconds. | It pauses away from Home and stops after 30 seconds. | ☐ | |
-| LT6 | Profile: Festival animations off. | Picture or drawing on the festival's colours; nothing moves. | ☐ | |
+| LT6 | Phone set to reduce motion. | Picture or drawing on the festival's colours; nothing moves. | ☐ | |
 | LT7 | An offer with a welcome animation (no marked festival). | It plays, then View offer opens the offer. | ☐ | |
 
 | LT8 | Upload a GIF, an animated WebP, a PNG and an MP4 in turn (each under its limit) as the welcome animation of a festival. | Each plays in the portal preview on a colour taken from its corner; the phone shows it on that colour; the MP4 has no sound. | ☐ | |
@@ -586,7 +586,7 @@ Set-up: `docs/ANIMATIONS.md`; a tall and a 2:1 Lottie file.
 | LT11 | Portal, Ads: add an animation or MP4 (3:1) to an ad, save. Switch the ad off and on. | It plays in the preview; switching it off and on keeps the animation. | ☐ | |
 | LT12 | Phone: open Home where that ad shows. | The animation loops in the ad on its colour, "Ad" mark still there; a tap still opens its target. | ☐ | |
 | LT13 | Portal, Offers: Change card on an offer, add a card animation (2:1), save. | Phone Home: the offer card plays it with the title over it; the offer page shows it without a second title. | ☐ | |
-| LT14 | Profile: Festival animations off; reopen Home. | The ad and the offer show their ordinary picture or card, nothing moves. | ☐ | |
+| LT14 | Phone set to reduce motion; reopen Home. | The ad and the offer show their ordinary picture or card, nothing moves. | ☐ | |
 
 ## SZ. Picture sizes, offer products, coupon animation, removing offers (3 Dec)
 

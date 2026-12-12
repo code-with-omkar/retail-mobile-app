@@ -33,4 +33,4 @@ The server decides what a file is from its contents, not its name, and refuses a
 
 ## When it does not play
 
-With **Festival animations** off in Profile, or reduced motion on the phone, or a file that cannot be read, the picture or drawing shows instead. The welcome screen plays only a file already on the phone, so a new animation appears from the next start after the app has fetched it.
+Festival animations are on for everyone (there is no switch in Profile). If the phone itself is set to reduce motion, or or a file that cannot be read, the picture or drawing shows instead. The welcome screen plays only a file already on the phone, so a new animation appears from the next start after the app has fetched it.

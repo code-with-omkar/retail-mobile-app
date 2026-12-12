@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quickcart_customer/features/festival/festival.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quickcart_customer/core/prefs.dart';
 import 'package:quickcart_customer/data/repositories/ads_repository.dart';
@@ -24,10 +25,10 @@ class _Cache implements AnimationCache {
 }
 
 Future<void> _pump(WidgetTester tester, {Uint8List? file, bool animations = true}) async {
-  SharedPreferences.setMockInitialValues({'festival_animation': animations});
+  SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   await tester.pumpWidget(ProviderScope(
-    overrides: [sharedPrefsProvider.overrideWithValue(prefs), animationCacheProvider.overrideWithValue(_Cache(file))],
+    overrides: [sharedPrefsProvider.overrideWithValue(prefs), festivalAnimationProvider.overrideWithValue(animations), animationCacheProvider.overrideWithValue(_Cache(file))],
     child: const MaterialApp(
       home: Scaffold(
         body: SizedBox(

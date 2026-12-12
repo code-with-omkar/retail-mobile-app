@@ -605,6 +605,10 @@ public sealed class OfferDiscountTests
         Assert.Equal([rig.Tomato.Id], atHarbor.Single(offer => offer.Id == discount.Id).ProductIds);
         Assert.Equal(picture, atHarbor.Single(offer => offer.Id == message.Id).ImageUrl);
         Assert.Empty(await rig.Data.GetActiveOffersAsync(rig.Harbor.Id, rig.Now.AddDays(8)));
+
+        // With no store chosen every running offer shows, including one made for a single store.
+        var everywhere = await rig.Data.GetActiveOffersAsync((Guid?)null, rig.Now);
+        Assert.Equal(new[] { discount.Id, message.Id, plain.Id }.Order(), everywhere.Select(offer => offer.Id).Order());
     }
 
     [Fact]

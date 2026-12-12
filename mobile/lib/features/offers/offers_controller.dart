@@ -12,12 +12,11 @@ import 'festival_card.dart';
 import '../welcome/welcome_store.dart';
 import '../animation/animation_cache.dart';
 
-/// Running discounts and picture messages at the store being shopped in. A failure just means no banners.
+/// Running discounts and picture messages. They do not depend on the store being shopped in: they show on Home with or without one.
+/// A failure just means no banners.
 final activeOffersProvider = FutureProvider.autoDispose<List<Offer>>((ref) async {
-  final storeId = ref.watch(selectedStoreProvider).value?.id;
-  if (storeId == null) return const [];
   try {
-    final offers = await ref.watch(offersRepositoryProvider).active(storeId);
+    final offers = await ref.watch(offersRepositoryProvider).active();
     await _keepWelcome(ref, offers);
     return offers;
   } catch (_) {

@@ -78,13 +78,13 @@ public sealed class EfCampaignStore(QuickCommerceDbContext db) : ICampaignStore,
         return campaign is not null && OfferRules.IsOpenable(campaign, now) ? OfferRules.Detail(campaign, now) : null;
     }
 
-    public async Task<IReadOnlyList<ActiveOffer>> GetActiveOffersAsync(Guid storeId, DateTime now, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ActiveOffer>> GetActiveOffersAsync(Guid? storeId, DateTime now, CancellationToken cancellationToken = default)
     {
         var earliestMessage = now.AddDays(-OfferRules.MessageBannerDays);
         var candidates = await WithStores()
             .Where(campaign => campaign.IsActive && campaign.StartsAt <= now
                 && (campaign.PaymentStatus == PaymentState.NotRequired || campaign.PaymentStatus == PaymentState.Paid)
-                && (!campaign.Stores.Any() || campaign.Stores.Any(link => link.StoreId == storeId))
+                && (storeId == null || !campaign.Stores.Any() || campaign.Stores.Any(link => link.StoreId == storeId))
                 && ((campaign.DiscountPercent > 0 && campaign.EndsAt > now) || (campaign.DiscountPercent == 0 && campaign.StartsAt > earliestMessage)))
             .OrderByDescending(campaign => campaign.StartsAt)
             .Take(20)
@@ -188,7 +188,7 @@ public sealed class EfCampaignStore(QuickCommerceDbContext db) : ICampaignStore,
                      ORDER BY s.Name),
                     {id}
                 FROM Customers c
-                WHERE c.IsActive = 1 AND c.OffersEnabled = 1
+                WHERE c.IsActive = 1
                   AND NOT EXISTS (SELECT 1 FROM Notifications n WHERE n.CampaignId = {id} AND n.CustomerId = c.Id)
                   AND (NOT EXISTS (SELECT 1 FROM CampaignStores cs WHERE cs.CampaignId = {id})
                        OR EXISTS (SELECT 1 FROM CampaignStores cs

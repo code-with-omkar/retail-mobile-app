@@ -119,25 +119,9 @@ final activeFestivalProvider = Provider<Festival?>((ref) {
   return festivalOn(calendar.today(ref.watch(festivalClockProvider)()), calendar.festivals);
 });
 
-/// The customer's choice to see festival animations (a switch in Profile). The greeting banner stays either way; only motion stops.
-class FestivalAnimationNotifier extends Notifier<bool> {
-  static const _key = 'festival_animation';
-
-  @override
-  bool build() => ref.read(sharedPrefsProvider).getBool(_key) ?? true;
-
-  void set(bool on) {
-    state = on;
-    ref.read(sharedPrefsProvider).setBool(_key, on);
-    // Turning it back on is asking to see it: the 30 seconds start again.
-    if (on) ref.read(festivalMotionProvider.notifier).replay();
-  }
-}
-
-final festivalAnimationProvider =
-    NotifierProvider<FestivalAnimationNotifier, bool>(
-      FestivalAnimationNotifier.new,
-    );
+/// Festival animations are on for everyone: there is no switch, and an old saved "off" is ignored. Only the phone's own reduce-motion setting
+/// (read where the motion is drawn) can quiet them. The greeting banner always shows. Tests override this.
+final festivalAnimationProvider = Provider<bool>((ref) => true);
 
 /// How long the falling and the breathing last, counted from when Home first shows them since the app was opened.
 /// After that only the greeting banner stays. Tests change it with [festivalMotionDurationProvider].

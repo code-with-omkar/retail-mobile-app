@@ -109,7 +109,7 @@ Total: **4.5 days**.
 - Offers show the chosen theme card.
 - The last calendar is kept for poor connections.
 - Adding or changing a festival needs **no new app build**.
-- The customer's switch to turn animation off stays.
+- Festival animations and offer notifications are on for everyone: there is no switch (decided 12 December). Only the phone's own reduce-motion setting quiets the motion.
 
 ### Done when
 

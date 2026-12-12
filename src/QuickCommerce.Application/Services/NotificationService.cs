@@ -41,7 +41,8 @@ public sealed class NotificationService(
     public async Task<NotificationPreferences?> GetPreferencesAsync(CancellationToken cancellationToken = default)
     {
         var customer = await ResolveCustomerAsync(cancellationToken);
-        return customer is null ? null : new NotificationPreferences(customer.OffersEnabled);
+        // Offers and announcements reach every customer; nobody can switch them off (the choice remains only so older app builds still work).
+        return customer is null ? null : new NotificationPreferences(true);
     }
 
     public async Task<NotificationPreferences?> SetOffersAsync(bool enabled, CancellationToken cancellationToken = default)
@@ -52,8 +53,8 @@ public sealed class NotificationService(
             return null;
         }
 
-        await data.SetOffersEnabledAsync(customer.Id, enabled, cancellationToken);
-        return new NotificationPreferences(enabled);
+        // Offers and announcements cannot be switched off, so the choice is not kept.
+        return new NotificationPreferences(true);
     }
 
     private async Task<Customer?> ResolveCustomerAsync(CancellationToken cancellationToken)

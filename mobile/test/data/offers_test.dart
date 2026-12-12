@@ -42,7 +42,7 @@ class _Offers implements OffersRepository {
   final asked = <String>[];
 
   @override
-  Future<List<Offer>> active(String storeId) async => active_;
+  Future<List<Offer>> active([String? storeId]) async => active_;
 
   @override
   Future<Offer?> offer(String id) async {
@@ -57,7 +57,7 @@ class _Offers implements OffersRepository {
   Future<List<CatalogProductDto>> boughtBefore(String storeId) async => const [];
 }
 
-Future<void> _open(WidgetTester tester, _Offers offers, {FakeNotificationRepository? notes}) async {
+Future<void> _open(WidgetTester tester, _Offers offers, {FakeNotificationRepository? notes, bool noStore = false}) async {
   SharedPreferences.setMockInitialValues({});
   final sp = await SharedPreferences.getInstance();
   tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
@@ -73,7 +73,7 @@ Future<void> _open(WidgetTester tester, _Offers offers, {FakeNotificationReposit
     offersRepositoryProvider.overrideWithValue(offers),
     if (notes != null) notificationRepositoryProvider.overrideWithValue(notes),
     productStoreProvider.overrideWithValue(products),
-    selectedStoreProvider.overrideWith((ref) async => _store),
+    selectedStoreProvider.overrideWith((ref) async => noStore ? null : _store),
     serviceableStoresProvider.overrideWith((ref) async => [_store]),
     catalogRepositoryProvider.overrideWithValue(CachingCatalogRepository(const SeedCatalogRepository(), products)),
   ], child: const QuickCartApp()));
@@ -155,6 +155,13 @@ void main() {
   });
 
   group('on Home', () {
+    testWidgets('offers show on Home with no store chosen', (tester) async {
+      await _open(tester, _Offers(active_: const [_discount], single: _discount), noStore: true);
+
+      expect(find.text('Offers for you'), findsOneWidget);
+      expect(find.text('Tomato week'), findsOneWidget);
+    });
+
     testWidgets('a running offer is a banner, and tapping it opens the offer', (tester) async {
       final offers = _Offers(active_: const [_discount], single: _discount);
       await _open(tester, offers);

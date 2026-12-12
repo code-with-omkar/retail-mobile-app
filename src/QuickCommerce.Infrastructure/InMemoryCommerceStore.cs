@@ -901,12 +901,12 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
         }
     }
 
-    public Task<IReadOnlyList<ActiveOffer>> GetActiveOffersAsync(Guid storeId, DateTime now, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<ActiveOffer>> GetActiveOffersAsync(Guid? storeId, DateTime now, CancellationToken cancellationToken = default)
     {
         lock (SyncRoot)
         {
             return Task.FromResult<IReadOnlyList<ActiveOffer>>(Campaigns
-                .Where(campaign => OfferRules.ShowsAsBanner(campaign, now) && OfferRules.AppliesToStore(campaign, storeId))
+                .Where(campaign => OfferRules.ShowsAsBanner(campaign, now) && (storeId is not { } only || OfferRules.AppliesToStore(campaign, only)))
                 .OrderByDescending(campaign => campaign.StartsAt)
                 .Select(campaign => new ActiveOffer(campaign.Id, campaign.TitleEn, string.IsNullOrEmpty(campaign.BodyEn) ? null : campaign.BodyEn, campaign.TitleMr, campaign.BodyMr, campaign.ImageUrl, campaign.DiscountPercent, campaign.EndsAt is { } ends ? DateTime.SpecifyKind(ends, DateTimeKind.Utc) : null, campaign.Products.Select(link => link.ProductId).ToArray(), campaign.ShowOnLoad, OfferRules.CardDesign(campaign), campaign.Ribbon, campaign.Animation, OfferRules.Theme(campaign)) { ShowOnWelcome = campaign.ShowOnWelcome, WelcomeAnimationUrl = campaign.WelcomeAnimationUrl, WelcomeAnimationColor = campaign.WelcomeAnimationColor, CardAnimationUrl = campaign.CardAnimationUrl, CardAnimationColor = campaign.CardAnimationColor, PictureShape = campaign.PictureShape, ShowCountdown = campaign.ShowCountdown })
                 .ToArray());
@@ -929,7 +929,7 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
                     .Order()
                     .FirstOrDefault();
                 var recipients = campaign.Notify
-                    ? Customers.Where(customer => customer.IsActive && customer.OffersEnabled && (storeIds.Count == 0 || KnownStore(customer) is not null)).ToArray()
+                    ? Customers.Where(customer => customer.IsActive && (storeIds.Count == 0 || KnownStore(customer) is not null)).ToArray()
                     : [];
                 foreach (var customer in recipients)
                 {

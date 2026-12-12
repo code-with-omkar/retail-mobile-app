@@ -79,14 +79,6 @@ Future<ProviderContainer> _open(
   await tester.pump(const Duration(milliseconds: 100)); // the calendar has arrived: draw it
   return ProviderScope.containerOf(tester.element(find.byType(QuickCartApp)));
 }
-
-/// Time passes, then one more frame so the fade-out starts, and the time it takes to finish.
-Future<void> _pastTheFalling(WidgetTester tester, int seconds) async {
-  await tester.pump(Duration(seconds: seconds));
-  await tester.pump();
-  await tester.pump(const Duration(seconds: 2));
-}
-
 void main() {
   group('the calendar', () {
     test('reads the server answer, skipping entries it cannot use', () {
@@ -194,11 +186,11 @@ void main() {
       expect(find.descendant(of: find.byType(FestivalParticles), matching: find.byType(CustomPaint)), findsNothing);
     });
 
-    testWidgets('the customer switched it off: the banner stays, the falling stops', (tester) async {
+    testWidgets('an old saved "off" from before the switch was removed is ignored: it falls for everyone', (tester) async {
       await _open(tester, today: DateTime(2026, 11, 8), prefs: {'festival_animation': false});
 
       expect(find.text('Happy Diwali!'), findsOneWidget);
-      expect(find.descendant(of: find.byType(FestivalParticles), matching: find.byType(CustomPaint)), findsNothing);
+      expect(find.descendant(of: find.byType(FestivalParticles), matching: find.byType(CustomPaint)), findsWidgets);
     });
 
     testWidgets('the falling lasts 30 seconds, fades out, and then nothing is drawn and the screen goes quiet; the banner stays', (tester) async {
@@ -215,22 +207,6 @@ void main() {
       expect(falling(), isFalse);
       expect(find.text('Happy Diwali!'), findsOneWidget);
       await tester.pumpAndSettle(); // nothing animates any more, so this settles
-    });
-
-    testWidgets('switching it off and on again in Profile gives it another 30 seconds', (tester) async {
-      final container = await _open(tester, today: DateTime(2026, 11, 8));
-      await _pastTheFalling(tester, 40);
-      bool falling() => find.descendant(of: find.byType(FestivalParticles), matching: find.byType(CustomPaint)).evaluate().isNotEmpty;
-      expect(falling(), isFalse);
-
-      container.read(festivalAnimationProvider.notifier).set(false);
-      await tester.pump(const Duration(milliseconds: 300));
-      container.read(festivalAnimationProvider.notifier).set(true);
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(falling(), isTrue);
-      await _pastTheFalling(tester, 35);
-      expect(falling(), isFalse);
     });
 
     testWidgets('the count starts when Home shows it, and is shared: leaving Home and coming back does not restart it', (tester) async {
@@ -256,32 +232,16 @@ void main() {
     });
   });
 
-  group('the switch in Profile', () {
-    testWidgets('turning it off stops the falling at once and is remembered; turning it on brings it back', (tester) async {
-      final container = await _open(tester, today: DateTime(2026, 11, 8));
+  group('Profile', () {
+    testWidgets('has no switch for festival animations: they are on for everyone', (tester) async {
+      await _open(tester, today: DateTime(2026, 11, 8));
       await tester.tap(find.byTooltip('Profile'));
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.ensureVisible(find.text('Festival animations'));
+      await tester.dragUntilVisible(find.text('Appearance'), find.byType(Scrollable).last, const Offset(0, -200));
       await tester.pump(const Duration(milliseconds: 300));
 
-      await tester.tap(find.text('Festival animations'));
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(container.read(festivalAnimationProvider), isFalse);
-      expect((await SharedPreferences.getInstance()).getBool('festival_animation'), isFalse);
-      await tester.tap(find.byTooltip('Home'));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.descendant(of: find.byType(FestivalParticles), matching: find.byType(CustomPaint)), findsNothing);
-      expect(find.text('Happy Diwali!'), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Profile'));
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.ensureVisible(find.text('Festival animations'));
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text('Festival animations'));
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(container.read(festivalAnimationProvider), isTrue);
+      expect(find.text('Festival animations'), findsNothing);
+      expect(find.byType(SwitchListTile), findsNothing);
     });
   });
 }

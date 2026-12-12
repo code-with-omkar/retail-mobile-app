@@ -9,7 +9,6 @@ import 'package:quickcart_customer/core/config/app_config.dart';
 import 'package:quickcart_customer/core/prefs.dart';
 import 'package:quickcart_customer/core/riverpod_config.dart';
 import 'package:quickcart_customer/data/api/api_client.dart';
-import 'package:quickcart_customer/data/api/api_exception.dart';
 import 'package:quickcart_customer/data/dto/auth_dto.dart';
 import 'package:quickcart_customer/data/dto/order_dto.dart';
 import 'package:quickcart_customer/data/models.dart';
@@ -80,7 +79,7 @@ Future<void> _toProfile(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.tap(find.byTooltip('Profile'));
   await tester.pumpAndSettle();
-  await tester.scrollUntilVisible(find.text('Offers and announcements'), 200, scrollable: find.byType(Scrollable).last);
+  await tester.scrollUntilVisible(find.text('Appearance'), 200, scrollable: find.byType(Scrollable).last);
   await tester.pumpAndSettle();
 }
 
@@ -174,29 +173,12 @@ void main() {
       expect(notes.lastLanguage, 'mr');
     });
 
-    testWidgets('switching offers off is saved, and a refusal puts the switch back with a message', (tester) async {
-      final (_, notes) = await _open(tester, notifications: [_note('OrderAccepted', 'Order')]);
-      await _toProfile(tester);
-      Finder offers() => find.widgetWithText(SwitchListTile, 'Offers and announcements');
-      expect(tester.widget<SwitchListTile>(offers()).value, isTrue);
-
-      await tester.tap(offers());
-      await tester.pumpAndSettle();
-      expect(notes.offers, isFalse);
-      expect(tester.widget<SwitchListTile>(offers()).value, isFalse);
-
-      notes.failNext = const NetworkException('down');
-      await tester.tap(offers());
-      await tester.pumpAndSettle();
-      expect(tester.widget<SwitchListTile>(offers()).value, isFalse, reason: 'still off: the save failed');
-      expect(find.text('Could not save your choice. Please try again.'), findsOneWidget);
-    });
-
-    testWidgets('a returning customer sees their saved choice', (tester) async {
-      await _open(tester, notifications: [_note('OrderAccepted', 'Order')], offersOn: false);
+    testWidgets('Profile has no switch for offers and announcements: they reach everyone', (tester) async {
+      await _open(tester, notifications: [_note('OrderAccepted', 'Order')]);
       await _toProfile(tester);
 
-      expect(tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Offers and announcements')).value, isFalse);
+      expect(find.text('Offers and announcements'), findsNothing);
+      expect(find.byType(SwitchListTile), findsNothing);
     });
   });
 }
