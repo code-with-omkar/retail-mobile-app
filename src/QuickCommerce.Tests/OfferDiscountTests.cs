@@ -387,6 +387,70 @@ public sealed class OfferDiscountTests
         Assert.Equal(CampaignOperationStatus.Conflict, (await rig.Admin.EndDiscountAsync(offer.Id)).Status);
     }
 
+    // ---------------- changing the schedule ----------------
+
+    [Fact]
+    public async Task A_waiting_offer_can_be_moved_and_a_start_in_the_past_means_now()
+    {
+        var rig = Create();
+        var offer = (await rig.Admin.CreateAsync(rig.Discount(20) with { StartsAt = rig.Now.AddHours(2) })).Value!;
+
+        var moved = await rig.Admin.UpdateScheduleAsync(offer.Id, new CampaignScheduleRequest(rig.Now.AddDays(1), rig.Now.AddDays(4)));
+        var campaign = rig.Data.Campaigns.Single(item => item.Id == offer.Id);
+        Assert.Equal(CampaignOperationStatus.Succeeded, moved.Status);
+        Assert.Equal((rig.Now.AddDays(1), rig.Now.AddDays(4)), (campaign.StartsAt, campaign.EndsAt));
+
+        await rig.Admin.UpdateScheduleAsync(offer.Id, new CampaignScheduleRequest(rig.Now.AddDays(-2)));
+        Assert.Equal(rig.Now, campaign.StartsAt);
+    }
+
+    [Fact]
+    public async Task A_schedule_that_does_not_fit_is_refused_and_nothing_changes()
+    {
+        var rig = Create();
+        var offer = (await rig.Admin.CreateAsync(rig.Discount(20) with { StartsAt = rig.Now.AddHours(2) })).Value!;
+        var campaign = rig.Data.Campaigns.Single(item => item.Id == offer.Id);
+        var (start, end) = (campaign.StartsAt, campaign.EndsAt);
+
+        Assert.Equal(CampaignOperationStatus.InvalidRequest, (await rig.Admin.UpdateScheduleAsync(offer.Id, new CampaignScheduleRequest(rig.Now.AddDays(5), rig.Now.AddDays(4)))).Status);
+        Assert.Equal(CampaignOperationStatus.InvalidRequest, (await rig.Admin.UpdateScheduleAsync(offer.Id, new CampaignScheduleRequest(rig.Now.AddHours(3), rig.Now.AddDays(100)))).Status);
+        Assert.Equal((start, end), (campaign.StartsAt, campaign.EndsAt));
+    }
+
+    [Fact]
+    public async Task A_running_discount_can_be_extended_but_its_start_is_fixed_once_sent()
+    {
+        var rig = Create();
+        var offer = (await rig.Admin.CreateAsync(rig.Discount(20))).Value!;
+        var campaign = rig.Data.Campaigns.Single(item => item.Id == offer.Id);
+        campaign.PublishedAt = rig.Now;
+
+        var later = await rig.Admin.UpdateScheduleAsync(offer.Id, new CampaignScheduleRequest(EndsAt: rig.Now.AddDays(10)));
+        var restart = await rig.Admin.UpdateScheduleAsync(offer.Id, new CampaignScheduleRequest(StartsAt: rig.Now.AddDays(1)));
+
+        Assert.Equal(CampaignOperationStatus.Succeeded, later.Status);
+        Assert.Equal(rig.Now.AddDays(10), campaign.EndsAt);
+        Assert.Equal((CampaignOperationStatus.Conflict, CampaignReasons.AlreadySent), (restart.Status, restart.Reason));
+    }
+
+    [Fact]
+    public async Task A_cancelled_or_ended_offer_or_another_stores_offer_cannot_be_rescheduled()
+    {
+        var rig = Create();
+        var cancelled = (await rig.Admin.CreateAsync(rig.Discount(20) with { StartsAt = rig.Now.AddHours(2) })).Value!;
+        await rig.Admin.CancelAsync(cancelled.Id);
+        var ended = (await rig.Admin.CreateAsync(rig.Discount(20))).Value!;
+        await rig.Admin.EndDiscountAsync(ended.Id);
+        var own = (await rig.StaffOfHarbor.CreateAsync(rig.Discount(20))).Value!;
+        var message = (await rig.Admin.CreateAsync(new CampaignRequest("Hello", "A message."))).Value!;
+
+        Assert.Equal(CampaignOperationStatus.Conflict, (await rig.Admin.UpdateScheduleAsync(cancelled.Id, new CampaignScheduleRequest(rig.Now.AddDays(1)))).Status);
+        Assert.Equal(CampaignOperationStatus.Conflict, (await rig.Admin.UpdateScheduleAsync(ended.Id, new CampaignScheduleRequest(EndsAt: rig.Now.AddDays(2)))).Status);
+        Assert.Equal(CampaignOperationStatus.NotFound, (await rig.StaffOfOther.UpdateScheduleAsync(own.Id, new CampaignScheduleRequest(rig.Now.AddDays(1)))).Status);
+        Assert.Equal(CampaignOperationStatus.Succeeded, (await rig.StaffOfHarbor.UpdateScheduleAsync(own.Id, new CampaignScheduleRequest(EndsAt: rig.Now.AddDays(2)))).Status);
+        Assert.Equal(CampaignOperationStatus.InvalidRequest, (await rig.Admin.UpdateScheduleAsync(message.Id, new CampaignScheduleRequest(EndsAt: rig.Now.AddDays(2)))).Status);
+    }
+
     // ---------------- the catalogue shows it ----------------
 
     [Fact]

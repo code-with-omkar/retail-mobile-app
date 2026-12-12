@@ -110,7 +110,7 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
             <ng-template appCell="when" let-c>{{ c.startsAt | date:'d MMM, h:mm a' }}<small *ngIf="c.discountPercent > 0 && c.endsAt">Ends {{ c.endsAt | date:'d MMM, h:mm a' }}</small></ng-template>
             <ng-template appCell="status" let-c><span class="badge" [ngClass]="'badge-' + c.status.toLowerCase()">{{ c.status === 'AwaitingPayment' ? 'Awaiting payment' : c.status }}</span></ng-template>
             <ng-template appCell="sent" let-c>{{ c.status === 'Sent' && c.notify ? c.recipientCount + ' customers' : '—' }}</ng-template>
-            <ng-template appCell="action" let-c><span class="actions"><button class="act" *ngIf="isRunning(c) && canCancel(c)" [disabled]="busy()" (click)="endDiscount(c)">End discount now</button><button class="act pay" *ngIf="c.status === 'AwaitingPayment' && canCancel(c)" [disabled]="busy()" (click)="pay(c)">Pay {{ rupees(c.feePaise) }}</button><button class="act" *ngIf="(c.status === 'Scheduled' || c.status === 'AwaitingPayment') && canCancel(c)" [disabled]="busy()" (click)="cancel(c)">Cancel</button><button class="act" *ngIf="isAdmin() && c.status !== 'Cancelled'" [disabled]="busy()" (click)="startEdit(c)">Change card</button><button class="act" *ngIf="canCancel(c)" [disabled]="busy()" (click)="remove(c)">Remove offer</button></span></ng-template>
+            <ng-template appCell="action" let-c><span class="actions"><button class="act" *ngIf="isRunning(c) && canCancel(c)" [disabled]="busy()" (click)="endDiscount(c)">End discount now</button><button class="act pay" *ngIf="c.status === 'AwaitingPayment' && canCancel(c)" [disabled]="busy()" (click)="pay(c)">Pay {{ rupees(c.feePaise) }}</button><button class="act" *ngIf="(c.status === 'Scheduled' || c.status === 'AwaitingPayment') && canCancel(c)" [disabled]="busy()" (click)="cancel(c)">Cancel</button><button class="act" *ngIf="canReschedule(c)" [disabled]="busy()" (click)="startSchedule(c)">Edit schedule</button><button class="act" *ngIf="isAdmin() && c.status !== 'Cancelled'" [disabled]="busy()" (click)="startEdit(c)">Change card</button><button class="act" *ngIf="canCancel(c)" [disabled]="busy()" (click)="remove(c)">Remove offer</button></span></ng-template>
           </app-data-table>
           <app-pagination [page]="shownPage()" [pageSize]="pageSize()" [total]="shown().length" (pageChange)="page.set($event)" (pageSizeChange)="pageSize.set($event)"></app-pagination>
         </ng-container>
@@ -141,6 +141,16 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
             </div>
           </ng-container>
           <div class="foot" panelActions><button type="button" class="act ghost" [disabled]="busy()" (click)="editing.set(null)">Close</button><button type="button" class="primary" [disabled]="busy()" (click)="saveCard()">{{ busy() ? 'Saving…' : 'Save card' }}</button></div>
+        </app-side-panel>
+        <app-side-panel [open]="!!scheduling()" [title]="'Edit schedule · ' + (scheduling()?.titleEn ?? '')" (closed)="scheduling.set(null)">
+          <ng-container *ngIf="scheduling() as c">
+            <p class="error" role="alert" *ngIf="error()">{{ error() }}</p>
+            <label>Starts at<input type="datetime-local" name="schedStart" [(ngModel)]="schedStart" [disabled]="c.status === 'Sent'" /></label>
+            <p class="muted-card" *ngIf="c.status === 'Sent'">This offer was already sent, so its start cannot change.</p>
+            <label *ngIf="c.discountPercent > 0">Discount ends at<input type="datetime-local" name="schedEnd" [(ngModel)]="schedEnd" /></label>
+            <p class="muted-card" *ngIf="c.discountPercent > 0">A discount can run for up to 90 days.</p>
+          </ng-container>
+          <div class="foot" panelActions><button type="button" class="act ghost" [disabled]="busy()" (click)="scheduling.set(null)">Close</button><button type="button" class="primary" [disabled]="busy()" (click)="saveSchedule()">{{ busy() ? 'Saving…' : 'Save schedule' }}</button></div>
         </app-side-panel>
       </app-filter-layout>
 
@@ -630,6 +640,48 @@ export class CampaignsComponent implements OnInit {
     this.api.post<Campaign>('/admin/campaigns/' + c.id + '/end-discount').subscribe({
       next: () => { this.busy.set(false); this.notice.set('Discount ended.'); this.load(); },
       error: e => { this.busy.set(false); this.error.set(e?.message ?? 'Could not end the discount.'); this.load(); },
+    });
+  }
+
+  /** Dates can change while the offer waits to be sent, or (its end only) while a discount is still on. Not for a cancelled one. */
+  canReschedule(c: Campaign) {
+    if (c.status === 'Cancelled' || !this.canCancel(c)) return false;
+    return c.status === 'Scheduled' || c.status === 'AwaitingPayment' || (c.discountPercent > 0 && !!c.endsAt && new Date(c.endsAt) > new Date());
+  }
+
+  readonly scheduling = signal<Campaign | null>(null);
+  schedStart = '';
+  schedEnd = '';
+
+  private local(iso: string | null | undefined): string {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  startSchedule(c: Campaign) {
+    this.error.set(null);
+    this.notice.set(null);
+    this.schedStart = this.local(c.startsAt);
+    this.schedEnd = this.local(c.endsAt);
+    this.scheduling.set(c);
+  }
+
+  saveSchedule() {
+    const c = this.scheduling();
+    if (!c || this.busy()) return;
+    const sent = c.status === 'Sent';
+    if (!sent && !this.schedStart) { this.error.set('Choose when the offer starts.'); return; }
+    if (c.discountPercent > 0 && !this.schedEnd) { this.error.set('Choose when the discount ends.'); return; }
+    this.busy.set(true); this.error.set(null); this.notice.set(null);
+    const body = {
+      startsAt: sent || !this.schedStart ? null : new Date(this.schedStart).toISOString(),
+      endsAt: c.discountPercent > 0 && this.schedEnd ? new Date(this.schedEnd).toISOString() : null,
+    };
+    this.api.put<Campaign>('/admin/campaigns/' + c.id + '/schedule', body).subscribe({
+      next: () => { this.busy.set(false); this.scheduling.set(null); this.notice.set('Schedule changed.'); this.load(); },
+      error: e => { this.busy.set(false); this.error.set(e?.message ?? 'Could not change the schedule.'); },
     });
   }
 

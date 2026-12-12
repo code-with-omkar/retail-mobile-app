@@ -375,6 +375,82 @@ public sealed class CampaignAdminService(
         return new(CampaignOperationStatus.Succeeded, CampaignMapping.ToResponse(ended, await store.GetProductNamesAsync(ended.Products.Select(link => link.ProductId).ToArray(), cancellationToken)));
     }
 
+    public async Task<CampaignOperationResult<CampaignResponse>> UpdateScheduleAsync(Guid id, CampaignScheduleRequest request, CancellationToken cancellationToken = default)
+    {
+        var actor = await ResolveAsync(cancellationToken);
+        if (actor is null)
+        {
+            return new(CampaignOperationStatus.Unauthorized, Message: NotAllowed);
+        }
+
+        var existing = await store.GetCampaignAsync(id, cancellationToken);
+        if (existing is null || existing.RemovedAt is not null || (!actor.Admin && !(existing.Stores.Count == 1 && existing.Stores[0].StoreId == actor.StoreId)))
+        {
+            return new(CampaignOperationStatus.NotFound, Message: "Offer not found");
+        }
+
+        if (!existing.IsActive)
+        {
+            return new(CampaignOperationStatus.Conflict, Message: "A cancelled offer cannot be changed.");
+        }
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var sent = existing.PublishedAt is not null;
+        var startsAt = existing.StartsAt;
+        if (request.StartsAt is { } wantedStart)
+        {
+            var start = wantedStart.ToUniversalTime();
+            if (sent && start != existing.StartsAt)
+            {
+                return new(CampaignOperationStatus.Conflict, Message: "This offer was already sent, so its start cannot change.", Reason: CampaignReasons.AlreadySent);
+            }
+
+            // A start already past means now, as when an offer is made.
+            startsAt = sent ? existing.StartsAt : start < now ? now : start;
+        }
+
+        var endsAt = existing.EndsAt;
+        if (request.EndsAt is { } wantedEnd)
+        {
+            if (existing.DiscountPercent <= 0)
+            {
+                return new(CampaignOperationStatus.InvalidRequest, Message: "Only an offer with a discount has an end time");
+            }
+
+            if (existing.EndsAt <= now)
+            {
+                return new(CampaignOperationStatus.Conflict, Message: "This discount is over.", Reason: CampaignReasons.DiscountAlreadyEnded);
+            }
+
+            endsAt = wantedEnd.ToUniversalTime();
+        }
+
+        if (existing.DiscountPercent > 0)
+        {
+            if (endsAt is null || endsAt <= startsAt || endsAt <= now)
+            {
+                return new(CampaignOperationStatus.InvalidRequest, Message: "A discount needs an end time after its start");
+            }
+
+            if (endsAt > startsAt.AddDays(MaxDiscountDays))
+            {
+                return new(CampaignOperationStatus.InvalidRequest, Message: $"A discount can run for up to {MaxDiscountDays} days");
+            }
+        }
+
+        if (existing.FestivalId is { } festivalId && festivals is not null && await festivals.GetAsync(actor.OrganizationId, festivalId, cancellationToken) is { } festival)
+        {
+            var window = FestivalRules.Window(festival);
+            if (startsAt < window.From || startsAt >= window.Until || endsAt > window.Until)
+            {
+                return new(CampaignOperationStatus.InvalidRequest, Message: $"Dates must be inside {festival.NameEnglish}: {festival.StartDate:d MMM yyyy} to {festival.EndDate:d MMM yyyy}");
+            }
+        }
+
+        var updated = await store.TrySetScheduleAsync(id, startsAt, endsAt, cancellationToken) ?? existing;
+        return new(CampaignOperationStatus.Succeeded, CampaignMapping.ToResponse(updated, await store.GetProductNamesAsync(updated.Products.Select(link => link.ProductId).ToArray(), cancellationToken)));
+    }
+
     public async Task<CampaignOperationResult<IReadOnlyList<OfferProductChoice>>> SearchProductsAsync(string? search, CancellationToken cancellationToken = default)
     {
         if (await ResolveAsync(cancellationToken) is not { } actor)

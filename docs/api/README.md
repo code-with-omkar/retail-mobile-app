@@ -411,7 +411,7 @@ An offer is a message, a percent off chosen products, a picture, or a mix. Staff
 | `imageUrl` | A path returned by `POST api/admin/campaigns/image` (form field `file`; JPEG, PNG or WebP by content, up to 2 MB; saved under /media/offers). Any other path is refused |
 | `showOnLoad` | Also shown as a pop-up when the app opens. Store staff pay the extra `loadPaise` fee on top of their normal fee; administrators pay nothing |
 
-Also: `GET api/admin/campaigns/products?search=` (product picker), `POST api/admin/campaigns/{id}/end-discount` (stops a running discount now; 409 when there is none), `PUT api/admin/offer-fees/load` (administrator sets the app-open fee; `loadPaise` is in `GET api/admin/offer-fees` and `.../mine`).
+Also: `GET api/admin/campaigns/products?search=` (product picker), `POST api/admin/campaigns/{id}/end-discount` (stops a running discount now; 409 when there is none), `PUT api/admin/campaigns/{id}/schedule` (`{startsAt?, endsAt?}`: moves the start of an offer not sent yet and the end of a discount not over; 409 when cancelled, ended, or the start of a sent offer; 400 when the dates do not fit), `PUT api/admin/offer-fees/load` (administrator sets the app-open fee; `loadPaise` is in `GET api/admin/offer-fees` and `.../mine`).
 
 Prices: the server decides. Where offers cover a product the highest percent wins (no stacking). The catalogue shows the lower `price`, the old figure as `mrp` (struck through), `discountPercent` and `offerPercent`; the cart and checkout charge the same price (`PriceChanged` when a discount starts or ends after an item was added, and the receipt keeps the normal price as the MRP). Unpaid, cancelled, not-yet-started and ended offers give no discount.
 

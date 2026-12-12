@@ -103,8 +103,18 @@ public static class CampaignReasons
 /// <param name="CardAnimationUrl">An animation, picture or video for the card; null leaves it as it is, empty removes it.</param>
 public sealed record CampaignCardRequest(string? CardDesign, string? ImageUrl, string? Ribbon = null, string? Animation = null, string? CardAnimationUrl = null, string? CardAnimationColor = null, string? PictureShape = null, bool? ShowCountdown = null);
 
+/// <summary>The new times of an offer; one left out stays as it is. A start can change only before the offer is sent.</summary>
+public sealed record CampaignScheduleRequest(DateTime? StartsAt = null, DateTime? EndsAt = null);
+
 public interface ICampaignAdminService
 {
+    /// <summary>
+    /// Changes when an offer starts (only while it is not sent yet) and when its discount ends (while it is not over). A start already past means now.
+    /// 409 for a cancelled, removed, sent (start) or ended offer; 400 for times that do not fit (end before start, a discount longer than 90 days, outside its festival).
+    /// Store staff can change only an offer for their own store alone.
+    /// </summary>
+    Task<CampaignOperationResult<CampaignResponse>> UpdateScheduleAsync(Guid id, CampaignScheduleRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>Administrator only: changes the card design and picture of an offer that is still open (not cancelled). Blank design = plain banner.</summary>
     Task<CampaignOperationResult<CampaignResponse>> UpdateCardAsync(Guid id, CampaignCardRequest request, CancellationToken cancellationToken = default);
 
@@ -164,6 +174,9 @@ public interface ICampaignStore
 
     /// <summary>Stops a discount that is running by setting its end to <paramref name="now"/>. Returns the campaign as it now is, or null when there is none.</summary>
     Task<Campaign?> TryEndDiscountAsync(Guid id, DateTime now, CancellationToken cancellationToken = default);
+
+    /// <summary>Sets the start and end of an offer that is open and not removed. The start of one already sent is left as it was. Returns the campaign as it now is, or null when there is none.</summary>
+    Task<Campaign?> TrySetScheduleAsync(Guid id, DateTime startsAt, DateTime? endsAt, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Product>> SearchActiveProductsAsync(string? search, int take, CancellationToken cancellationToken = default);
 

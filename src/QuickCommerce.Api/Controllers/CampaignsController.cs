@@ -29,6 +29,10 @@ public sealed class CampaignsController(ICampaignAdminService campaigns, ICampai
     [HttpPost("{id:guid}/end-discount")]
     public async Task<IActionResult> EndDiscount(Guid id, CancellationToken cancellationToken) => Respond(await campaigns.EndDiscountAsync(id, cancellationToken));
 
+    /// <summary>Changes when an offer starts (before it is sent) and when its discount ends.</summary>
+    [HttpPut("{id:guid}/schedule")]
+    public async Task<IActionResult> UpdateSchedule(Guid id, CampaignScheduleRequest request, CancellationToken cancellationToken) => Respond(await campaigns.UpdateScheduleAsync(id, request, cancellationToken));
+
     /// <summary>Products to choose for a discount, by name.</summary>
     [HttpGet("products")]
     public async Task<IActionResult> Products([FromQuery] string? search, CancellationToken cancellationToken) => Respond(await campaigns.SearchProductsAsync(search, cancellationToken));

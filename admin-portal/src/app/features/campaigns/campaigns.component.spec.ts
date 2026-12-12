@@ -352,6 +352,42 @@ describe('CampaignsComponent', () => {
     expect(c.notice()).toBe('Discount ended.');
   });
 
+  it('the schedule of a waiting offer can be changed, and of a sent one only the end of a running discount', () => {
+    const api = apiWith({ get: baseGet(), put: { '/admin/campaigns/c1/schedule': {} } });
+    const { c } = open(Role.Admin, api);
+    const day = 24 * 3600 * 1000;
+    const waiting = campaign({ status: 'Scheduled', startsAt: new Date(Date.now() + day).toISOString() }) as never;
+    const sentMessage = campaign({ status: 'Sent', discountPercent: 0, endsAt: null }) as never;
+    const sentDiscount = campaign({ status: 'Sent', discountPercent: 20, endsAt: new Date(Date.now() + day).toISOString() }) as never;
+    const cancelled = campaign({ status: 'Cancelled' }) as never;
+
+    expect([c.canReschedule(waiting), c.canReschedule(sentMessage), c.canReschedule(sentDiscount), c.canReschedule(cancelled)]).toEqual([true, false, true, false]);
+
+    c.startSchedule(waiting);
+    c.schedStart = '2026-12-20T10:00';
+    c.saveSchedule();
+    expect(api.put).toHaveBeenCalledWith('/admin/campaigns/c1/schedule', { startsAt: new Date('2026-12-20T10:00').toISOString(), endsAt: null });
+    expect(c.notice()).toBe('Schedule changed.');
+    expect(c.scheduling()).toBeNull();
+
+    c.startSchedule(sentDiscount);
+    c.schedEnd = '2026-12-30T22:00';
+    c.saveSchedule();
+    expect(api.put).toHaveBeenLastCalledWith('/admin/campaigns/c1/schedule', { startsAt: null, endsAt: new Date('2026-12-30T22:00').toISOString() });
+  });
+
+  it('a schedule with no start is not sent', () => {
+    const api = apiWith({ get: baseGet(), put: {} });
+    const { c } = open(Role.Admin, api);
+
+    c.startSchedule(campaign({ status: 'Scheduled' }) as never);
+    c.schedStart = '';
+    c.saveSchedule();
+
+    expect(api.put).not.toHaveBeenCalled();
+    expect(c.error()).toBe('Choose when the offer starts.');
+  });
+
   it('an administrator changes the card of an existing offer; the picture can be kept or dropped', () => {
     const api = apiWith({ get: baseGet(), put: { '/admin/campaigns/c1/card': {} } });
     const { c } = open(Role.Admin, api);

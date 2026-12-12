@@ -879,6 +879,25 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
         }
     }
 
+    public Task<Campaign?> TrySetScheduleAsync(Guid id, DateTime startsAt, DateTime? endsAt, CancellationToken cancellationToken = default)
+    {
+        lock (SyncRoot)
+        {
+            var campaign = Campaigns.FirstOrDefault(item => item.Id == id);
+            if (campaign is { IsActive: true, RemovedAt: null })
+            {
+                if (campaign.PublishedAt is null)
+                {
+                    campaign.StartsAt = startsAt;
+                }
+
+                campaign.EndsAt = endsAt;
+            }
+
+            return Task.FromResult(campaign);
+        }
+    }
+
     public Task<IReadOnlyDictionary<Guid, int>> GetPercentsAsync(Guid storeId, IReadOnlyCollection<Guid> productIds, DateTime now, CancellationToken cancellationToken = default)
     {
         lock (SyncRoot)

@@ -69,6 +69,17 @@ public sealed class EfCampaignStore(QuickCommerceDbContext db) : ICampaignStore,
         return await GetCampaignAsync(id, cancellationToken);
     }
 
+    public async Task<Campaign?> TrySetScheduleAsync(Guid id, DateTime startsAt, DateTime? endsAt, CancellationToken cancellationToken = default)
+    {
+        // A sent offer keeps its start; only its end can move.
+        await db.Campaigns.Where(campaign => campaign.Id == id && campaign.IsActive && campaign.RemovedAt == null && campaign.PublishedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(campaign => campaign.StartsAt, startsAt).SetProperty(campaign => campaign.EndsAt, endsAt), cancellationToken);
+        await db.Campaigns.Where(campaign => campaign.Id == id && campaign.IsActive && campaign.RemovedAt == null && campaign.PublishedAt != null)
+            .ExecuteUpdateAsync(set => set.SetProperty(campaign => campaign.EndsAt, endsAt), cancellationToken);
+        db.ChangeTracker.Clear();
+        return await GetCampaignAsync(id, cancellationToken);
+    }
+
     public Task<IReadOnlyDictionary<Guid, int>> GetPercentsAsync(Guid storeId, IReadOnlyCollection<Guid> productIds, DateTime now, CancellationToken cancellationToken = default) =>
         OfferDiscounts.PercentsAsync(db, storeId, productIds, now, cancellationToken);
 
