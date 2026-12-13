@@ -226,6 +226,7 @@ public sealed class EfAccountStore(QuickCommerceDbContext db) : IAccountStore, I
         user.PhoneVerifiedAt = null;
         user.EmailVerifiedAt = null;
         user.GoogleSubject = null;
+        user.ReferralCode = null;
         user.ExternalSubject = "deleted:" + userId.ToString("N");
         user.IsActive = false;
         user.Customer.IsActive = false;

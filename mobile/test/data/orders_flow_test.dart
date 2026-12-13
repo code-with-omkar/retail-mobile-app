@@ -85,7 +85,7 @@ void main() {
 
       expect(find.text('#ORD-1001'), findsOneWidget);
       expect(find.text('#ORD-1002'), findsOneWidget);
-      expect(find.text('Delivered'), findsOneWidget);
+      expect(find.text('Delivered'), findsNWidgets(2), reason: 'the filter chip and the badge on the order');
       expect(find.text('Packed'), findsOneWidget);
       expect(find.text('3 items'), findsNWidgets(2), reason: '2 x 34 + 89 is 157, plus handling 5');
       expect(find.text('₹162'), findsWidgets);
@@ -113,6 +113,39 @@ void main() {
 
       expect(find.byKey(const Key('track-order')), findsOneWidget);
       expect(find.byKey(const Key('reorder-order')), findsNWidgets(2));
+    });
+
+    testWidgets('the filters narrow the list by state and by time, and Clear filters brings everything back', (tester) async {
+      await _open(tester, orders: [
+        sampleOrder(number: 'NEW-1', stage: OrderStage.onTheWay),
+        sampleOrder(number: 'DONE-1', stage: OrderStage.delivered, placedAt: DateTime.now().subtract(const Duration(days: 5))),
+        sampleOrder(number: 'OLD-1', stage: OrderStage.delivered, placedAt: DateTime.now().subtract(const Duration(days: 200))),
+        sampleOrder(number: 'GONE-1', stage: OrderStage.cancelled, placedAt: DateTime.now().subtract(const Duration(days: 2))),
+      ]);
+      await _goOrders(tester);
+      expect(find.byKey(const Key('track-order')), findsOneWidget);
+
+      await tester.tap(find.text('Delivered').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('DONE-1'), findsOneWidget);
+      expect(find.textContaining('OLD-1'), findsOneWidget);
+      expect(find.textContaining('GONE-1'), findsNothing);
+
+      await tester.tap(find.text('Last 30 days'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('DONE-1'), findsOneWidget);
+      expect(find.textContaining('OLD-1'), findsNothing);
+
+      await tester.ensureVisible(find.text('Cancelled').first);
+      await tester.tap(find.text('Cancelled').first, warnIfMissed: true);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('GONE-1'), findsOneWidget);
+      expect(find.text('No orders match these filters'), findsNothing);
+
+      await tester.tap(find.text('Any time'));
+      await tester.tap(find.text('On the way').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('NEW-1'), findsOneWidget);
     });
 
     testWidgets('Reorder on a card puts the items in the cart and opens it', (tester) async {
@@ -167,7 +200,7 @@ void main() {
 
       expect(find.byKey(const Key('shop-rating')), findsNothing);
       expect(find.text('Rate this order'), findsNothing);
-      expect(find.text('Cancelled'), findsOneWidget);
+      expect(find.text('Cancelled'), findsNWidgets(2));
     });
 
     testWidgets('tapping the Rate button opens the order, where the rating form is', (tester) async {
@@ -224,7 +257,7 @@ void main() {
       final before = app.orders.listCalls;
       app.orders.orders.insert(0, sampleOrder(number: 'ORD-1003', stage: OrderStage.placed));
 
-      await tester.drag(find.byType(ListView), const Offset(0, 1400));
+      await tester.drag(find.byType(ListView).last, const Offset(0, 1400));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(seconds: 1));
@@ -451,24 +484,10 @@ void main() {
   });
 
   group('elsewhere in the app', () {
-    testWidgets('Home offers Buy again with the latest real order', (tester) async {
-      await _open(tester, orders: [sampleOrder(number: 'ORD-1005', deliveryFee: 0)]);
-
-      expect(find.text('Buy again'), findsOneWidget);
-      expect(find.text('3 items · ₹162'), findsOneWidget); // the Buy again tile on Home keeps its one-line wording
-      await tester.tap(find.text('Buy again'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Order #ORD-1005'), findsOneWidget);
-    });
-
-    testWidgets('Home without orders sends Buy again to the categories', (tester) async {
+    testWidgets('Home without past orders has no Buy again row', (tester) async {
       await _open(tester);
 
-      await tester.tap(find.text('Buy again'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Dairy'), findsWidgets);
+      expect(find.text('Buy again'), findsNothing);
     });
 
     testWidgets('the profile counts the real orders', (tester) async {

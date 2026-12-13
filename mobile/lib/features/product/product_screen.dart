@@ -234,6 +234,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      const AdBanner(AdPlace.productTop, padding: EdgeInsets.only(bottom: 12)),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -398,7 +399,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
                         ),
                       ],
                       const AdBanner(
-                        AdPlace.product,
+                        AdPlace.productBottom,
                         padding: EdgeInsets.only(top: 16),
                       ),
                     ],

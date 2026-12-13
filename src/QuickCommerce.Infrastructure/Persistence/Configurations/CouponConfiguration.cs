@@ -24,6 +24,7 @@ public sealed class CouponConfiguration : IEntityTypeConfiguration<Coupon>
         builder.Property(coupon => coupon.Ribbon).HasMaxLength(20);
         builder.Property(coupon => coupon.Animation).HasMaxLength(20);
         builder.HasIndex(coupon => new { coupon.OrganizationId, coupon.Code }).IsUnique();
+        builder.HasIndex(coupon => coupon.OwnerUserId).HasFilter("[OwnerUserId] IS NOT NULL");
         builder.HasOne<Organization>().WithMany().HasForeignKey(coupon => coupon.OrganizationId).OnDelete(DeleteBehavior.Restrict);
         builder.ToTable(table =>
         {

@@ -137,7 +137,8 @@ public sealed class DeliveryService(
     TimeProvider time,
     ITrackingStore? tracking = null,
     ICommerceStore? orders = null,
-    IDeliveryAlerts? alerts = null) : IDeliveryService
+    IDeliveryAlerts? alerts = null,
+    IReferralRewards? referrals = null) : IDeliveryService
 {
     private static readonly TimeSpan RecentlyDelivered = TimeSpan.FromHours(24);
 
@@ -249,6 +250,19 @@ public sealed class DeliveryService(
         {
             // The delivery is over: the partner's last position is erased.
             await tracking.DeleteLocationAsync(orderId, cancellationToken);
+        }
+
+        if (referrals is not null && change is { Status: DeliveryChangeStatus.Succeeded, Order: { } delivered })
+        {
+            try
+            {
+                // A friend's first delivered order gives their referrer a coupon. It never holds up the delivery itself.
+                await referrals.OrderDeliveredAsync(delivered.UserId, cancellationToken);
+            }
+            catch (Exception)
+            {
+                // The reward is looked for again on the next delivery of this customer's.
+            }
         }
 
         return await Finish(change, context.UserId, cancellationToken);

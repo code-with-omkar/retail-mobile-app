@@ -386,6 +386,25 @@ Only a customer has a list (**403** for anyone else), and it is the signed-in cu
 
 **Order again** needs no new route: the app sends the order's lines to the existing `POST api/carts/{storeId}/merge` for **the order's own store**. The server adds what it can, never more than the store has, and reports the rest (`Unavailable`, `OutOfStock`, `Reduced`). A cart in another store is emptied first, after the customer agrees.
 
+## Refer a friend (13 Dec)
+
+Status: built and tested on the throwaway database (13 Dec); migration `AddReferrals` is **not yet applied to the dev database**. Both sides get a personal coupon (a flat amount off, used once, only by its owner; not listed in the portal's Coupons or shown to others).
+
+| Route | What |
+| --- | --- |
+| `GET api/customer/referral` | The customer's code (made on first ask), what a referral gives, friends joined and rewarded, whether they may still enter a code, and their personal coupons |
+| `POST api/customer/referral/apply` `{code}` | A friend enters a code before their first order and gets their coupon. **404** no such code; **400** own code, an order already placed, or referrals off; **409** already entered a code |
+| `GET/PUT api/admin/referral-settings` | Administrators: on or off, the friend's amount, the referrer's amount, the minimum order and how many days a coupon lasts. **400** for a bad value |
+
+The referrer's coupon is given once, when the friend's first order is delivered (and only while referrals are on). With no settings saved, referrals are **off**.
+
+## Ad positions and default product pictures (13 Dec)
+
+Status: built and tested on the throwaway database; migration `AdPositions` is **not yet applied to the dev database**.
+
+- **Ads** are placed by a screen and a position, joined as `screen_position` (`home_top`, `cart_bottom`). Screens: home, categories, search, cart, order, product, orders, saved, profile. Positions: top, middle, bottom. `GET api/ads?placement=home_top`. The portal's Ads page picks the screen and position and switches an ad on or off. The migration turns the old keys (`home`, `cart` ...) into `..._top`; `home_middle` stays as it is.
+- **Default pictures**: a product with no picture of its own shows the picture of another product with the same name (one shared by every store first), else its category's picture, else the category above's. Nothing is copied or stored, so a picture added later reaches every product that was borrowing; the product's own picture always wins. Set pictures on categories (Catalogue → Categories) and on one product of each name.
+
 ## Order ratings (P19)
 
 Status: built and tested (2026-10-15); migration `AddOrderRatings` applied to the dev database (backup `retail-mobile-app_pre-P19-ratings.bak`).

@@ -22,7 +22,8 @@ public enum CouponCheck
 /// <param name="UsesInAll">How many orders have used the coupon and not given it back.</param>
 /// <param name="UsesByCustomer">How many of those are this customer's.</param>
 /// <param name="CustomerHasOrders">Whether this customer has placed an order before.</param>
-public sealed record CouponContext(decimal Subtotal, decimal DeliveryFee, DateTime Now, int UsesInAll, int UsesByCustomer, bool CustomerHasOrders);
+/// <param name="UserId">The customer trying the code; a personal coupon (a referral bonus) only works for its owner.</param>
+public sealed record CouponContext(decimal Subtotal, decimal DeliveryFee, DateTime Now, int UsesInAll, int UsesByCustomer, bool CustomerHasOrders, Guid? UserId = null);
 
 public sealed record CouponOutcome(CouponCheck Check, decimal Discount, string Message);
 
@@ -68,6 +69,12 @@ public static class CouponRules
     public static CouponOutcome Check(Coupon? coupon, CouponContext context)
     {
         if (coupon is null)
+        {
+            return new(CouponCheck.NotFound, 0, "That code is not valid.");
+        }
+
+        // Someone else's personal coupon is not there as far as this customer can tell.
+        if (coupon.OwnerUserId is { } owner && owner != context.UserId)
         {
             return new(CouponCheck.NotFound, 0, "That code is not valid.");
         }

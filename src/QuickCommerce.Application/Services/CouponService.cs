@@ -103,7 +103,7 @@ public sealed class CouponService(
         var coupon = CouponRules.IsValidCode(typed) ? await coupons.GetByCodeAsync(context.OrganizationId, typed, cancellationToken) : null;
         var mine = coupon is null ? 0 : await coupons.UsesByUserAsync(coupon.Id, context.UserId, cancellationToken);
         var hasOrders = coupon is { FirstOrderOnly: true } && await coupons.HasOrdersAsync(context.UserId, cancellationToken);
-        var outcome = CouponRules.Check(coupon, new CouponContext(cart.Subtotal, cart.DeliveryFee, clock.GetUtcNow().UtcDateTime, coupon?.UsedCount ?? 0, mine, hasOrders));
+        var outcome = CouponRules.Check(coupon, new CouponContext(cart.Subtotal, cart.DeliveryFee, clock.GetUtcNow().UtcDateTime, coupon?.UsedCount ?? 0, mine, hasOrders, context.UserId));
         return new(CouponServiceStatus.Succeeded, new CouponPreviewResponse(outcome.Check == CouponCheck.Valid, typed, outcome.Discount, outcome.Message, cart.Total - outcome.Discount, outcome.Check == CouponCheck.Valid ? null : outcome.Check.ToString(), outcome.Check == CouponCheck.Valid ? coupon?.Animation : null));
     }
 

@@ -72,6 +72,27 @@ class _AutoRailState extends State<AutoRail> {
     _scroll.animateTo(target, duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
   }
 
+  bool _snapping = false;
+
+  /// Moves to the card whose start is nearest, unless the row is already there.
+  void _snap() {
+    if (!mounted || !_scroll.hasClients || widget.widths.length < 2) return;
+    final end = _scroll.position.maxScrollExtent;
+    if (end <= 0) return;
+    var best = 0.0, start = 0.0, gap = double.infinity;
+    for (final width in widget.widths) {
+      final distance = (start.clamp(0.0, end) - _scroll.offset).abs();
+      if (distance < gap) {
+        gap = distance;
+        best = start.clamp(0.0, end);
+      }
+      start += width + widget.gap;
+    }
+    if (gap < 1) return;
+    _snapping = true;
+    _scroll.animateTo(best, duration: const Duration(milliseconds: 250), curve: Curves.easeOut).whenComplete(() => _snapping = false);
+  }
+
   void _watch() {
     if (widget.onShow == null || !_scroll.hasClients) return;
     // The card whose start is nearest the left edge; at the very end it is the last one.
@@ -96,13 +117,22 @@ class _AutoRailState extends State<AutoRail> {
     onPointerDown: (_) => _timer?.cancel(),
     onPointerUp: (_) => _start(),
     onPointerCancel: (_) => _start(),
-    child: ListView.separated(
+    // A swipe by hand ends on the nearest card, so the card in front (and the colour that follows it) is always clear.
+    child: NotificationListener<ScrollEndNotification>(
+      onNotification: (note) {
+        if (_snapping) return false;
+        // After this notification is delivered, so the row is at rest.
+        WidgetsBinding.instance.addPostFrameCallback((_) => _snap());
+        return false;
+      },
+      child: ListView.separated(
       controller: _scroll,
       scrollDirection: Axis.horizontal,
       padding: EdgeInsets.symmetric(horizontal: widget.padding),
       itemCount: widget.widths.length,
       separatorBuilder: (_, _) => SizedBox(width: widget.gap),
       itemBuilder: widget.itemBuilder,
+    ),
     ),
   );
 }

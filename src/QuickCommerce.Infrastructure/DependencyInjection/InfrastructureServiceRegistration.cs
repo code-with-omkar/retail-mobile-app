@@ -62,6 +62,7 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IPurchaseHistoryStore, EfPurchaseHistoryStore>();
         services.AddScoped<ICommissionStore, EfCommissionStore>();
         services.AddScoped<ICouponStore, EfCouponStore>();
+        services.AddScoped<IReferralStore, EfReferralStore>();
         services.AddScoped<IFestivalStore, EfFestivalStore>();
         services.AddScoped<IOrderIssueStore, EfOrderIssueStore>();
         services.AddScoped<IStoreAdminService, QuickCommerce.Infrastructure.Security.StoreAdminService>();

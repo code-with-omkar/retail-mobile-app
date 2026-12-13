@@ -118,7 +118,7 @@ class _Products extends ConsumerWidget {
     final products = ref.watch(offerProductsProvider(ids.take(12).join(','))).value ?? const <Product>[];
     if (products.isEmpty) return const SizedBox.shrink();
     return SizedBox(
-      height: 182,
+      height: 190,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: products.length,

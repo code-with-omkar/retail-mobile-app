@@ -134,6 +134,8 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
                 <section class="step">
                   <header><span class="n">2</span><div><h3>Extras</h3><p>All optional.</p></div></header>
                   <div class="two"><label>Ribbon (up to 20 characters)<input [(ngModel)]="editRibbon" name="editRibbon" maxlength="20" placeholder="e.g. HOT DEAL" /></label><label>Animation when the offer is opened<select [(ngModel)]="editAnimation" name="editAnimation"><option value="">None</option><option *ngFor="let a of animations" [value]="a.key">{{ a.name }}</option></select></label></div>
+                  <div class="colour-row"><label>Offer colour<input type="color" name="editCardColor" aria-label="Offer colour" [ngModel]="editCardColor || '#FFE680'" (ngModelChange)="editCardColor = $event.toUpperCase()" /></label><code>{{ editCardColor || 'Default' }}</code><button type="button" class="act ghost" *ngIf="editCardColor" (click)="editCardColor = null">Use the default colour</button></div>
+                  <p class="muted-card">The top of the customer's Home takes this colour while the offer is in front, and so do the offer's product block and strip.</p>
                   <app-animation-field label="Card animation, picture or video (optional)" [hint]="'Lottie (.json, .lottie), GIF, WebP, PNG, JPEG or MP4, ' + shapeHint(editShape) + '. Shown on the offer card and the offer page; the card above shows if it cannot play.'" [shape]="shapeRatio(editShape)" [(url)]="editCardUrl" [(color)]="editCardColor"></app-animation-field>
                 </section>
               </div>
@@ -318,6 +320,8 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
     .badge{justify-self:start;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;background:#ECECF0;color:#141118}
     .badge-sent{background:#02F34C}
     .badge-scheduled{background:#FFD400}
+    .colour-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .colour-row label{display:flex;gap:8px;align-items:center;font-weight:700}
     .badge-cancelled{background:#C42F1D}
     .badge-awaitingpayment{background:#FFB020}
     .act.pay{background:#02F34C;color:#141118}

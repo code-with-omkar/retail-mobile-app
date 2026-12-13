@@ -18,6 +18,8 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.PhoneVerifiedAt).HasColumnType("datetime2");
         builder.Property(user => user.EmailVerifiedAt).HasColumnType("datetime2");
         builder.Property(user => user.GoogleSubject).HasMaxLength(64);
+        builder.Property(user => user.ReferralCode).HasMaxLength(12);
+        builder.HasIndex(user => user.ReferralCode).IsUnique().HasFilter("[ReferralCode] IS NOT NULL").HasDatabaseName("UX_Users_ReferralCode");
         // A verified number belongs to one account; unverified numbers (typed in a profile) can repeat.
         builder.HasIndex(user => user.PhoneNumber).IsUnique().HasFilter("[PhoneVerifiedAt] IS NOT NULL").HasDatabaseName("UX_Users_VerifiedPhone");
         builder.HasIndex(user => user.GoogleSubject).IsUnique().HasFilter("[GoogleSubject] IS NOT NULL").HasDatabaseName("UX_Users_GoogleSubject");

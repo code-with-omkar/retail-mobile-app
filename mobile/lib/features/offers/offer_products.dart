@@ -14,10 +14,10 @@ import 'offers_widgets.dart';
 import 'sale_countdown.dart';
 
 /// The colour an offer's products sit on: its festival or card design, else the colour of its animation, else a warm yellow.
-Color offerBackground(Offer o) => themeOfOffer(o)?.bg ?? o.cardAnimation?.color ?? const Color(0xFFFFE680);
+Color offerBackground(Offer o) => o.cardColor ?? themeOfOffer(o)?.bg ?? o.cardAnimation?.color ?? const Color(0xFFFFE680);
 
 /// Words that read on [offerBackground].
-Color offerInk(Offer o) => themeOfOffer(o)?.ink ?? (offerBackground(o).computeLuminance() > .35 ? Pal.ink : Colors.white);
+Color offerInk(Offer o) => (o.cardColor == null ? themeOfOffer(o)?.ink : null) ?? (offerBackground(o).computeLuminance() > .35 ? Pal.ink : Colors.white);
 
 /// How many products an offer shows on Home before "See all products".
 const homeOfferProducts = 3;
@@ -28,7 +28,7 @@ const _tileHeight = 192.0, _seeAllHeight = 44.0;
 bool showsProducts(Offer o) => o.discountPercent > 0 && o.running && o.productIds.isNotEmpty;
 
 /// The height an [OfferBlock] adds around and under its card.
-double offerBlockExtra(Offer o) => 8 + 8 + _tileHeight + (o.productIds.length > homeOfferProducts ? 4 + _seeAllHeight : 0) + 8;
+double offerBlockExtra(Offer o) => 8 + _tileHeight + (o.productIds.length > homeOfferProducts ? 4 + _seeAllHeight : 0) + 8;
 
 /// A product on its own small card, so it reads on any colour.
 class _Tile extends StatelessWidget {
@@ -52,15 +52,18 @@ class OfferBlock extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final products = ref.watch(offerProductsProvider(offer.productIds.take(homeOfferProducts).join(','))).value ?? const <Product>[];
+    // The picture runs edge to edge; only the part under it is the offer's colour.
     return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(color: offerBackground(offer), borderRadius: BorderRadius.circular(QC.rBanner + 4)),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: offerBackground(offer), borderRadius: BorderRadius.circular(QC.rBanner)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(child: card),
           const SizedBox(height: 8),
-          SizedBox(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: SizedBox(
             height: _tileHeight,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -71,6 +74,7 @@ class OfferBlock extends ConsumerWidget {
                 ],
               ],
             ),
+          ),
           ),
           if (offer.productIds.length > homeOfferProducts) ...[
             const SizedBox(height: 4),
@@ -84,6 +88,7 @@ class OfferBlock extends ConsumerWidget {
               ),
             ),
           ],
+          const SizedBox(height: 8),
         ],
       ),
     );

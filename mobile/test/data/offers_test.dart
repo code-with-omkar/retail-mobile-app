@@ -35,7 +35,8 @@ class _Auth extends AuthNotifier {
 }
 
 class _Offers implements OffersRepository {
-  _Offers({this.active_ = const [], this.recent = const [], this.single});
+  _Offers({this.active_ = const [], this.recent = const [], this.single, this.bought = const []});
+  final List<CatalogProductDto> bought;
   final List<Offer> active_;
   final List<RecentStore> recent;
   final Offer? single;
@@ -54,10 +55,10 @@ class _Offers implements OffersRepository {
   Future<List<RecentStore>> recentStores() async => recent;
 
   @override
-  Future<List<CatalogProductDto>> boughtBefore(String storeId) async => const [];
+  Future<List<CatalogProductDto>> boughtBefore(String storeId) async => bought;
 }
 
-Future<void> _open(WidgetTester tester, _Offers offers, {FakeNotificationRepository? notes, bool noStore = false}) async {
+Future<void> _open(WidgetTester tester, _Offers offers, {FakeNotificationRepository? notes, bool noStore = false, List<Order> orders = const [], List<NearestStore>? stores}) async {
   SharedPreferences.setMockInitialValues({});
   final sp = await SharedPreferences.getInstance();
   tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
@@ -69,12 +70,12 @@ Future<void> _open(WidgetTester tester, _Offers offers, {FakeNotificationReposit
     appConfigProvider.overrideWithValue(const AppConfig(env: AppEnv.dev, apiBaseUrl: 'http://test.invalid')),
     authProvider.overrideWith(_Auth.new),
     cartRepositoryProvider.overrideWithValue(FakeCartRepository()),
-    orderRepositoryProvider.overrideWithValue(FakeOrderRepository()),
+    orderRepositoryProvider.overrideWithValue(FakeOrderRepository()..orders.addAll(orders)),
     offersRepositoryProvider.overrideWithValue(offers),
     if (notes != null) notificationRepositoryProvider.overrideWithValue(notes),
     productStoreProvider.overrideWithValue(products),
     selectedStoreProvider.overrideWith((ref) async => noStore ? null : _store),
-    serviceableStoresProvider.overrideWith((ref) async => [_store]),
+    serviceableStoresProvider.overrideWith((ref) async => stores ?? [_store]),
     catalogRepositoryProvider.overrideWithValue(CachingCatalogRepository(const SeedCatalogRepository(), products)),
   ], child: const QuickCartApp()));
   await tester.pumpAndSettle();
@@ -262,6 +263,40 @@ void main() {
       expect(front.read(frontOfferProvider), 1);
     });
 
+    testWidgets('a swipe by hand ends on an offer and the top of Home follows it', (tester) async {
+      const first = Offer(id: 'a', title: 'First', imageUrl: 'http://test.invalid/media/offers/a.jpg', cardColor: Color(0xFF1B5E20));
+      const second = Offer(id: 'b', title: 'Second', imageUrl: 'http://test.invalid/media/offers/b.jpg', cardColor: Color(0xFFB71C1C));
+      await _open(tester, _Offers(active_: const [first, second]));
+      final header = find.byKey(const ValueKey('offer-header'));
+      Color top() => ((tester.widget<DecoratedBox>(header).decoration as BoxDecoration).gradient! as LinearGradient).colors.first;
+      expect(top(), const Color(0xFF1B5E20));
+
+      // A short swipe that stops part way still ends on the second offer.
+      await tester.drag(find.descendant(of: find.byType(AutoRail), matching: find.byType(Scrollable)).first, const Offset(-180, 0));
+      await tester.pumpAndSettle();
+
+      final row = find.descendant(of: find.byType(AutoRail), matching: find.byType(Scrollable));
+      final position = tester.state<ScrollableState>(row.first).position;
+      expect(position.pixels, position.maxScrollExtent);
+      expect(top(), const Color(0xFFB71C1C));
+    });
+
+    testWidgets('Buy again is its own row under the offers and above the stores, with the last order', (tester) async {
+      const first = Offer(id: 'a', title: 'First', imageUrl: 'http://test.invalid/media/offers/a.jpg');
+      const second = NearestStore(id: 's2', name: 'Green Basket', distanceKm: 3, estimatedMinutes: 25);
+      final bought = [const CatalogProductDto(id: 'p9', name: 'Basmati', description: '', price: 120, mrp: 120, discountPercent: 0, unitOfMeasure: '1 kg', categoryId: 'c1', inStock: true)];
+      await _open(tester, _Offers(active_: const [first], bought: bought), orders: [sampleOrder(number: 'ORD-1005', deliveryFee: 0)], stores: [_store, second]);
+
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      expect(top('Offers for you'), lessThan(top('Buy again')));
+      expect(top('Buy again'), lessThan(top('Stores that deliver to you')));
+      expect(find.text('Your last order · 3 items · ₹162'), findsOneWidget);
+      expect(find.text('Basmati'), findsOneWidget);
+      await tester.tap(find.text('View order'));
+      await tester.pumpAndSettle();
+      expect(find.text('Order #ORD-1005'), findsOneWidget);
+    });
+
     testWidgets('with no offers there is no banner row', (tester) async {
       await _open(tester, _Offers());
 
@@ -298,6 +333,15 @@ void main() {
       await tester.tap(find.byType(SaleCountdown));
       await tester.pumpAndSettle();
       expect(find.byType(SaleCountdown), findsOneWidget);
+    });
+
+    testWidgets('with two offers the sale-end bar is only under the offer that asked for it', (tester) async {
+      final sale = Offer(id: 'o1', title: 'Tomato week', discountPercent: 20, showCountdown: true, endsAt: DateTime.now().add(const Duration(days: 2)));
+      final plain = Offer(id: 'o2', title: 'Plain offer', discountPercent: 10, endsAt: DateTime.now().add(const Duration(days: 3)));
+      await _open(tester, _Offers(active_: [sale, plain]));
+
+      expect(find.byType(SaleCountdown), findsOneWidget);
+      expect(find.descendant(of: find.byType(SaleCountdown), matching: find.text('Tomato week')), findsOneWidget);
     });
 
     testWidgets('an offer without the countdown, or one that has ended, shows none', (tester) async {

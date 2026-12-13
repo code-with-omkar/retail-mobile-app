@@ -158,7 +158,8 @@ Development (Firebase project `quickcart-f5f5f`, Google sign-in enabled, debug S
 | Customer app | `DEFAULT_LAT`, `DEFAULT_LNG` | optional | business area |
 | Customer app | `SENTRY_DSN`, `GOOGLE_SERVER_CLIENT_ID` | off | optional |
 | Customer app | `TERMS_URL`, `PRIVACY_URL` | not set: links hidden | the published `https` pages (drafts in `docs/legal/`) |
-| Customer app | `WELCOME_EVERY_TIME` | `true` shows the welcome screen at every start instead of once a day (testing) | off |
+| Customer app | `WELCOME_EVERY_TIME` | the welcome screen shows at every fresh start of the app (default `true`, 12 Dec); build with `--dart-define=WELCOME_EVERY_TIME=false` for once a day for each festival or offer | `true` |
+| Admin portal → Marketing → Referral | friend's bonus, referrer's bonus, minimum order, days a coupon lasts, on/off | what a referral gives (13 Dec). Saved in the database, so changing it needs no build. **Off until an administrator saves it.** | off |
 | Customer app | `SENTRY_ENVIRONMENT`, `SENTRY_TEST_EVENT` | off | see Crash reporting below |
 | Customer app | `MAPS_API_KEY` in `android/local.properties` (secret) | optional | restricted key |
 | Customer app | `android/key.properties`; `RELEASE_REQUIRE_SIGNING=true` | not needed | required for release builds |

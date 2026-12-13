@@ -391,14 +391,15 @@ public sealed class CatalogService(ICommerceStore data, IStoreSelectionService s
         var ids = products.Select(product => product.Id).ToArray();
         var translations = (await data.GetProductTranslationsAsync(ids, cancellationToken)).ToLookup(translation => translation.ProductId);
         var variants = (await data.GetVariantsAsync(ids, cancellationToken)).ToLookup(variant => variant.ProductId);
-        return products.Select(product => MapForCustomer(product, translations[product.Id], variants[product.Id])).ToArray();
+        var library = await data.GetImageLibraryAsync(products, cancellationToken);
+        return products.Select(product => MapForCustomer(product, translations[product.Id], variants[product.Id], ProductImages.Pick(product, library))).ToArray();
     }
 
     /// <summary>
     /// The product's own price, MRP and unit describe its default variant, so a client written before variants sees what it always saw.
     /// A product without any active variant falls back to its own columns.
     /// </summary>
-    private static CatalogProductResponse MapForCustomer(Product product, IEnumerable<ProductTranslation> translations, IEnumerable<ProductVariant> variants)
+    private static CatalogProductResponse MapForCustomer(Product product, IEnumerable<ProductTranslation> translations, IEnumerable<ProductVariant> variants, string? imageUrl)
     {
         var active = variants.Where(variant => variant.IsActive).OrderBy(variant => variant.SortOrder).ThenBy(variant => variant.Price).ToArray();
         var defaultVariant = active.FirstOrDefault(variant => variant.IsDefault) ?? active.FirstOrDefault();
@@ -413,7 +414,7 @@ public sealed class CatalogService(ICommerceStore data, IStoreSelectionService s
             CatalogPricing.DiscountPercent(price, mrp),
             defaultVariant?.Label ?? product.UnitOfMeasure,
             product.CategoryId,
-            product.ImageUrl,
+            imageUrl,
             translations
                 .GroupBy(translation => translation.Locale.ToLowerInvariant())
                 .ToDictionary(group => group.Key, group => new CatalogTranslation(group.First().Name, group.First().Description)),

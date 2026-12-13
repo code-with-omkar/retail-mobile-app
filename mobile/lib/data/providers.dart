@@ -22,6 +22,7 @@ import 'repositories/issue_repository.dart';
 import 'repositories/ads_repository.dart';
 import 'repositories/delivery_slots_repository.dart';
 import 'repositories/favourites_repository.dart';
+import 'repositories/referral_repository.dart';
 import 'repositories/offers_repository.dart';
 import 'repositories/replacement_repository.dart';
 import 'repositories/tracking_repository.dart';
@@ -152,6 +153,14 @@ final favouritesRepositoryProvider = Provider<FavouritesRepository>((ref) {
       ? LocalFavouritesRepository()
       : ApiFavouritesRepository(ref.watch(apiClientProvider));
 });
+
+final referralRepositoryProvider = Provider<ReferralRepository>((ref) {
+  final config = ref.watch(appConfigProvider);
+  return config.useSeedData ? LocalReferralRepository() : ApiReferralRepository(ref.watch(apiClientProvider));
+});
+
+/// The signed-in customer's referral page. Read again each time the screen opens.
+final referralProvider = FutureProvider.autoDispose<ReferralInfo>((ref) => ref.watch(referralRepositoryProvider).mine());
 
 /// Ads from the administrator. Anyone sees them, signed in or not.
 final adsRepositoryProvider = Provider<AdsRepository>((ref) {
@@ -345,6 +354,20 @@ final popularProductsProvider = FutureProvider<List<Product>>((ref) async {
             pageSize: 10,
           ))
       .items;
+});
+
+/// Discounted products for the Home "Today's deals" row: the store's first products with a discount that are not already in the
+/// "Popular near you" row, so no product shows twice.
+final todaysDealsProvider = FutureProvider<List<Product>>((ref) async {
+  final storeId = await _storeIdOf(ref);
+  var popular = <String>{};
+  try {
+    popular = {for (final p in await ref.watch(popularProductsProvider.future)) p.id};
+  } catch (_) {
+    // The popular row failing must not hide the deals.
+  }
+  final page = await ref.watch(catalogRepositoryProvider).products(storeId: storeId, carriedOnly: storeId != null, pageSize: 40);
+  return [for (final p in page.items) if (p.discountPct > 0 && !popular.contains(p.id)) p].take(10).toList();
 });
 
 /// Product detail with fresh stock for the nearest store.

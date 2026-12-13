@@ -720,6 +720,23 @@ public sealed class OfferDiscountTests
     }
 
     [Fact]
+    public async Task An_offer_colour_can_be_chosen_without_an_animation_and_removed_again()
+    {
+        var rig = Create();
+        var made = (await rig.Admin.CreateAsync(rig.Discount(20))).Value!;
+
+        var bad = await rig.Admin.UpdateCardAsync(made.Id, new CampaignCardRequest(null, null, CardAnimationColor: "red"));
+        var set = await rig.Admin.UpdateCardAsync(made.Id, new CampaignCardRequest(null, null, CardAnimationColor: "#1b5e20"));
+        var shown = (await rig.Data.GetActiveOffersAsync(rig.Harbor.Id, rig.Now)).Single(offer => offer.Id == made.Id);
+        var cleared = await rig.Admin.UpdateCardAsync(made.Id, new CampaignCardRequest(null, null, CardAnimationColor: ""));
+
+        Assert.Equal(CampaignOperationStatus.InvalidRequest, bad.Status);
+        Assert.Equal((null, "#1B5E20"), (set.Value!.CardAnimationUrl, set.Value.CardAnimationColor));
+        Assert.Equal("#1B5E20", shown.CardAnimationColor);
+        Assert.Null(cleared.Value!.CardAnimationColor);
+    }
+
+    [Fact]
     public async Task The_offer_list_shows_the_new_fields_to_the_people_who_may_see_them()
     {
         var rig = Create();

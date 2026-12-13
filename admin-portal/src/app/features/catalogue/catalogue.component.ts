@@ -30,12 +30,12 @@ const money = (value: unknown) => (value === null || value === '' || value === u
       <header>
         <div class="titles">
           <h2>Catalogue</h2>
-          <p class="muted" *ngIf="!inList()">Open a category to see its products.<ng-container *ngIf="canEdit()"> To add a product: open its category, then press <b>＋ Product</b>.</ng-container></p>
+          <p class="muted" *ngIf="!inList()">Open a category to see its products, or <button type="button" class="link" (click)="openAll()">see all products</button>.<ng-container *ngIf="canEdit()"> To add a product: open its category, then press <b>＋ Product</b>.</ng-container></p>
           <p class="muted" *ngIf="inList()">{{ storeId() ? 'Choose the size, change its price or stock, then press Save.' : 'These prices are for all stores. Choose a store to set stock.' }}</p>
         </div>
         <div class="head-actions" *ngIf="canEdit()">
           <button type="button" class="act" (click)="upload.set(true)">Upload file</button>
-          <button type="button" class="act" *ngIf="!inList()" (click)="editCategory(null)">＋ Category</button>
+          <button type="button" class="act" *ngIf="!inList() || !top()" (click)="editCategory(null)">＋ Category</button>
           <button type="button" class="act" *ngIf="inList() && top()" (click)="editCategory(null, top()!.id)">＋ Sub-category</button>
           <button type="button" class="primary" (click)="editProduct(null)">＋ Product</button>
         </div>
@@ -55,7 +55,7 @@ const money = (value: unknown) => (value === null || value === '' || value === u
       <p class="notice" role="status" *ngIf="notice()">{{ notice() }}</p>
 
       <nav class="crumbs" aria-label="Where you are" *ngIf="inList()">
-        <button type="button" class="back" (click)="home()">← Back to categories</button>
+        <button type="button" class="back" (click)="home()">Manage categories</button>
         <ng-container *ngIf="parent() as p"><button type="button" class="crumb" (click)="openCategory(p.id)">{{ p.name }}</button><span>›</span></ng-container>
         <strong>{{ title() }}</strong>
       </nav>
@@ -74,6 +74,10 @@ const money = (value: unknown) => (value === null || value === '' || value === u
       </div>
 
       <ng-container *ngIf="inList()">
+        <div class="chips" aria-label="Categories">
+          <button type="button" [class.on]="!categoryId()" (click)="openAll()">All categories</button>
+          <button type="button" *ngFor="let b of tree()" [class.on]="top()?.id === b.category.id" (click)="openCategory(b.category.id)">{{ b.category.name }}</button>
+        </div>
         <div class="chips" *ngIf="top() as t">
           <button type="button" [class.on]="categoryId() === t.id" (click)="openCategory(t.id)">Everything in {{ t.name }}</button>
           <span class="chip" *ngFor="let c of subs()">
@@ -171,8 +175,8 @@ export class CatalogueComponent implements OnInit, OnDestroy {
   readonly categories = signal<CatalogueCategory[]>([]);
   readonly categoryId = signal('');
   readonly tree = computed(() => branches(this.categories()));
-  /** False: the category cards. True: a list of products (a category, all of them, or a search). */
-  readonly inList = signal(false);
+  /** True: a list of products, which opens on all categories at once; false: the category cards, for managing categories. */
+  readonly inList = signal(true);
   private readonly chosen = computed(() => this.categories().find(c => c.id === this.categoryId()) ?? null);
   /** The main category being looked in, also when one of its sub-categories is chosen. */
   readonly top = computed(() => { const c = this.chosen(); return c?.parentCategoryId ? this.categories().find(x => x.id === c.parentCategoryId) ?? c : c; });

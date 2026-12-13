@@ -131,6 +131,9 @@ public sealed class User
 
 	/// <summary>Google's stable id for the person ("sub"), once they have signed in with Google.</summary>
 	public string? GoogleSubject { get; set; }
+
+	/// <summary>The code this customer shares to bring in friends; made the first time they ask for it.</summary>
+	public string? ReferralCode { get; set; }
 	public Guid OrganizationId { get; set; }
 	public Guid? StoreId { get; set; }
 	public Role Role { get; set; } = Role.Customer;

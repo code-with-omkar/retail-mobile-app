@@ -20,8 +20,9 @@ import '../../core/net_image.dart';
 /// How long the welcome screen stays before it closes by itself.
 const welcomeDuration = Duration(seconds: 3);
 
-/// `--dart-define=WELCOME_EVERY_TIME=true` shows the welcome screen at every start instead of once a day, for testing. Leave it off otherwise.
-const welcomeEveryTime = bool.fromEnvironment('WELCOME_EVERY_TIME');
+/// The welcome screen shows at every fresh start of the app. `--dart-define=WELCOME_EVERY_TIME=false` brings back once a day for each
+/// festival or offer (see docs/CONFIGURATION.md).
+const welcomeEveryTime = bool.fromEnvironment('WELCOME_EVERY_TIME', defaultValue: true);
 
 /// Tests replace these.
 final welcomeEveryTimeProvider = Provider<bool>((ref) => welcomeEveryTime);

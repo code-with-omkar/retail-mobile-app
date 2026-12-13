@@ -112,7 +112,7 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_Ads_Counts", "[ViewCount] >= 0 AND [ClickCount] >= 0");
 
-                            t.HasCheckConstraint("CK_Ads_Placement", "[Placement] IN ('home','home_middle','categories','search','cart','order','product')");
+                            t.HasCheckConstraint("CK_Ads_Placement", "[Placement] IN ('home_top','home_middle','home_bottom','categories_top','categories_middle','categories_bottom','search_top','search_middle','search_bottom','cart_top','cart_middle','cart_bottom','order_top','order_middle','order_bottom','product_top','product_middle','product_bottom','orders_top','orders_middle','orders_bottom','saved_top','saved_middle','saved_bottom','profile_top','profile_middle','profile_bottom')");
 
                             t.HasCheckConstraint("CK_Ads_TargetType", "[TargetType] IN ('None','Product','Category','Offer','Url')");
                         });
@@ -996,6 +996,9 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int?>("PerCustomerLimit")
                         .HasColumnType("int");
 
@@ -1023,6 +1026,9 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId")
+                        .HasFilter("[OwnerUserId] IS NOT NULL");
 
                     b.HasIndex("OrganizationId", "Code")
                         .IsUnique();
@@ -2659,6 +2665,79 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("QuickCommerce.Domain.Referral", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("FriendCouponId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ReferredUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ReferrerCouponId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ReferrerUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("RewardedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("ReferredUserId")
+                        .IsUnique();
+
+                    b.HasIndex("ReferrerUserId");
+
+                    b.ToTable("Referrals", t =>
+                        {
+                            t.HasCheckConstraint("CK_Referrals_NotSelf", "[ReferrerUserId] <> [ReferredUserId]");
+                        });
+                });
+
+            modelBuilder.Entity("QuickCommerce.Domain.ReferralSettings", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("FriendAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("MinOrder")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ReferrerAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ValidDays")
+                        .HasColumnType("int");
+
+                    b.HasKey("OrganizationId");
+
+                    b.ToTable("ReferralSettings");
+                });
+
             modelBuilder.Entity("QuickCommerce.Domain.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3224,6 +3303,10 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("PhoneVerifiedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("ReferralCode")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -3259,6 +3342,11 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("UX_Users_VerifiedPhone")
                         .HasFilter("[PhoneVerifiedAt] IS NOT NULL");
+
+                    b.HasIndex("ReferralCode")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Users_ReferralCode")
+                        .HasFilter("[ReferralCode] IS NOT NULL");
 
                     b.HasIndex("StoreId");
 
@@ -4093,6 +4181,36 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                     b.HasOne("QuickCommerce.Domain.Product", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("QuickCommerce.Domain.Referral", b =>
+                {
+                    b.HasOne("QuickCommerce.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuickCommerce.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReferredUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuickCommerce.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReferrerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("QuickCommerce.Domain.ReferralSettings", b =>
+                {
+                    b.HasOne("QuickCommerce.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -129,6 +129,14 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
     public Task<IReadOnlyList<StoreVariantInventory>> GetStoreVariantInventoryAsync(Guid storeId, IReadOnlyCollection<Guid> variantIds, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<StoreVariantInventory>>(Inventory.Where(row => row.StoreId == storeId && variantIds.Contains(row.VariantId)).ToArray());
 
+    public Task<QuickCommerce.Application.Services.ImageLibrary> GetImageLibraryAsync(IReadOnlyCollection<Product> products, CancellationToken cancellationToken = default)
+    {
+        var byName = Products.Where(product => !string.IsNullOrWhiteSpace(product.ImageUrl) && product.IsActive)
+            .GroupBy(product => QuickCommerce.Application.Services.ProductImages.Key(product.Name))
+            .ToDictionary(group => group.Key, group => group.OrderBy(product => product.StoreId == null ? 0 : 1).First().ImageUrl!);
+        return Task.FromResult(new QuickCommerce.Application.Services.ImageLibrary(byName, Categories.ToDictionary(category => category.Id, category => (category.ParentCategoryId, category.ImageUrl))));
+    }
+
     public Task<IReadOnlyList<ProductVariant>> GetVariantsAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<ProductVariant>>(Variants.Where(variant => productIds.Contains(variant.ProductId)).OrderBy(variant => variant.SortOrder).ThenBy(variant => variant.Price).ToArray());
 
@@ -1592,12 +1600,13 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
         var matching = all.Where(row => query.CategoryId is not { } wanted || row.CategoryId == wanted || Categories.Any(category => category.Id == row.CategoryId && category.ParentCategoryId == wanted))
             .Where(row => query.Search is null || row.ProductName.Contains(query.Search, StringComparison.OrdinalIgnoreCase)).ToArray();
         var carried = matching.Where(row => row.Carried).ToArray();
-        var chosen = query.CarriedOnly ? carried : matching;
+        var low = carried.Where(row => row.Available <= row.ReorderThreshold).ToArray();
+        var chosen = query.LowOnly ? low : query.CarriedOnly ? carried : matching;
         if (query.ByProduct)
         {
             var sized = matching.GroupBy(row => row.ProductId).ToArray();
             var sold = sized.Where(sizes => sizes.Any(row => row.Carried)).ToArray();
-            var wanted = query.CarriedOnly ? sold : sized;
+            var wanted = query.LowOnly ? sold.Where(sizes => sizes.Any(row => row.Carried && row.Available <= row.ReorderThreshold)).ToArray() : query.CarriedOnly ? sold : sized;
             return new StockPage(wanted.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).SelectMany(sizes => sizes).ToArray(), wanted.Length, query.Page, query.PageSize, sized.Length, sold.Length);
         }
 

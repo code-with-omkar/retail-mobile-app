@@ -116,6 +116,30 @@ public sealed class EfCommerceStore(QuickCommerceDbContext db) : ICommerceStore
     public async Task<IReadOnlyList<StoreVariantInventory>> GetStoreVariantInventoryAsync(Guid storeId, IReadOnlyCollection<Guid> variantIds, CancellationToken cancellationToken = default) =>
         variantIds.Count == 0 ? [] : await db.StoreVariantInventory.AsNoTracking().Where(row => row.StoreId == storeId && variantIds.Contains(row.VariantId)).ToListAsync(cancellationToken);
 
+    public async Task<QuickCommerce.Application.Services.ImageLibrary> GetImageLibraryAsync(IReadOnlyCollection<Product> products, CancellationToken cancellationToken = default)
+    {
+        var missing = products.Where(product => string.IsNullOrWhiteSpace(product.ImageUrl)).ToList();
+        if (missing.Count == 0)
+        {
+            return QuickCommerce.Application.Services.ImageLibrary.Empty;
+        }
+
+        var names = missing.Select(product => QuickCommerce.Application.Services.ProductImages.Key(product.Name)).Distinct().ToList();
+        var same = await db.Products.AsNoTracking()
+            .Where(product => product.ImageUrl != null && product.IsActive && names.Contains(product.Name.Trim().ToLower()))
+            .Select(product => new { product.Name, product.ImageUrl, product.StoreId })
+            .ToListAsync(cancellationToken);
+        // A picture on a product shared by every store is preferred over one a single store uploaded.
+        var byName = same.GroupBy(item => QuickCommerce.Application.Services.ProductImages.Key(item.Name))
+            .ToDictionary(group => group.Key, group => group.OrderBy(item => item.StoreId == null ? 0 : 1).First().ImageUrl!);
+        var categoryIds = missing.Select(product => product.CategoryId).Distinct().ToList();
+        var categories = await db.Categories.AsNoTracking()
+            .Where(category => categoryIds.Contains(category.Id) || db.Categories.Any(child => categoryIds.Contains(child.Id) && child.ParentCategoryId == category.Id))
+            .Select(category => new { category.Id, category.ParentCategoryId, category.ImageUrl })
+            .ToListAsync(cancellationToken);
+        return new QuickCommerce.Application.Services.ImageLibrary(byName, categories.ToDictionary(category => category.Id, category => (category.ParentCategoryId, category.ImageUrl)));
+    }
+
     public async Task<IReadOnlyList<ProductVariant>> GetVariantsAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default) =>
         productIds.Count == 0 ? [] : await db.ProductVariants.AsNoTracking().Where(variant => productIds.Contains(variant.ProductId)).OrderBy(variant => variant.SortOrder).ThenBy(variant => variant.Price).ToListAsync(cancellationToken);
 
@@ -483,7 +507,7 @@ public sealed class EfCommerceStore(QuickCommerceDbContext db) : ICommerceStore
                 coupon = await db.Coupons.SingleOrDefaultAsync(item => item.OrganizationId == organizationId && item.Code == commit.CouponCode, cancellationToken);
                 var mine = coupon is null ? 0 : await db.CouponRedemptions.CountAsync(item => item.CouponId == coupon.Id && item.UserId == userId && item.ReleasedAt == null, cancellationToken);
                 var hasOrders = await db.Orders.AnyAsync(item => item.UserId == userId && item.Status != OrderStatus.Cancelled && item.Status != OrderStatus.Rejected, cancellationToken);
-                var outcome = CouponRules.Check(coupon, new CouponContext(price.Subtotal, price.DeliveryFee, commit.Now ?? DateTime.UtcNow, coupon?.UsedCount ?? 0, mine, hasOrders));
+                var outcome = CouponRules.Check(coupon, new CouponContext(price.Subtotal, price.DeliveryFee, commit.Now ?? DateTime.UtcNow, coupon?.UsedCount ?? 0, mine, hasOrders, userId));
                 if (outcome.Check != CouponCheck.Valid)
                 {
                     await transaction.RollbackAsync(cancellationToken);

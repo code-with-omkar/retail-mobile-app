@@ -15,7 +15,8 @@ public sealed class EfCouponStore(QuickCommerceDbContext db) : ICouponStore
 
     public async Task<IReadOnlyList<CouponSummary>> ListAsync(Guid organizationId, CancellationToken cancellationToken = default)
     {
-        var coupons = await db.Coupons.AsNoTracking().Where(item => item.OrganizationId == organizationId).ToListAsync(cancellationToken);
+        // Personal coupons (referral bonuses) are not the administrator's to list.
+        var coupons = await db.Coupons.AsNoTracking().Where(item => item.OrganizationId == organizationId && item.OwnerUserId == null).ToListAsync(cancellationToken);
         var given = await db.CouponRedemptions.AsNoTracking()
             .Where(item => item.ReleasedAt == null && db.Coupons.Any(coupon => coupon.Id == item.CouponId && coupon.OrganizationId == organizationId))
             .GroupBy(item => item.CouponId)
@@ -52,7 +53,7 @@ public sealed class EfCouponStore(QuickCommerceDbContext db) : ICouponStore
 
     public async Task<IReadOnlyList<Coupon>> ListShownAsync(Guid organizationId, DateTime now, CancellationToken cancellationToken = default) =>
         await db.Coupons.AsNoTracking()
-            .Where(item => item.OrganizationId == organizationId && item.IsActive && item.ShowInApp && item.StartsAt <= now
+            .Where(item => item.OrganizationId == organizationId && item.OwnerUserId == null && item.IsActive && item.ShowInApp && item.StartsAt <= now
                 && (item.EndsAt == null || item.EndsAt > now) && (item.TotalLimit == null || item.UsedCount < item.TotalLimit))
             .ToListAsync(cancellationToken);
 

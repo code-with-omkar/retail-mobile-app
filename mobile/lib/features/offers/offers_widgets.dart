@@ -8,11 +8,13 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
 import '../../data/repositories/offers_repository.dart';
+import '../../data/repositories/festival_repository.dart' show readableOn;
 import '../animation/media_slot.dart';
 import 'card_extras.dart';
 import 'festival_card.dart';
 import 'auto_rail.dart';
 import 'offer_products.dart';
+import '../orders/orders_controller.dart';
 import 'offers_controller.dart';
 import 'picture_shapes.dart';
 import 'sale_countdown.dart';
@@ -53,29 +55,6 @@ class OfferImage extends StatelessWidget {
   }
 }
 
-/// The countdown of the sale that ends soonest among the offers that ask for one. Hidden when there is none.
-class HomeSaleCountdown extends ConsumerWidget {
-  const HomeSaleCountdown({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final now = DateTime.now();
-    final counting = [
-      for (final o in ref.watch(activeOffersProvider).value ?? const <Offer>[])
-        if (o.showCountdown && o.endsAt != null && o.endsAt!.isAfter(now)) o,
-    ]..sort((a, b) => a.endsAt!.compareTo(b.endsAt!));
-    final offer = counting.firstOrNull;
-    if (offer == null) return const SizedBox.shrink();
-    return SaleCountdown(
-      key: ValueKey(offer.id),
-      endsAt: offer.endsAt!,
-      title: offer.titleIn(context.isMarathi),
-      padding: const EdgeInsets.fromLTRB(QC.gutter, 12, QC.gutter, 0),
-      onTap: () => context.push('/offer/${offer.id}'),
-    );
-  }
-}
-
 /// The offers running at the store, as banners you swipe through. Hidden when there are none.
 class OffersRail extends ConsumerWidget {
   const OffersRail({super.key});
@@ -95,13 +74,16 @@ class OffersRail extends ConsumerWidget {
         LayoutBuilder(
           builder: (context, constraints) {
             final room = constraints.maxWidth - 2 * QC.gutter;
+            bool counts(Offer o) => o.showCountdown && o.running && o.endsAt != null && o.endsAt!.isAfter(DateTime.now());
             double widthOf(Offer o) {
               if (showsProducts(o)) return room * (offers.length == 1 ? 1 : 0.94);
-              if (_offerCardHeight(o, room) == _slimHeight) return 196;
+              // A slim strip is narrow, unless it carries a sale-end bar, which needs the room.
+              if (_offerCardHeight(o, room) == _slimHeight && !counts(o)) return 196;
               return room * (offers.length == 1 ? 1 : 0.86);
             }
 
-            double heightOf(Offer o) => showsProducts(o) ? _offerCardHeight(o, widthOf(o) - 16) + offerBlockExtra(o) : _offerCardHeight(o, widthOf(o));
+            double heightOf(Offer o) =>
+                (showsProducts(o) ? _offerCardHeight(o, widthOf(o)) + offerBlockExtra(o) : _offerCardHeight(o, widthOf(o))) + (counts(o) ? _countdownHeight : 0);
 
             return SizedBox(
               height: offers.map(heightOf).reduce((a, b) => a > b ? a : b),
@@ -120,9 +102,22 @@ class OffersRail extends ConsumerWidget {
                       child: _OfferCard(offer, i, slim: _offerCardHeight(offer, widthOf(offer)) == _slimHeight),
                     ),
                   );
+                  final body = showsProducts(offer) ? OfferBlock(offer, card: card) : card;
                   return Align(
                     alignment: Alignment.topLeft,
-                    child: SizedBox(width: widthOf(offer), height: heightOf(offer), child: showsProducts(offer) ? OfferBlock(offer, card: card) : card),
+                    child: SizedBox(
+                      width: widthOf(offer),
+                      height: heightOf(offer),
+                      // The sale-end bar belongs to its own offer, so it sits under that offer only.
+                      child: !counts(offer)
+                          ? body
+                          : Column(
+                              children: [
+                                Expanded(child: body),
+                                SaleCountdown(key: ValueKey('sale-${offer.id}'), endsAt: offer.endsAt!, title: offer.titleIn(marathi), padding: const EdgeInsets.only(top: 6), onTap: () => context.push('/offer/${offer.id}')),
+                              ],
+                            ),
+                    ),
                   );
                 },
               ),
@@ -248,6 +243,9 @@ String offerDate(DateTime at) {
 
 const _slimHeight = 68.0;
 
+/// What a sale-end bar adds under its offer: the bar and the gap above it.
+const _countdownHeight = 6 + 56.0;
+
 /// The height a chosen picture size gives at this width; null when there is no size or nothing to shape.
 double? _shapedHeight(Offer o, double width) {
   final ratio = pictureRatio(o.pictureShape);
@@ -308,13 +306,14 @@ class _SlimOffer extends StatelessWidget {
   Widget build(BuildContext context) {
     final marathi = context.isMarathi;
     final dark = context.pal.dark;
+    final chosen = offer.cardColor;
     final line = offer.discountPercent > 0
         ? context.tr('{n}% off', {'n': '${offer.discountPercent}'})
         : offer.bodyIn(marathi);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: dark ? context.pal.card : _tints[index % _tints.length],
+        color: offer.cardColor ?? (dark ? context.pal.card : _tints[index % _tints.length]),
         borderRadius: BorderRadius.circular(QC.rBanner),
       ),
       child: Row(
@@ -339,7 +338,7 @@ class _SlimOffer extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: context.pal.onCard,
+                    color: chosen == null ? context.pal.onCard : readableOn(chosen),
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
                   ),
@@ -350,7 +349,7 @@ class _SlimOffer extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: context.pal.mutedOnCard,
+                      color: chosen == null ? context.pal.mutedOnCard : readableOn(chosen),
                       fontSize: 11,
                     ),
                   ),
@@ -363,23 +362,30 @@ class _SlimOffer extends StatelessWidget {
   }
 }
 
-/// What the customer bought at this store before, to put back in the cart quickly. Hidden when there is nothing yet.
+/// "Buy again": what the customer bought at this store before, newest first, to put back in the cart quickly, under the last order's
+/// details. Hidden when there is nothing yet.
 class BoughtBeforeRail extends ConsumerWidget {
   const BoughtBeforeRail({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final products = ref.watch(boughtBeforeProvider).value ?? const <Product>[];
+    final last = ref.watch(ordersProvider).value?.firstOrNull;
     if (products.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(QC.gutter, 14, QC.gutter, 8),
-          child: SectionHeader(context.tr('Forgot something?')),
+          child: SectionHeader(
+            context.tr('Buy again'),
+            subtitle: last == null ? context.tr('From your past orders') : context.tr('Your last order · {n} items · ₹{amt}', {'n': '${last.itemCount}', 'amt': amount(last.total)}),
+            action: last == null ? null : context.tr('View order'),
+            onAction: last == null ? null : () => context.push('/order/${last.id}'),
+          ),
         ),
         SizedBox(
-          height: 182,
+          height: 190,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: QC.gutter),
@@ -430,7 +436,12 @@ Future<void> showLoadOfferIfAny(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Ribbon(next.ribbon, child: OfferImage(next.imageUrl, height: 190, radius: 0)),
+                Builder(
+                  builder: (_) {
+                    final height = _shapedHeight(next, MediaQuery.sizeOf(dialogContext).width - 48) ?? 190.0;
+                    return SizedBox(height: height, child: Ribbon(next.ribbon, child: OfferMedia(next, showTitle: false, radius: 0, child: OfferImage(next.imageUrl, height: height, radius: 0))));
+                  },
+                ),
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(

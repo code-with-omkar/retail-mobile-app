@@ -27,7 +27,7 @@ public sealed class AdConfiguration : IEntityTypeConfiguration<Ad>
         builder.HasOne<Store>().WithMany().HasForeignKey(ad => ad.StoreId).OnDelete(DeleteBehavior.Cascade);
         builder.ToTable(table =>
         {
-            table.HasCheckConstraint("CK_Ads_Placement", "[Placement] IN ('home','home_middle','categories','search','cart','order','product')");
+            table.HasCheckConstraint("CK_Ads_Placement", "[Placement] IN (" + string.Join(",", AdPlacements.All.Select(key => "'" + key + "'")) + ")");
             table.HasCheckConstraint("CK_Ads_TargetType", "[TargetType] IN ('None','Product','Category','Offer','Url')");
             table.HasCheckConstraint("CK_Ads_Counts", "[ViewCount] >= 0 AND [ClickCount] >= 0");
         });

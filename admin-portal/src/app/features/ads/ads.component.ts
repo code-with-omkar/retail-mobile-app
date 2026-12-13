@@ -25,16 +25,27 @@ export interface Ad {
 
 interface Choice { id: string; name: string; }
 
-/** Where an ad can be shown, with the key the API and the app use. */
-export const AD_PLACEMENTS: { key: string; label: string; hint: string }[] = [
-  { key: 'home', label: 'Home: top banner', hint: 'Under the search bar.' },
-  { key: 'home_middle', label: 'Home: between rows', hint: 'Between Home sections.' },
-  { key: 'categories', label: 'Categories', hint: 'Above the products of a category.' },
-  { key: 'search', label: 'Search results', hint: 'Above search results.' },
-  { key: 'cart', label: 'Cart', hint: 'In the cart, above the bill.' },
+/** The screens that carry ads and where on each an ad can sit. The key the API and the app use is "screen_position", such as cart_bottom. */
+export const AD_SCREENS: { key: string; label: string; hint: string }[] = [
+  { key: 'home', label: 'Home', hint: 'Top: under the search bar. Middle: between Home sections. Bottom: after the last row.' },
+  { key: 'categories', label: 'Categories', hint: 'Top: above the products of a category. Bottom: after them.' },
+  { key: 'search', label: 'Search results', hint: 'Top: above the results. Bottom: after them.' },
+  { key: 'cart', label: 'Cart', hint: 'Top: above the items. Middle: above the bill. Bottom: at the end.' },
   { key: 'order', label: 'Order screens', hint: 'On the order placed and order screens.' },
-  { key: 'product', label: 'Product page', hint: 'Under You might also like.' },
+  { key: 'product', label: 'Product page', hint: 'Top: under the picture and price. Bottom: under You might also like.' },
+  { key: 'orders', label: 'Your orders', hint: 'On the list of orders.' },
+  { key: 'saved', label: 'Saved items', hint: 'On the list of saved products.' },
+  { key: 'profile', label: 'Profile', hint: 'On the profile page.' },
 ];
+export const AD_POSITIONS: { key: string; label: string }[] = [
+  { key: 'top', label: 'Top' },
+  { key: 'middle', label: 'Middle' },
+  { key: 'bottom', label: 'Bottom' },
+];
+
+/** Every place an ad can be shown. */
+export const AD_PLACEMENTS: { key: string; label: string; hint: string }[] = AD_SCREENS.flatMap(screen =>
+  AD_POSITIONS.map(position => ({ key: screen.key + '_' + position.key, label: screen.label + ' · ' + position.label, hint: screen.hint })));
 
 export const placementLabel = (key: string) => AD_PLACEMENTS.find(p => p.key === key)?.label ?? key;
 
@@ -89,9 +100,14 @@ const toLocal = (iso: string | null): string => {
         <form class="card" (ngSubmit)="save()" #f="ngForm">
           <h3>{{ editing() ? 'Edit ad' : 'New ad' }}</h3>
           <div class="grid">
-            <label>Where it shows
-              <select name="placement" [(ngModel)]="placement">
-                <option *ngFor="let p of placements" [value]="p.key">{{ p.label }}</option>
+            <label>Screen
+              <select name="screen" [(ngModel)]="screen">
+                <option *ngFor="let s of screens" [value]="s.key">{{ s.label }}</option>
+              </select>
+            </label>
+            <label>Position on the screen
+              <select name="position" [(ngModel)]="position">
+                <option *ngFor="let p of positions" [value]="p.key">{{ p.label }}</option>
               </select>
             </label>
             <label>Title (optional)<input name="title" [(ngModel)]="title" maxlength="80" placeholder="Shown over the picture" /></label>
@@ -210,6 +226,8 @@ export class AdsComponent implements OnInit {
   private config = inject(ConfigService);
 
   readonly placements = AD_PLACEMENTS;
+  readonly screens = AD_SCREENS;
+  readonly positions = AD_POSITIONS;
   readonly ads = signal<Ad[]>([]);
   readonly columns: DataColumn[] = [{ key: 'picture', label: 'Picture' }, { key: 'where', label: 'Where' }, { key: 'opens', label: 'Opens' }, { key: 'shop', label: 'Store' }, { key: 'dates', label: 'Dates' }, { key: 'views', label: 'Views' }, { key: 'taps', label: 'Taps' }, { key: 'status', label: 'Status' }, { key: 'action', label: 'Action' }];
   readonly page = signal(1);
@@ -244,7 +262,15 @@ export class AdsComponent implements OnInit {
   readonly notice = signal<string | null>(null);
   private readonly pickedName = signal<string | null>(null);
 
-  placement = 'home';
+  screen = 'home';
+  position = 'top';
+  /** The key the API uses: the screen and the position together. */
+  get placement() { return this.screen + '_' + this.position; }
+  set placement(key: string) {
+    const cut = key.lastIndexOf('_');
+    this.screen = cut < 0 ? key : key.slice(0, cut);
+    this.position = cut < 0 ? 'top' : key.slice(cut + 1);
+  }
   pictureShape = '';
   shapeRatio() { return sizeOf(this.pictureShape, 'wide').ratio; }
   shapeHint() { return sizeHint(this.pictureShape, 'wide'); }
@@ -343,7 +369,7 @@ export class AdsComponent implements OnInit {
   reset() {
     this.creating.set(false);
     this.editing.set(null);
-    this.placement = 'home'; this.pictureShape = ''; this.title = ''; this.storeId = ''; this.sortOrder = 0; this.startsAt = ''; this.endsAt = ''; this.showCountdown = false;
+    this.placement = 'home_top'; this.pictureShape = ''; this.title = ''; this.storeId = ''; this.sortOrder = 0; this.startsAt = ''; this.endsAt = ''; this.showCountdown = false;
     this.targetType = 'None'; this.target = ''; this.isActive = true; this.productSearch = ''; this.uploadFile = null;
     this.imageUrl.set(null); this.animationUrl = null; this.animationColor = null; this.pickedName.set(null); this.productResults.set([]);
   }

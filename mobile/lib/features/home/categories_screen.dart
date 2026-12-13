@@ -1,5 +1,6 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n.dart';
@@ -13,7 +14,7 @@ import '../ads/ad_banner.dart';
 import 'product_pager.dart';
 import '../cart/cart_strip.dart';
 
-/// Categories tab (v4): the shop at the top, a rail of categories on the left and the chosen category's products, three across, on the right.
+/// Categories tab: the shop and a row of big coloured category boxes at the top, in the chosen category's colour, and its products, three across, below.
 class CategoriesScreen extends ConsumerStatefulWidget {
   const CategoriesScreen({super.key});
 
@@ -31,76 +32,51 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   Widget build(BuildContext context) {
     final p = context.pal;
     final cats = ref.watch(categoriesProvider);
-    return SafeArea(
+    // Before the categories are known there is only the shop at the top.
+    Widget plain(Widget body) => SafeArea(
       bottom: false,
       child: Column(
         children: [
-          // Which store these categories are from, with a way to change it.
-          const Padding(
-            padding: EdgeInsets.fromLTRB(QC.gutter, 12, QC.gutter, 10),
-            child: CompactStoreBar(flush: true),
-          ),
+          const Padding(padding: EdgeInsets.fromLTRB(QC.gutter, 12, QC.gutter, 10), child: CompactStoreBar(flush: true)),
           Divider(height: 1, color: p.border),
-          Expanded(
-            child: cats.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.all(QC.gutter),
-                child: SkeletonBox(radius: QC.rCard),
-              ),
-              error: (e, _) => ErrorState(
-                error: e,
-                onRetry: () => ref.invalidate(categoriesProvider),
-              ),
-              data: (all) {
-                // The rail lists the top-level categories; a category's sub-categories are chips above its products.
-                final list = all.where((c) => c.parentId == null).toList();
-                if (list.isEmpty) {
-                  return EmptyState(
-                    icon: LucideIcons.layoutGrid,
-                    title: context.tr('Nothing here yet'),
-                    message: context.tr('Check back soon.'),
-                  );
-                }
-                // "Top picks" heads the rail and is what the tab opens on.
-                final top = Category(topPicksId, context.tr('Top picks'), LucideIcons.star, labelMr: context.tr('Top picks'));
-                final current = list.where((c) => c.id == _selected).firstOrNull ?? top;
-                final subs = all.where((c) => c.parentId == current.id).toList();
-                final sub = subs.where((c) => c.id == _sub).firstOrNull;
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _Rail(
-                      [top, ...list],
-                      current.id,
-                      (id) => setState(() {
-                        _selected = id;
-                        _sub = null;
-                      }),
-                    ),
-                    VerticalDivider(width: 1, thickness: 1, color: p.border),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          if (subs.isNotEmpty) SubCategoryChips(subs, sub?.id, (id) => setState(() => _sub = id)),
-                          Expanded(
-                            child: current.id == topPicksId
-                                ? const _TopPicks()
-                                : CategoryProducts(
-                                    sub?.id ?? current.id,
-                                    key: ValueKey(sub?.id ?? current.id),
-                                    title: categoryLabel(context, sub ?? current),
-                                  ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
+          Expanded(child: body),
         ],
       ),
+    );
+    return cats.when(
+      loading: () => plain(const Padding(padding: EdgeInsets.all(QC.gutter), child: SkeletonBox(radius: QC.rCard))),
+      error: (e, _) => plain(ErrorState(error: e, onRetry: () => ref.invalidate(categoriesProvider))),
+      data: (all) {
+        // The row lists the top-level categories; a category's sub-categories are chips above its products.
+        final list = all.where((c) => c.parentId == null).toList();
+        if (list.isEmpty) {
+          return plain(EmptyState(icon: LucideIcons.layoutGrid, title: context.tr('Nothing here yet'), message: context.tr('Check back soon.')));
+        }
+        // "Top picks" heads the row and is what the tab opens on.
+        final top = Category(topPicksId, context.tr('Top picks'), LucideIcons.star, labelMr: context.tr('Top picks'));
+        final entries = [top, ...list];
+        final current = list.where((c) => c.id == _selected).firstOrNull ?? top;
+        final subs = all.where((c) => c.parentId == current.id).toList();
+        final sub = subs.where((c) => c.id == _sub).firstOrNull;
+        return Column(
+          children: [
+            _CategoryHeader(
+              entries,
+              current.id,
+              (id) => setState(() {
+                _selected = id;
+                _sub = null;
+              }),
+            ),
+            if (subs.isNotEmpty) SubCategoryChips(subs, sub?.id, (id) => setState(() => _sub = id)),
+            Expanded(
+              child: current.id == topPicksId
+                  ? const _TopPicks()
+                  : CategoryProducts(sub?.id ?? current.id, key: ValueKey(sub?.id ?? current.id), title: categoryLabel(context, sub ?? current)),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -190,96 +166,129 @@ class SubCategoryChips extends StatelessWidget {
   }
 }
 
-/// The left rail: one tinted icon tile and a short label per category. The one in view has a yellow mark on its edge.
-class _Rail extends StatelessWidget {
-  const _Rail(this.list, this.currentId, this.onPick);
-  final List<Category> list;
+/// The colours the categories take in turn, one each; the row's own colour and the top of the screen follow the chosen one.
+const categoryColours = [
+  Color(0xFFFFD84D),
+  Color(0xFF7BE3A0),
+  Color(0xFFFF9E91),
+  Color(0xFFB9A8FF),
+  Color(0xFF8EC9FF),
+  Color(0xFFFFB46B),
+  Color(0xFFF59BD0),
+  Color(0xFF5ED3C8),
+];
+
+Color categoryColour(int index) => categoryColours[index % categoryColours.length];
+
+/// The top of the Categories tab: the shop and a row of big coloured boxes, one per category. The whole top takes the colour of the box chosen,
+/// fading into the page, as the home screen does for an offer.
+class _CategoryHeader extends StatelessWidget {
+  const _CategoryHeader(this.entries, this.currentId, this.onPick);
+  final List<Category> entries;
   final String currentId;
   final ValueChanged<String> onPick;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
-    return SizedBox(
-      width: 80,
-      child: ListView.builder(
-        padding: const EdgeInsets.only(top: 4, bottom: 24),
-        itemCount: list.length,
-        itemBuilder: (_, i) {
-          final c = list[i];
-          final on = c.id == currentId;
-          return Semantics(
-            button: true,
-            selected: on,
-            label: categoryLabel(context, c),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onPick(c.id),
-              child: Container(
-                color: on ? p.card : Colors.transparent,
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                child: Stack(
-                  children: [
-                    Positioned(
-                      left: -4,
-                      top: 0,
-                      bottom: 0,
-                      child: Container(
-                        width: 4,
-                        decoration: BoxDecoration(
-                          color: on ? Pal.yellow : Colors.transparent,
-                          borderRadius: const BorderRadius.horizontal(
-                            right: Radius.circular(4),
-                          ),
+    final at = entries.indexWhere((c) => c.id == currentId);
+    final page = context.pal.gradient.first;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: TweenAnimationBuilder<Color?>(
+        key: const ValueKey('category-header'),
+        tween: ColorTween(end: categoryColour(at < 0 ? 0 : at)),
+        duration: const Duration(milliseconds: 350),
+        builder: (context, color, child) => DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, .8, 1], colors: [color!, color, page]),
+          ),
+          child: child,
+        ),
+        // The colours are light, so the words on them are dark whatever the app's theme is.
+        child: Theme(
+          data: Theme.of(context).copyWith(extensions: [Pal.light]),
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                const Padding(padding: EdgeInsets.fromLTRB(QC.gutter, 12, QC.gutter, 12), child: CompactStoreBar(flush: true)),
+                // Centred when they all fit; scrolls sideways when there are more than the screen holds.
+                SizedBox(
+                  height: 142,
+                  child: LayoutBuilder(
+                    builder: (context, size) => SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(QC.gutter, 4, QC.gutter, 14),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minWidth: size.maxWidth - 2 * QC.gutter),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (final (i, c) in entries.indexed) ...[
+                              if (i > 0) const SizedBox(width: 10),
+                              _CategoryBox(c, categoryColour(i), on: c.id == currentId, onTap: () => onPick(c.id)),
+                            ],
+                          ],
                         ),
                       ),
                     ),
-                    SizedBox(
-                      width: double.infinity,
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(
-                              color: p.tiles[i % 4],
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: on ? Pal.yellow : Colors.transparent,
-                                width: 2,
-                              ),
-                            ),
-                            child: Center(child: CategoryArt(c, size: 48, iconSize: 26)),
-                          ),
-                          const SizedBox(height: 4),
-                          ExcludeSemantics(
-                            child: Text(
-                              categoryLabel(context, c),
-                              maxLines: 2,
-                              textAlign: TextAlign.center,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: p.onGround,
-                                fontSize: 10,
-                                height: 1.2,
-                                fontWeight: on
-                                    ? FontWeight.w800
-                                    : FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
+}
+
+/// One category as a big box in its own colour: its picture and its name. The one in view has a white edge and stands a little proud.
+class _CategoryBox extends StatelessWidget {
+  const _CategoryBox(this.category, this.colour, {required this.on, required this.onTap});
+  final Category category;
+  final Color colour;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: on,
+    label: categoryLabel(context, category),
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        width: 96,
+        padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+        decoration: BoxDecoration(
+          color: colour,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: on ? Colors.white : Colors.transparent, width: 3),
+          boxShadow: [BoxShadow(color: Color(on ? 0x33000000 : 0x14000000), blurRadius: on ? 12 : 4, offset: Offset(0, on ? 5 : 2))],
+        ),
+        child: ExcludeSemantics(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CategoryArt(category, size: 60, iconSize: 34, radius: 16),
+              const SizedBox(height: 6),
+              Text(
+                categoryLabel(context, category),
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Pal.ink, fontSize: 12, height: 1.15, fontWeight: on ? FontWeight.w900 : FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// Products in one category, loaded page by page. A page of its own for a link to one category; the right half of the Categories tab.
@@ -363,7 +372,7 @@ class _CategoryProductsState extends ConsumerState<CategoryProducts> {
     crossAxisCount: 3,
     mainAxisSpacing: 12,
     crossAxisSpacing: 8,
-    mainAxisExtent: 178,
+    mainAxisExtent: 186,
   );
 
   @override
@@ -452,11 +461,12 @@ class _CategoryProductsState extends ConsumerState<CategoryProducts> {
     return Column(
       children: [
         const AdBanner(
-          AdPlace.categories,
+          AdPlace.categoriesTop,
           padding: EdgeInsets.fromLTRB(12, 10, 12, 0),
         ),
         ?heading,
         Expanded(child: body),
+        const AdBanner(AdPlace.categoriesBottom, padding: EdgeInsets.fromLTRB(12, 6, 12, 8)),
       ],
     );
   }

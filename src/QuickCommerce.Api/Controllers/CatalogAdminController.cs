@@ -71,8 +71,8 @@ public sealed class CatalogAdminController(ICatalogAdminService catalogue, IStoc
 
     [HttpGet("api/stock/paged")]
     [Authorize(Policy = SecurityPolicies.StockManagement)]
-    public async Task<IActionResult> StockPaged([FromQuery] Guid? storeId, [FromQuery] string? search, [FromQuery] bool carriedOnly = false, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] Guid? categoryId = null, [FromQuery] bool byProduct = false, CancellationToken cancellationToken = default) =>
-        Respond(await stock.PageAsync(storeId, new StockQuery(search, carriedOnly, page, pageSize, categoryId, byProduct), cancellationToken));
+    public async Task<IActionResult> StockPaged([FromQuery] Guid? storeId, [FromQuery] string? search, [FromQuery] bool carriedOnly = false, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] Guid? categoryId = null, [FromQuery] bool byProduct = false, [FromQuery] bool lowOnly = false, CancellationToken cancellationToken = default) =>
+        Respond(await stock.PageAsync(storeId, new StockQuery(search, carriedOnly, page, pageSize, categoryId, byProduct, lowOnly), cancellationToken));
 
     [HttpPut("api/stock/{variantId:guid}")]
     [Authorize(Policy = SecurityPolicies.StockManagement)]

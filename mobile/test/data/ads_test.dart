@@ -42,10 +42,10 @@ class _FakeOpener implements UrlOpener {
   }
 }
 
-AppAd _ad(String id, {String place = AdPlace.home, String? title = 'Diwali sale', AdTarget target = AdTarget.none, String? value}) =>
+AppAd _ad(String id, {String place = AdPlace.homeTop, String? title = 'Diwali sale', AdTarget target = AdTarget.none, String? value}) =>
     AppAd(id: id, placement: place, imageUrl: 'http://img.test/$id.png', title: title, target: target, targetValue: value);
 
-Future<(_FakeAds, _FakeOpener, List<String>)> _pump(WidgetTester tester, List<AppAd> ads, {String place = AdPlace.home, Locale locale = const Locale('en')}) async {
+Future<(_FakeAds, _FakeOpener, List<String>)> _pump(WidgetTester tester, List<AppAd> ads, {String place = AdPlace.homeTop, Locale locale = const Locale('en')}) async {
   final repo = _FakeAds(ads);
   final opener = _FakeOpener();
   final opened = <String>[];
@@ -88,7 +88,7 @@ void main() {
     });
 
     test('the place keys are the seven the server accepts', () {
-      expect([AdPlace.home, AdPlace.homeMiddle, AdPlace.categories, AdPlace.search, AdPlace.cart, AdPlace.order, AdPlace.product], ['home', 'home_middle', 'categories', 'search', 'cart', 'order', 'product']);
+      expect([AdPlace.homeTop, AdPlace.homeMiddle, AdPlace.categoriesTop, AdPlace.searchTop, AdPlace.cartTop, AdPlace.orderTop, AdPlace.productTop, AdPlace.profileBottom], ['home_top', 'home_middle', 'categories_top', 'search_top', 'cart_top', 'order_top', 'product_top', 'profile_bottom']);
     });
 
     test('the offline demo has no ads and counting does nothing', () async {
@@ -101,12 +101,12 @@ void main() {
 
   group('the banner', () {
     testWidgets('shows the title and a small Ad mark for the ads at its place only', (tester) async {
-      final (repo, _, _) = await _pump(tester, [_ad('a1'), _ad('a2', place: AdPlace.cart, title: 'Cart ad')]);
+      final (repo, _, _) = await _pump(tester, [_ad('a1'), _ad('a2', place: AdPlace.cartTop, title: 'Cart ad')]);
 
       expect(find.text('Diwali sale'), findsOneWidget);
       expect(find.text('Cart ad'), findsNothing);
       expect(find.text('Ad'), findsOneWidget);
-      expect(repo.asked.first.$1, 'home');
+      expect(repo.asked.first.$1, 'home_top');
     });
 
     testWidgets('draws nothing when there is no ad, while loading, or when loading fails', (tester) async {
@@ -115,7 +115,7 @@ void main() {
 
       await tester.pumpWidget(const SizedBox());
       final repo = _FakeAds([_ad('a1')])..failWith = Exception('offline');
-      await tester.pumpWidget(ProviderScope(overrides: [adsRepositoryProvider.overrideWithValue(repo)], child: MaterialApp(theme: QC.theme(Brightness.light), home: const Scaffold(body: AdBanner(AdPlace.home)))));
+      await tester.pumpWidget(ProviderScope(overrides: [adsRepositoryProvider.overrideWithValue(repo)], child: MaterialApp(theme: QC.theme(Brightness.light), home: const Scaffold(body: AdBanner(AdPlace.homeTop)))));
       await tester.pump();
       await tester.pump();
       expect(find.byType(AspectRatio), findsNothing);

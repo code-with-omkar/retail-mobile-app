@@ -164,6 +164,9 @@ public sealed class CheckoutEfIntegrationTests
             await cleanup.RefreshTokens.Where(refresh => userIds.Contains(refresh.UserId)).ExecuteDeleteAsync();
             await cleanup.UserRoles.Where(role => userIds.Contains(role.UserId)).ExecuteDeleteAsync();
             await cleanup.UserCredentials.Where(credential => userIds.Contains(credential.UserId)).ExecuteDeleteAsync();
+            await cleanup.Referrals.Where(referral => userIds.Contains(referral.ReferrerUserId) || userIds.Contains(referral.ReferredUserId)).ExecuteDeleteAsync();
+            await cleanup.CouponRedemptions.Where(redemption => userIds.Contains(redemption.UserId)).ExecuteDeleteAsync();
+            await cleanup.Coupons.Where(coupon => coupon.OwnerUserId != null && userIds.Contains(coupon.OwnerUserId.Value)).ExecuteDeleteAsync();
             await cleanup.Customers.Where(customer => userIds.Contains(customer.UserId)).ExecuteDeleteAsync();
             await cleanup.Users.Where(user => userIds.Contains(user.Id)).ExecuteDeleteAsync();
         }

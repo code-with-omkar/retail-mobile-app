@@ -172,6 +172,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'referral',
+        canActivate: [RoleGuard],
+        data: { roles: [Role.ApplicationAdmin, Role.Admin] },
+        loadComponent: () =>
+          import('./features/referral/referral.component').then(
+            m => m.ReferralComponent
+          ),
+      },
+      {
         path: 'festivals',
         canActivate: [RoleGuard],
         data: { roles: [Role.ApplicationAdmin, Role.Admin] },

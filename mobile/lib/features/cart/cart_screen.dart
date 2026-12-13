@@ -74,6 +74,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(QC.gutter, 4, QC.gutter, 24),
               children: [
+                const AdBanner(AdPlace.cartTop, padding: EdgeInsets.only(bottom: 12)),
                 const CartNoticeCard(),
                 const CartProblemsCard(),
                 _StoreLine(ref.watch(selectedStoreProvider).value),
@@ -92,7 +93,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                 ),
                 const SizedBox(height: 16),
                 const AdBanner(
-                  AdPlace.cart,
+                  AdPlace.cartMiddle,
                   padding: EdgeInsets.only(bottom: 12),
                 ),
                 const FeaturedCoupons(),
@@ -154,6 +155,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                     ],
                   ),
                 ),
+                const AdBanner(AdPlace.cartBottom, padding: EdgeInsets.only(top: 16)),
               ],
             ),
       bottom: t.isEmpty

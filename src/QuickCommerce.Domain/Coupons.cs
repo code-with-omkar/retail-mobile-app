@@ -45,6 +45,9 @@ public sealed class Coupon
 	/// <summary>How many times one customer may use it. Null means no limit.</summary>
 	public int? PerCustomerLimit { get; set; }
 
+	/// <summary>A personal coupon (a referral bonus): only this customer can use it, and it is not listed in the portal's coupons or shown to others.</summary>
+	public Guid? OwnerUserId { get; set; }
+
 	/// <summary>Only for a customer who has not placed an order before.</summary>
 	public bool FirstOrderOnly { get; set; }
 

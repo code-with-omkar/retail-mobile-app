@@ -552,7 +552,7 @@ Set-up: steps in `docs/PUSH_NOTIFICATIONS.md` done; both apps installed.
 
 ## Welcome screen (1 December)
 
-Set-up: administrator in the portal; the customer app. A festival shows only on its days (or with `Festivals:PreviewDate`). Build the app with `--dart-define=WELCOME_EVERY_TIME=true` to repeat a check.
+Set-up: administrator in the portal; the customer app. A festival shows only on its days (or with `Festivals:PreviewDate`). The welcome screen shows at every fresh start of the app (build with `--dart-define=WELCOME_EVERY_TIME=false` to check the once-a-day rule).
 
 | ID | Steps | Expected | Pass | Note |
 | --- | --- | --- | --- | --- |
@@ -673,3 +673,14 @@ Needs the `AddStoreOwnedCatalogue` database update. The menu now has **Catalogue
 | CT10 | Catalogue → a product with more than one size (e.g. Daily Rice). | One line with a size dropdown; changing size shows that size's price and stock; Save keeps it. | ☐ | |
 | CT11 | Stores → maximise a store card. | Card opens in the middle with **← Back to list**, which returns to the list. | ☐ | |
 | NA1 | Portal signed out; place an order; then sign in to the portal. | The new order banner (and chime, after a click) announces the waiting order. | ☐ | |
+| RF1 | Portal → Marketing → Referral: switch on, friend ₹50, referrer ₹75, minimum ₹199, 30 days; Save. | "Saved"; Profile → Refer a friend in the app now shows "Give ₹50, get ₹75". | ☐ | |
+| RF2 | Second customer: Profile → Refer a friend → enter the first customer's code. | A coupon code appears; the first customer's list is unchanged until that order is delivered. | ☐ | |
+| RF3 | Second customer places and gets an order delivered with the coupon. | First customer now has a ₹75 coupon in Refer a friend; another customer typing it in the cart is told it is not valid. | ☐ | |
+| OF1 | Home with two offers, only one with "show countdown". | The sale-end bar is under that offer only. | ☐ | |
+| OF2 | An offer with products on Home. | Its picture runs edge to edge; only the part under it is coloured. The popup of an offer has the same shape as its picture. | ☐ | |
+| CA1 | Categories tab: tap each category. | A row of big coloured boxes; the top of the screen takes the colour of the chosen one. | ☐ | |
+| OR1 | Orders: use the state and time chips (and store chips if more than one). | The list narrows; "Clear filters" brings it back. | ☐ | |
+| AD1 | Portal → Ads: new ad, pick Screen = Cart and Position = Bottom; Save. | The ad shows at the end of the cart in the app, not at the top. Switch it off: it disappears. | ☐ | |
+| AD2 | Make ads for Home Top, Home Middle, Home Bottom, Profile Top. | Each shows at its own place. | ☐ | |
+| PI1 | Add a product with no picture whose name matches a product that has one. | The app shows the same picture. A product in a category with a picture shows the category's. | ☐ | |
+| PI2 | Upload the product's own picture. | The own picture replaces the borrowed one. | ☐ | |

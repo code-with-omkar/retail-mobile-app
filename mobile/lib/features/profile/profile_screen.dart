@@ -7,7 +7,8 @@ import '../../data/providers.dart';
 import '../../core/l10n.dart';
 import '../../core/language_toggle.dart';
 import '../../core/legal.dart';
-import '../ads/ad_banner.dart' show urlOpenerProvider;
+import '../ads/ad_banner.dart';
+import '../../data/repositories/ads_repository.dart' show AdPlace;
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -42,6 +43,7 @@ class ProfileScreen extends ConsumerWidget {
             style: QC.display(32, color: context.pal.onGround),
           ),
           const SizedBox(height: 16),
+          const AdBanner(AdPlace.profileTop, padding: EdgeInsets.only(bottom: 16)),
           Surface(
             bordered: true,
             child: Row(
@@ -207,6 +209,13 @@ class ProfileScreen extends ConsumerWidget {
                     null,
                     () => context.push('/favourites'),
                   ),
+                if (user != null)
+                  _Tile(
+                    LucideIcons.gift,
+                    context.tr('Refer a friend'),
+                    context.tr('Give a bonus, get a bonus'),
+                    () => context.push('/refer'),
+                  ),
                 _Tile(
                   LucideIcons.receiptText,
                   context.tr('My orders'),
@@ -347,6 +356,7 @@ class ProfileScreen extends ConsumerWidget {
                   height: 60,
                   onPressed: () => ref.read(authProvider.notifier).signOut(),
                 ),
+          const AdBanner(AdPlace.profileBottom, padding: EdgeInsets.only(top: 16)),
         ],
       ),
     );

@@ -264,7 +264,7 @@ void main() {
       await tester.tap(find.text('Saved items'));
       await tester.pumpAndSettle();
 
-      expect(tester.widgetList<ProductCard>(find.byType(ProductCard)).map((card) => card.product.id), ['onion', 'tomato']);
+      expect(tester.widgetList<ProductCard>(find.descendant(of: find.byType(SliverGrid), matching: find.byType(ProductCard))).map((card) => card.product.id), ['onion', 'tomato']);
     });
 
     testWidgets('says so when nothing is saved', (tester) async {
@@ -283,7 +283,7 @@ void main() {
       GoRouter.of(tester.element(find.byType(Scaffold).first)).push('/favourites');
       await tester.pumpAndSettle();
 
-      expect(tester.widgetList<ProductCard>(find.byType(ProductCard)).map((card) => card.product.id), ['tomato']);
+      expect(tester.widgetList<ProductCard>(find.descendant(of: find.byType(SliverGrid), matching: find.byType(ProductCard))).map((card) => card.product.id), ['tomato']);
       expect(find.text('Nothing saved yet'), findsNothing);
     });
 

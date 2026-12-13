@@ -376,6 +376,17 @@ describe('CampaignsComponent', () => {
     expect(api.put).toHaveBeenLastCalledWith('/admin/campaigns/c1/schedule', { startsAt: null, endsAt: new Date('2026-12-30T22:00').toISOString() });
   });
 
+  it('an offer colour the administrator picks is saved with the card, with or without an animation', () => {
+    const api = apiWith({ get: baseGet(), put: { '/admin/campaigns/c1/card': {} } });
+    const { c } = open(Role.Admin, api);
+
+    c.startEdit(campaign() as never);
+    c.editCardColor = '#B71C1C';
+    c.saveCard();
+
+    expect(api.put).toHaveBeenCalledWith('/admin/campaigns/c1/card', expect.objectContaining({ cardAnimationUrl: '', cardAnimationColor: '#B71C1C' }));
+  });
+
   it('a schedule with no start is not sent', () => {
     const api = apiWith({ get: baseGet(), put: {} });
     const { c } = open(Role.Admin, api);

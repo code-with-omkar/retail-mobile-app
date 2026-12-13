@@ -19,6 +19,7 @@ export const MENU: NavItem[] = [
   { group: 'Marketing', label: 'Offers', icon: 'tag', route: '/campaigns', requiredRoles: EVERYONE },
   { group: 'Marketing', label: 'Ads', icon: 'image', route: '/ads', requiredRoles: ADMINS },
   { group: 'Marketing', label: 'Coupons', icon: 'ticket', route: '/coupons', requiredRoles: ADMINS },
+  { group: 'Marketing', label: 'Referral', icon: 'gift', route: '/referral', requiredRoles: ADMINS },
   { group: 'Marketing', label: 'Festivals', icon: 'sparkle', route: '/festivals', requiredRoles: ADMINS },
   { group: 'Insights', label: 'Reports', icon: 'chart', route: '/reports', requiredRoles: EVERYONE },
   { group: 'Insights', label: 'Behaviour', icon: 'pulse', route: '/behaviour', requiredRoles: EVERYONE },

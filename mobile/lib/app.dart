@@ -18,6 +18,7 @@ import 'features/address/address_list_screen.dart';
 import 'features/address/delivery_actions.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/favourites/favourites_screen.dart';
+import 'features/referral/referral_screen.dart';
 import 'features/auth/auth_screens.dart';
 import 'features/auth/auth_widgets.dart';
 import 'features/auth/otp_screens.dart';
@@ -108,6 +109,7 @@ GoRouter createRouter({AuthState Function()? auth, Listenable? refresh, bool req
         GoRoute(path: '/address', redirect: (_, _) => '/addresses'),
         GoRoute(path: '/addresses', builder: (_, _) => const AddressListScreen()),
         GoRoute(path: '/favourites', builder: (_, _) => const FavouritesScreen()),
+        GoRoute(path: '/refer', builder: (_, _) => const ReferralScreen()),
         GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen()),
         GoRoute(path: '/offer/:id', builder: (_, s) => OfferScreen(s.pathParameters['id']!)),
         GoRoute(path: '/offer/:id/products', builder: (_, s) => OfferProductsScreen(s.pathParameters['id']!)),

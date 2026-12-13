@@ -13,6 +13,9 @@ public interface ICommerceStore
     /// <summary>Stock rows of one store for the given variants, in a single query.</summary>
     Task<IReadOnlyList<StoreVariantInventory>> GetStoreVariantInventoryAsync(Guid storeId, IReadOnlyCollection<Guid> variantIds, CancellationToken cancellationToken = default);
     /// <summary>Every variant (active or not) of the given products, in a single query, ordered by sort order.</summary>
+    /// <summary>The pictures that can stand in for these products' missing ones (see ProductImages).</summary>
+    Task<QuickCommerce.Application.Services.ImageLibrary> GetImageLibraryAsync(IReadOnlyCollection<Product> products, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<ProductVariant>> GetVariantsAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default);
     Task<ProductVariant?> GetVariantAsync(Guid variantId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ProductTranslation>> GetProductTranslationsAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default);

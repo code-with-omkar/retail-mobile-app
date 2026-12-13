@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import '../data/api/api_exception.dart';
 import '../data/models.dart';
 import '../features/cart/cart_controller.dart';
+import '../features/favourites/save_heart.dart';
 import '../features/offers/festival_card.dart';
 import '../features/offers/offers_controller.dart';
 import 'l10n.dart';
@@ -562,7 +563,7 @@ class ProductCard extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              height: 96,
+              height: 104,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(14),
                 child: Stack(
@@ -596,11 +597,16 @@ class ProductCard extends ConsumerWidget {
                       ),
                     if (product.discountPct > 0)
                       Positioned(
-                        top: 0,
-                        left: rank == null ? 0 : null,
-                        right: rank == null ? null : 0,
+                        top: rank == null ? 0 : 28,
+                        left: 0,
                         child: DiscountRibbon(product.discountPct),
                       ),
+                    // The heart sits on the top right corner (the add button is on the bottom right).
+                    Positioned(
+                      top: -6,
+                      right: -6,
+                      child: SaveHeart(product.id, name: productName(context, product)),
+                    ),
                     if (festive != null)
                       Positioned(
                         bottom: 4,

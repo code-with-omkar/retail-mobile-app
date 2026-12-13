@@ -101,6 +101,7 @@ public static class CampaignReasons
 }
 
 /// <param name="CardAnimationUrl">An animation, picture or video for the card; null leaves it as it is, empty removes it.</param>
+/// <param name="CardAnimationColor">The colour of the offer (#RRGGBB): behind the animation, at the top of Home and in the product block. Can be sent alone; empty removes it.</param>
 public sealed record CampaignCardRequest(string? CardDesign, string? ImageUrl, string? Ribbon = null, string? Animation = null, string? CardAnimationUrl = null, string? CardAnimationColor = null, string? PictureShape = null, bool? ShowCountdown = null);
 
 /// <summary>The new times of an offer; one left out stays as it is. A start can change only before the offer is sent.</summary>

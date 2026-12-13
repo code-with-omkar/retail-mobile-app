@@ -25,7 +25,6 @@ class Ribbon extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(10, 3, 10, 5),
             decoration: const BoxDecoration(
               color: Color(0xFFC42F1D),
-              border: Border(left: BorderSide(color: Pal.yellow, width: 2), right: BorderSide(color: Pal.yellow, width: 2), bottom: BorderSide(color: Pal.yellow, width: 2)),
               borderRadius: BorderRadius.vertical(bottom: Radius.circular(8)),
             ),
             child: Text(words.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .6)),

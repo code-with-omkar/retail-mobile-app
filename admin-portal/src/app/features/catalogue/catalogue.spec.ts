@@ -41,13 +41,18 @@ describe('CatalogueComponent', () => {
     const { api, c, root, fixture } = open(Role.StoreStaff, StaffCategory.StoreManager);
 
     expect(c.storeId()).toBe('s1');
-    // It opens on the categories; the pencil is only on the store's own.
-    expect(root.querySelectorAll('.tile').length).toBe(2);
+    // It opens on all products with every category in play; the category cards are one press away.
+    expect(c.inList()).toBe(true);
+    expect(c.categoryId()).toBe('');
+    expect(button(root, 'All categories').length).toBe(1);
     expect(root.querySelectorAll('.pen').length).toBe(0);
+    c.home();
+    fixture.detectChanges();
+    expect(root.querySelectorAll('.tile').length).toBe(2);
     c.openCategory('c1');
     fixture.detectChanges();
     expect(root.textContent).toContain('Paneer');
-    expect(button(root, '← Back to categories').length).toBe(1);
+    expect(button(root, 'Manage categories').length).toBe(1);
     expect(button(root, '＋ Product').length).toBe(1);
     // Edit only on the store's own product, and the pencil only on the store's own category.
     expect(button(root, 'Edit').length).toBe(1);

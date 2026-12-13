@@ -340,10 +340,11 @@ public sealed class CampaignAdminService(
             updated = await store.SetShowCountdownAsync(id, countdown, cancellationToken) ?? updated;
         }
 
-        if (request.CardAnimationUrl is not null)
+        // A colour can be chosen on its own (the card, the top of Home and the product block take it); an animation goes with the colour sent.
+        if (request.CardAnimationUrl is not null || request.CardAnimationColor is not null)
         {
-            var file = string.IsNullOrWhiteSpace(request.CardAnimationUrl) ? null : request.CardAnimationUrl.Trim();
-            var color = file is null || string.IsNullOrWhiteSpace(request.CardAnimationColor) ? null : request.CardAnimationColor.Trim().ToUpperInvariant();
+            var file = request.CardAnimationUrl is null ? updated.CardAnimationUrl : string.IsNullOrWhiteSpace(request.CardAnimationUrl) ? null : request.CardAnimationUrl.Trim();
+            var color = string.IsNullOrWhiteSpace(request.CardAnimationColor) ? null : request.CardAnimationColor.Trim().ToUpperInvariant();
             updated = await store.SetCardAnimationAsync(id, file, color, cancellationToken) ?? updated;
         }
 

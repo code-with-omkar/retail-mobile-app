@@ -44,7 +44,7 @@ const same = (a: Edit, b: Edit) => a.carried === b.carried && a.available === b.
             <button class="act" type="button" [disabled]="loading() || busyId() === r.variantId" (click)="save(r)">Save</button>
           </div>
         </div>
-        <p *ngIf="!loading() && !error() && rows().length === 0">{{ query.trim() || onlyCarried ? 'Nothing matches.' : 'No products yet.' }}</p>
+        <p *ngIf="!loading() && !error() && rows().length === 0">{{ onlyLow && !query.trim() ? 'Nothing is running low.' : query.trim() || onlyCarried || onlyLow ? 'Nothing matches.' : 'No products yet.' }}</p>
         <app-pagination [page]="page()" [pageSize]="pageSize()" [total]="total()" (pageChange)="goTo($event)" (pageSizeChange)="pageSize.set($event)"></app-pagination>
       </app-filter-layout>
     </section>
@@ -101,31 +101,36 @@ export class StockComponent implements OnInit, OnDestroy {
   storeId = '';
   query = '';
   onlyCarried = false;
+  /** Only what the store carries and has at or below its reorder level. */
+  onlyLow = false;
 
   /** A store list to pick from: always for administrators, and for a manager who has more than one store. */
   readonly filters = filterState('stock');
   readonly panel = cached<{ groups: FilterGroup[]; selected: Selection }>(
-    () => [this.stores(), this.storeId, this.onlyCarried, this.canChooseStore(), this.counts()],
+    () => [this.stores(), this.storeId, this.onlyCarried, this.onlyLow, this.canChooseStore(), this.counts()],
     () => {
-      const sells: FilterGroup = { key: 'sells', label: 'Show', options: [{ value: 'carried', label: 'Only what we sell', count: this.counts() }] };
+      const sells: FilterGroup = { key: 'sells', label: 'Show', options: [{ value: 'carried', label: 'Only what we sell', count: this.counts() }, { value: 'low', label: 'Low in stock' }] };
       return {
         groups: this.canChooseStore() ? [{ key: 'store', label: 'Store', single: true, required: true, options: this.stores().map(s => ({ value: s.id, label: s.name })) }, sells] : [sells],
-        selected: { store: this.storeId ? [this.storeId] : [], sells: this.onlyCarried ? ['carried'] : [] },
+        selected: { store: this.storeId ? [this.storeId] : [], sells: [...(this.onlyCarried ? ['carried'] : []), ...(this.onlyLow ? ['low'] : [])] },
       };
     },
   );
   onFilters(next: Selection) {
     const store = next['store']?.[0] ?? '';
-    const carried = !!next['sells']?.length;
-    const changed = store !== this.storeId || carried !== this.onlyCarried;
+    const carried = !!next['sells']?.includes('carried');
+    const low = !!next['sells']?.includes('low');
+    const changed = store !== this.storeId || carried !== this.onlyCarried || low !== this.onlyLow;
     this.storeId = store;
     this.onlyCarried = carried;
+    this.onlyLow = low;
     this.filters.set(next);
     if (changed) this.goTo(1);
   }
   clearFilters() {
     this.query = '';
     this.onlyCarried = false;
+    this.onlyLow = false;
     this.filters.set({ store: this.storeId ? [this.storeId] : [] });
     this.goTo(1);
   }
@@ -156,7 +161,8 @@ export class StockComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
-    this.onlyCarried = !!this.filters.of('sells').length;
+    this.onlyCarried = this.filters.of('sells').includes('carried');
+    this.onlyLow = this.filters.of('sells').includes('low');
     this.api.get<Store[]>('/stores').subscribe({
       next: r => { this.stores.set(storeChoices(r.data)); const kept = this.filters.of('store')[0]; if (kept && this.stores().some(s => s.id === kept)) this.storeId = kept; if (!this.storeId) this.storeId = this.stores()[0]?.id ?? ''; this.load(); },
       error: () => this.load(),
@@ -171,7 +177,7 @@ export class StockComponent implements OnInit, OnDestroy {
     this.keepEdits();
     this.loading.set(true); this.error.set(null);
     const request = ++this.asked, store = this.storeId;
-    this.api.get<StockPage>('/stock/paged', { params: { storeId: store || null, search: this.query.trim() || null, carriedOnly: this.onlyCarried, page: this.page(), pageSize: this.pageSize() } }).subscribe({
+    this.api.get<StockPage>('/stock/paged', { params: { storeId: store || null, search: this.query.trim() || null, carriedOnly: this.onlyCarried, lowOnly: this.onlyLow, page: this.page(), pageSize: this.pageSize() } }).subscribe({
       next: r => {
         if (request !== this.asked) return; // an older answer arriving late
         this.keepEdits(); // typed while this page was on its way

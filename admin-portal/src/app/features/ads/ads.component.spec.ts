@@ -5,7 +5,7 @@ import { ApiService } from '../../core/services/api.service';
 import { ConfigService } from '../../core/services/config.service';
 
 const ad = (over: Record<string, unknown> = {}) => ({
-  id: 'a1', placement: 'home', title: 'Diwali sale', imageUrl: '/media/offers/a.png', targetType: 'Url', target: 'https://example.com/sale', storeId: null,
+  id: 'a1', placement: 'home_top', title: 'Diwali sale', imageUrl: '/media/offers/a.png', targetType: 'Url', target: 'https://example.com/sale', storeId: null,
   startsAt: '2026-11-01T00:00:00Z', endsAt: null, isActive: true, sortOrder: 0, views: 200, taps: 14, status: 'Live', ...over,
 });
 
@@ -34,16 +34,18 @@ function open(opts: { list?: unknown; post?: Call; put?: Call; del?: Call } = {}
 const text = (f: { nativeElement: unknown }) => (f.nativeElement as HTMLElement).textContent ?? '';
 
 describe('AdsComponent', () => {
-  it('has the seven places the API accepts, each with a label and where it sits', () => {
-    expect(AD_PLACEMENTS.map(p => p.key)).toEqual(['home', 'home_middle', 'categories', 'search', 'cart', 'order', 'product']);
+  it('has every screen in every position, each with a label and where it sits', () => {
+    expect(AD_PLACEMENTS.length).toBe(27);
+    expect(AD_PLACEMENTS.map(p => p.key)).toContain('home_middle');
+    expect(AD_PLACEMENTS.map(p => p.key)).toContain('profile_bottom');
     for (const p of AD_PLACEMENTS) { expect(p.label.length).toBeGreaterThan(3); expect(p.hint.length).toBeGreaterThan(5); }
-    expect(placementLabel('cart')).toBe('Cart');
+    expect(placementLabel('cart_bottom')).toBe('Cart · Bottom');
     expect(placementLabel('x')).toBe('x');
   });
 
   it('lists the ads with where they show, what they open, the store, views, taps and the share of views that were tapped', () => {
     const { f } = open();
-    expect(text(f)).toContain('Home: top banner');
+    expect(text(f)).toContain('Home · Top');
     expect(text(f)).toContain('https://example.com/sale');
     expect(text(f)).toContain('All stores');
     expect(text(f)).toContain('200');
@@ -73,7 +75,7 @@ describe('AdsComponent', () => {
   it('creating sends the place, picture, title, target, store, dates and order, then clears the form and reads the list again', () => {
     const { c, api } = open();
     c.imageUrl.set('/media/offers/new.png');
-    c.placement = 'cart';
+    c.placement = 'cart_middle';
     c.title = ' Free delivery ';
     c.targetType = 'Category';
     c.target = 'c1';
@@ -85,11 +87,11 @@ describe('AdsComponent', () => {
 
     const [url, body] = api.post.mock.calls[0];
     expect(url).toBe('/admin/ads');
-    expect(body).toMatchObject({ placement: 'cart', imageUrl: '/media/offers/new.png', title: 'Free delivery', targetType: 'Category', target: 'c1', storeId: 's1', sortOrder: 2, isActive: true, endsAt: null });
+    expect(body).toMatchObject({ placement: 'cart_middle', imageUrl: '/media/offers/new.png', title: 'Free delivery', targetType: 'Category', target: 'c1', storeId: 's1', sortOrder: 2, isActive: true, endsAt: null });
     expect(body.startsAt).toMatch(/^2026-11-20T/);
     expect(c.notice()).toBe('Ad created.');
     expect(c.imageUrl()).toBeNull();
-    expect(c.placement).toBe('home');
+    expect(c.placement).toBe('home_top');
     expect(api.get.mock.calls.filter(call => call[0] === '/admin/ads').length).toBe(2);
   });
 
@@ -117,15 +119,15 @@ describe('AdsComponent', () => {
 
   it('editing fills the form with the ad, saving sends a change to its own address', () => {
     const { c, api } = open();
-    c.edit(ad({ placement: 'product', title: 'Rice', targetType: 'None', target: null, storeId: 's1', sortOrder: 4 }) as never);
-    expect(c.placement).toBe('product');
+    c.edit(ad({ placement: 'product_bottom', title: 'Rice', targetType: 'None', target: null, storeId: 's1', sortOrder: 4 }) as never);
+    expect(c.placement).toBe('product_bottom');
     expect(c.storeId).toBe('s1');
     expect(c.imageUrl()).toBe('/media/offers/a.png');
 
     c.title = 'Rice deal';
     c.save();
     expect(api.put.mock.calls[0][0]).toBe('/admin/ads/a1');
-    expect(api.put.mock.calls[0][1]).toMatchObject({ placement: 'product', title: 'Rice deal', sortOrder: 4, storeId: 's1' });
+    expect(api.put.mock.calls[0][1]).toMatchObject({ placement: 'product_bottom', title: 'Rice deal', sortOrder: 4, storeId: 's1' });
     expect(c.notice()).toBe('Ad saved.');
   });
 
@@ -133,7 +135,7 @@ describe('AdsComponent', () => {
     const { c, api } = open();
     c.toggle(ad() as never);
     expect(api.put.mock.calls[0][0]).toBe('/admin/ads/a1');
-    expect(api.put.mock.calls[0][1]).toMatchObject({ isActive: false, placement: 'home', targetType: 'Url', target: 'https://example.com/sale' });
+    expect(api.put.mock.calls[0][1]).toMatchObject({ isActive: false, placement: 'home_top', targetType: 'Url', target: 'https://example.com/sale' });
     expect(c.notice()).toBe('Ad switched off.');
 
     c.remove(ad() as never);

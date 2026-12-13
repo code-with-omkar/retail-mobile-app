@@ -1,5 +1,7 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
+import '../ads/ad_banner.dart';
+import '../../data/repositories/ads_repository.dart' show AdPlace;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -118,6 +120,7 @@ class OrdersScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+            const AdBanner(AdPlace.ordersTop, padding: EdgeInsets.fromLTRB(QC.gutter, 0, QC.gutter, 10)),
             Expanded(
               child: guest
                   ? EmptyState(
@@ -162,28 +165,152 @@ class OrdersScreen extends ConsumerWidget {
                               actionLabel: context.tr('Start shopping'),
                               onAction: () => context.go('/'),
                             )
-                          : RefreshIndicator(
-                              onRefresh: () =>
-                                  ref.read(ordersProvider.notifier).refresh(),
-                              child: ListView.separated(
-                                physics: const AlwaysScrollableScrollPhysics(),
-                                padding: const EdgeInsets.fromLTRB(
-                                  QC.gutter,
-                                  0,
-                                  QC.gutter,
-                                  24,
-                                ),
-                                itemCount: list.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(height: 12),
-                                itemBuilder: (_, i) => _OrderCard(list[i]),
-                              ),
-                            ),
+                          : _FilteredOrders(list, onRefresh: () => ref.read(ordersProvider.notifier).refresh()),
                     ),
             ),
+            const AdBanner(AdPlace.ordersBottom, padding: EdgeInsets.fromLTRB(QC.gutter, 6, QC.gutter, 8)),
           ],
         ),
       ),
+    );
+  }
+}
+
+enum _StatusFilter { all, active, delivered, stopped }
+
+enum _Period { any, month, threeMonths, year }
+
+/// The orders, with filters above them: by state, by how long ago and, for someone who ordered from more than one shop, by shop.
+class _FilteredOrders extends StatefulWidget {
+  const _FilteredOrders(this.orders, {required this.onRefresh});
+  final List<Order> orders;
+  final Future<void> Function() onRefresh;
+
+  @override
+  State<_FilteredOrders> createState() => _FilteredOrdersState();
+}
+
+class _FilteredOrdersState extends State<_FilteredOrders> {
+  _StatusFilter _status = _StatusFilter.all;
+  _Period _period = _Period.any;
+  String? _storeId;
+
+  bool get _filtering => _status != _StatusFilter.all || _period != _Period.any || _storeId != null;
+
+  bool _keeps(Order o) {
+    final stageOk = switch (_status) {
+      _StatusFilter.all => true,
+      _StatusFilter.active => o.stage.isActive,
+      _StatusFilter.delivered => o.stage == OrderStage.delivered,
+      _StatusFilter.stopped => o.stage == OrderStage.cancelled || o.stage == OrderStage.rejected,
+    };
+    final since = switch (_period) {
+      _Period.any => null,
+      _Period.month => DateTime.now().subtract(const Duration(days: 30)),
+      _Period.threeMonths => DateTime.now().subtract(const Duration(days: 91)),
+      _Period.year => DateTime(DateTime.now().year),
+    };
+    return stageOk && (since == null || !o.placedAt.isBefore(since)) && (_storeId == null || o.storeId == _storeId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final stores = <String, String>{for (final o in widget.orders) o.storeId: o.storeName ?? context.tr('Store')};
+    final shown = [for (final o in widget.orders) if (_keeps(o)) o];
+    Widget chip(String label, bool on, VoidCallback onTap) => Semantics(
+      button: true,
+      selected: on,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              decoration: BoxDecoration(color: on ? Pal.yellow : p.card, borderRadius: BorderRadius.circular(QC.rPill), border: Border.all(color: on ? Pal.yellow : p.border)),
+              child: ExcludeSemantics(child: Text(label, style: TextStyle(color: on ? Pal.ink : p.onCard, fontSize: 12, fontWeight: on ? FontWeight.w800 : FontWeight.w600))),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    String periodLabel(_Period v) => context.tr(switch (v) {
+      _Period.any => 'Any time',
+      _Period.month => 'Last 30 days',
+      _Period.threeMonths => 'Last 3 months',
+      _Period.year => 'This year',
+    });
+
+    String statusLabel(_StatusFilter v) => context.tr(switch (v) {
+      _StatusFilter.all => 'All',
+      _StatusFilter.active => 'On the way',
+      _StatusFilter.delivered => 'Delivered',
+      _StatusFilter.stopped => 'Cancelled',
+    });
+
+    Widget row(List<Widget> chips) => SizedBox(
+      height: 46,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: QC.gutter),
+        child: Row(children: [for (final (i, c) in chips.indexed) ...[if (i > 0) const SizedBox(width: 6), c]]),
+      ),
+    );
+
+    return Column(
+      children: [
+        row([for (final v in _StatusFilter.values) chip(statusLabel(v), _status == v, () => setState(() => _status = v))]),
+        row([
+          for (final v in _Period.values) chip(periodLabel(v), _period == v, () => setState(() => _period = v)),
+          if (stores.length > 1) ...[
+            chip(context.tr('All stores'), _storeId == null, () => setState(() => _storeId = null)),
+            for (final e in stores.entries) chip(e.value, _storeId == e.key, () => setState(() => _storeId = e.key)),
+          ],
+        ]),
+        const SizedBox(height: 6),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: widget.onRefresh,
+            child: shown.isEmpty
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(QC.gutter, 40, QC.gutter, 24),
+                    children: [
+                      Icon(LucideIcons.listFilter, size: 40, color: p.mutedOnGround),
+                      const SizedBox(height: 12),
+                      Text(context.tr('No orders match these filters'), textAlign: TextAlign.center, style: QC.display(18, color: p.onGround)),
+                      if (_filtering) ...[
+                        const SizedBox(height: 16),
+                        Center(
+                          child: SizedBox(
+                            width: 220,
+                            child: PillButton(
+                              context.tr('Clear filters'),
+                              onPressed: () => setState(() {
+                                _status = _StatusFilter.all;
+                                _period = _Period.any;
+                                _storeId = null;
+                              }),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  )
+                : ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(QC.gutter, 0, QC.gutter, 24),
+                    itemCount: shown.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (_, i) => _OrderCard(shown[i]),
+                  ),
+          ),
+        ),
+      ],
     );
   }
 }

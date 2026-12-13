@@ -24,11 +24,11 @@ import '../../data/repositories/ads_repository.dart';
 import '../../data/repositories/offers_repository.dart';
 import '../ads/ad_banner.dart';
 import '../cart/featured_coupons.dart';
+import '../offers/auto_rail.dart';
 import '../offers/festival_card.dart';
 import '../offers/offer_products.dart';
 import '../offers/offers_controller.dart';
 import '../offers/offers_widgets.dart';
-import '../orders/orders_controller.dart';
 import '../stores/store_widgets.dart';
 import 'product_pager.dart';
 import '../../core/theme/app_category_gradients.dart';
@@ -218,14 +218,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   List<Widget> _browse(BuildContext context) {
     final popular = ref.watch(popularProductsProvider);
-    final maxOff = (popular.value ?? const <Product>[]).fold<int>(
-      0,
-      (m, x) => x.discountPct > m ? x.discountPct : m,
-    );
     return [
-      const SliverToBoxAdapter(child: AdBanner(AdPlace.home)),
-      const SliverToBoxAdapter(child: HomeSaleCountdown()),
+      const SliverToBoxAdapter(child: AdBanner(AdPlace.homeTop)),
       const SliverToBoxAdapter(child: OffersRail()),
+      // Buy again and the stores each have their own row.
+      const SliverToBoxAdapter(child: BoughtBeforeRail()),
       const SliverToBoxAdapter(child: StoresRail()),
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(QC.gutter, 14, QC.gutter, 8),
@@ -238,7 +235,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
       SliverToBoxAdapter(
         child: SizedBox(
-          height: 182,
+          height: 190,
           child: popular.when(
             loading: () => ListView.separated(
               scrollDirection: Axis.horizontal,
@@ -247,7 +244,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               itemCount: 3,
               separatorBuilder: (_, _) => const SizedBox(width: 12),
               itemBuilder: (_, _) =>
-                  const SkeletonBox(width: 140, height: 182, radius: QC.rCard),
+                  const SkeletonBox(width: 140, height: 190, radius: QC.rCard),
             ),
             error: (e, _) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: QC.gutter),
@@ -286,7 +283,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           padding: EdgeInsets.fromLTRB(QC.gutter, 18, QC.gutter, 0),
         ),
       ),
-      const SliverToBoxAdapter(child: BoughtBeforeRail()),
+      SliverToBoxAdapter(child: _TodaysDeals(products: ref.watch(todaysDealsProvider).value ?? const <Product>[], onSeeAll: () => _setMode(_Mode.deals))),
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(QC.gutter, 14, QC.gutter, 8),
         sliver: SliverToBoxAdapter(
@@ -304,12 +301,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(QC.gutter, 14, QC.gutter, 0),
         sliver: SliverToBoxAdapter(
-          child: _HeroRow(
-            maxOff: maxOff,
-            onOffers: () => _setMode(maxOff > 0 ? _Mode.deals : _Mode.all),
-          ),
+          child: _AllItemsTile(onTap: () => _setMode(_Mode.all)),
         ),
       ),
+      const SliverToBoxAdapter(child: AdBanner(AdPlace.homeBottom, padding: EdgeInsets.fromLTRB(QC.gutter, 14, QC.gutter, 0))),
       const SliverToBoxAdapter(child: SizedBox(height: 24)),
     ];
   }
@@ -328,7 +323,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ? context.tr('All items')
               : context.tr('{n} results', {'n': '${pager?.totalCount ?? 0}'}));
     return [
-      const SliverToBoxAdapter(child: AdBanner(AdPlace.search)),
+      const SliverToBoxAdapter(child: AdBanner(AdPlace.searchTop)),
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(QC.gutter, 24, QC.gutter, 12),
         sliver: SliverToBoxAdapter(
@@ -349,11 +344,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               crossAxisCount: 3,
               mainAxisSpacing: 12,
               crossAxisSpacing: 8,
-              mainAxisExtent: 178,
+              mainAxisExtent: 186,
             ),
             itemCount: 4,
             itemBuilder: (_, _) =>
-                const SkeletonBox(height: 178, radius: QC.rCard),
+                const SkeletonBox(height: 186, radius: QC.rCard),
           ),
         )
       else if (pager.error != null && pager.items.isEmpty)
@@ -378,7 +373,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               crossAxisCount: 3,
               mainAxisSpacing: 12,
               crossAxisSpacing: 8,
-              mainAxisExtent: 178,
+              mainAxisExtent: 186,
             ),
             itemCount: items.length,
             itemBuilder: (_, i) => ProductCard(items[i]),
@@ -405,6 +400,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
       ],
+      const SliverToBoxAdapter(child: AdBanner(AdPlace.searchBottom, padding: EdgeInsets.fromLTRB(QC.gutter, 0, QC.gutter, 24))),
     ];
   }
 
@@ -784,57 +780,60 @@ class _Header extends ConsumerWidget {
   }
 }
 
-class _HeroRow extends ConsumerWidget {
-  const _HeroRow({required this.maxOff, required this.onOffers});
-  final int maxOff;
-  final VoidCallback onOffers;
+/// The deals running today, a few at a time in a row that moves on by itself (and can be swiped). Hidden when nothing is on offer.
+class _TodaysDeals extends StatelessWidget {
+  const _TodaysDeals({required this.products, required this.onSeeAll});
+  final List<Product> products;
+  final VoidCallback onSeeAll;
+
+  static const _width = 140.0;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final p = context.pal;
-    final last = ref.watch(ordersProvider).value?.firstOrNull;
-    return SizedBox(
-      height: 56,
-      child: Row(
-        children: [
-          Expanded(
-            child: maxOff > 0
-                ? _Tile(
-                    color: Pal.yellow,
-                    onTap: onOffers,
-                    title: context.tr('Today’s deals'),
-                    subtitle: context.tr('Up to {n}% off', {'n': '$maxOff'}),
-                    fg: Pal.ink,
-                  )
-                : _Tile(
-                    color: Pal.yellow,
-                    onTap: onOffers,
-                    title: context.tr('All items'),
-                    subtitle: context.tr('Browse the full catalogue'),
-                    fg: Pal.ink,
-                  ),
+  Widget build(BuildContext context) {
+    final deals = [for (final p in products) if (p.discountPct > 0) p].take(10).toList();
+    if (deals.isEmpty) return const SizedBox.shrink();
+    final maxOff = deals.fold<int>(0, (m, x) => x.discountPct > m ? x.discountPct : m);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(QC.gutter, 14, QC.gutter, 8),
+          child: SectionHeader(
+            context.tr('Today’s deals'),
+            subtitle: context.tr('Up to {n}% off', {'n': '$maxOff'}),
+            action: context.tr('See all'),
+            onAction: onSeeAll,
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: _Tile(
-              color: p.soft,
-              fg: p.onSoft,
-              onTap: () => last == null
-                  ? context.go('/categories')
-                  : context.push('/order/${last.id}'),
-              title: context.tr('Buy again'),
-              subtitle: last == null
-                  ? context.tr('Your past orders')
-                  : context.tr('{n} items · ₹{amt}', {
-                      'n': '${last.itemCount}',
-                      'amt': amount(last.total),
-                    }),
-            ),
+        ),
+        SizedBox(
+          height: 190,
+          child: AutoRail(
+            padding: QC.gutter,
+            widths: [for (final _ in deals) _width],
+            itemBuilder: (_, i) => SizedBox(width: _width, child: ProductCard(deals[i])),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
+}
+
+/// A way into the whole catalogue.
+class _AllItemsTile extends StatelessWidget {
+  const _AllItemsTile({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 56,
+    child: _Tile(
+      color: Pal.yellow,
+      onTap: onTap,
+      title: context.tr('All items'),
+      subtitle: context.tr('Browse the full catalogue'),
+      fg: Pal.ink,
+    ),
+  );
 }
 
 class _Tile extends StatelessWidget {

@@ -2,15 +2,18 @@ import '../api/api_client.dart';
 import '../dto/catalog_dto.dart';
 import 'festival_repository.dart';
 
-/// Where the app can show an ad. The keys are the same on the server and in the portal.
+/// Where the app can show an ad: a screen and a position on it, joined as "screen_position". The keys are the same on the server and in the
+/// portal, where the administrator picks them (and switches an ad on or off).
 class AdPlace {
-  static const home = 'home';
-  static const homeMiddle = 'home_middle';
-  static const categories = 'categories';
-  static const search = 'search';
-  static const cart = 'cart';
-  static const order = 'order';
-  static const product = 'product';
+  static const homeTop = 'home_top', homeMiddle = 'home_middle', homeBottom = 'home_bottom';
+  static const categoriesTop = 'categories_top', categoriesBottom = 'categories_bottom';
+  static const searchTop = 'search_top', searchBottom = 'search_bottom';
+  static const cartTop = 'cart_top', cartMiddle = 'cart_middle', cartBottom = 'cart_bottom';
+  static const orderTop = 'order_top';
+  static const productTop = 'product_top', productBottom = 'product_bottom';
+  static const ordersTop = 'orders_top', ordersBottom = 'orders_bottom';
+  static const savedTop = 'saved_top', savedBottom = 'saved_bottom';
+  static const profileTop = 'profile_top', profileBottom = 'profile_bottom';
 }
 
 /// What a tap on an ad opens.

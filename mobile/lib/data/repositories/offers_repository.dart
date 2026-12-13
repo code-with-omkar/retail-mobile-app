@@ -1,3 +1,5 @@
+import 'package:flutter/painting.dart' show Color;
+
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import '../dto/catalog_dto.dart';
@@ -28,6 +30,7 @@ class Offer {
     this.cardDesign, this.ribbon, this.animation, this.festival,
     this.showOnWelcome = false, this.source, this.imageBase, this.welcomeAnimation, this.cardAnimation,
     this.pictureShape,
+    this.cardColor,
   });
 
   final String id, title;
@@ -69,6 +72,9 @@ class Offer {
 
   /// An animation, picture or video for the offer card and the offer page.
   final FestivalAnimationFile? cardAnimation;
+
+  /// The colour the administrator chose for the offer; null leaves the usual colours.
+  final Color? cardColor;
 
   /// The ready size its picture or animation was made to (wide, banner, square, tall); null keeps the usual card.
   final String? pictureShape;
@@ -122,6 +128,7 @@ Offer offerFromJson(Map<String, dynamic> j, {String? imageBase}) {
     showOnWelcome: j['showOnWelcome'] == true,
     welcomeAnimation: FestivalAnimationFile.read(j, 'welcome', imageBase: imageBase),
     cardAnimation: FestivalAnimationFile.read(j, 'card', imageBase: imageBase),
+    cardColor: hexColor(j['cardAnimationColor'] as String?),
     source: j,
     imageBase: imageBase,
     running: j['running'] != false,

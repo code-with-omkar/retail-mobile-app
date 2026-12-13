@@ -307,7 +307,10 @@ public sealed class EfCatalogAdminStore(QuickCommerceDbContext db) : ICatalogAdm
         var matchingCount = await matching.CountAsync(cancellationToken);
         var carriedCount = await carried.CountAsync(cancellationToken);
 
-        var chosen = query.CarriedOnly ? carried : matching;
+        // Low: the store carries it and has no more than its reorder level left.
+        var low = carried.Where(row => db.StoreVariantInventory.Any(stock => stock.StoreId == storeId && stock.VariantId == row.variant.Id && stock.AvailableQuantity <= stock.ReorderThreshold));
+        var lowCount = query.LowOnly && !query.ByProduct ? await low.CountAsync(cancellationToken) : 0;
+        var chosen = query.LowOnly ? low : query.CarriedOnly ? carried : matching;
         if (query.ByProduct)
         {
             // The page is of products, so count and cut products, then read every size of those on the page.
@@ -315,7 +318,13 @@ public sealed class EfCatalogAdminStore(QuickCommerceDbContext db) : ICatalogAdm
             var sold = sized.Where(product => db.ProductVariants.Any(variant => variant.ProductId == product.Id && variant.IsActive && db.StoreVariantInventory.Any(stock => stock.StoreId == storeId && stock.VariantId == variant.Id)));
             matchingCount = await sized.CountAsync(cancellationToken);
             carriedCount = await sold.CountAsync(cancellationToken);
-            var onPage = await (query.CarriedOnly ? sold : sized)
+            var lowProducts = sold.Where(product => db.ProductVariants.Any(variant => variant.ProductId == product.Id && variant.IsActive && db.StoreVariantInventory.Any(stock => stock.StoreId == storeId && stock.VariantId == variant.Id && stock.AvailableQuantity <= stock.ReorderThreshold)));
+            if (query.LowOnly)
+            {
+                lowCount = await lowProducts.CountAsync(cancellationToken);
+            }
+
+            var onPage = await (query.LowOnly ? lowProducts : query.CarriedOnly ? sold : sized)
                 .OrderBy(product => product.Name).ThenBy(product => product.Id)
                 .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)
                 .Select(product => product.Id)
@@ -336,7 +345,7 @@ public sealed class EfCatalogAdminStore(QuickCommerceDbContext db) : ICatalogAdm
             var stock = stockRows.GetValueOrDefault(row.variant.Id);
             return new StockRowResponse(row.product.Id, row.product.Name, row.variant.Id, row.variant.Label, stock is not null, stock?.AvailableQuantity ?? 0, stock?.ReorderThreshold ?? 5, stock?.PriceOverride, row.variant.Price, row.variant.Mrp, row.product.CategoryId, row.product.ImageUrl, row.product.StoreId);
         }).ToArray();
-        return new StockPage(items, query.CarriedOnly ? carriedCount : matchingCount, query.Page, query.PageSize, matchingCount, carriedCount);
+        return new StockPage(items, query.LowOnly ? lowCount : query.CarriedOnly ? carriedCount : matchingCount, query.Page, query.PageSize, matchingCount, carriedCount);
     }
 
     public async Task<StockRowResponse?> SetStockAsync(Guid storeId, Guid variantId, bool carried, int available, int reorderThreshold, decimal? priceOverride = null, CancellationToken cancellationToken = default)

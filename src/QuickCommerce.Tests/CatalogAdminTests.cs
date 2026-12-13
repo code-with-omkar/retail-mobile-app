@@ -550,6 +550,25 @@ public sealed class CatalogAdminTests
     }
 
     [Fact]
+    public async Task The_stock_list_can_show_only_what_is_running_low()
+    {
+        var rig = Create();
+        rig.SignInStaff(rig.A);
+        var carried = (await rig.Stock.ListAsync(null)).Value!.Where(row => row.Carried).ToArray();
+        var low = carried[0];
+        var fine = carried[1];
+        await rig.Stock.SetAsync(null, low.VariantId, new SetStockRequest(true, 2, 5));
+        await rig.Stock.SetAsync(null, fine.VariantId, new SetStockRequest(true, 50, 5));
+
+        var page = (await rig.Stock.PageAsync(null, new StockQuery(PageSize: 100, LowOnly: true))).Value!;
+
+        Assert.Contains(page.Items, row => row.VariantId == low.VariantId);
+        Assert.DoesNotContain(page.Items, row => row.VariantId == fine.VariantId);
+        Assert.All(page.Items, row => Assert.True(row.Carried && row.Available <= row.ReorderThreshold));
+        Assert.Equal(page.Items.Count, page.TotalCount);
+    }
+
+    [Fact]
     public async Task The_stock_list_has_every_active_size_with_not_carried_ones_at_zero()
     {
         var rig = Create();

@@ -139,6 +139,22 @@ void main() {
     expect(find.textContaining('Tomato', findRichText: true), findsNothing);
   });
 
+  testWidgets('choosing a category colours the top of the Categories tab in the colour of that category', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.byTooltip('Categories'));
+    await tester.pumpAndSettle();
+    Color topColour() {
+      final box = tester.widget<DecoratedBox>(find.descendant(of: find.byKey(const ValueKey('category-header')), matching: find.byType(DecoratedBox)).first);
+      return ((box.decoration as BoxDecoration).gradient as LinearGradient).colors.first;
+    }
+
+    final before = topColour();
+    await tester.tap(find.text('Dairy'));
+    await tester.pumpAndSettle();
+
+    expect(topColour(), isNot(before));
+  });
+
   testWidgets('email login from the profile signs in and greets by name', (tester) async {
     final auth = AuthHarness()..adapter.replyJson(sessionBody());
     await _pump(tester, auth: auth);

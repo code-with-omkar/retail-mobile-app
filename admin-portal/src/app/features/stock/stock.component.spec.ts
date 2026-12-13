@@ -30,7 +30,7 @@ const ok = (data: unknown) => of({ success: true, data });
 /** Answers the list with these rows, and the store list with none. */
 const list = (items: unknown[]) => (url: string) => ok(url === '/stores' ? [] : paged(items));
 /** The paging values of a first visit. */
-const first = { search: null, carriedOnly: false, page: 1, pageSize: 20 };
+const first = { search: null, carriedOnly: false, lowOnly: false, page: 1, pageSize: 20 };
 
 const text = (f: ComponentFixture<unknown>) => (f.nativeElement as HTMLElement).textContent ?? '';
 
@@ -73,12 +73,16 @@ describe('StockComponent', () => {
     vi.advanceTimersByTime(300);
     vi.useRealTimers();
     expect(get.mock.calls.length).toBe(before + 1); // once, after typing pauses
-    expect(asked()).toEqual({ storeId: null, search: 'brea', carriedOnly: false, page: 1, pageSize: 20 });
+    expect(asked()).toEqual({ storeId: null, search: 'brea', carriedOnly: false, lowOnly: false, page: 1, pageSize: 20 });
 
     c.goTo(2);
     c.onFilters({ sells: ['carried'] });
-    expect(asked()).toEqual({ storeId: null, search: 'brea', carriedOnly: true, page: 1, pageSize: 20 });
+    expect(asked()).toEqual({ storeId: null, search: 'brea', carriedOnly: true, lowOnly: false, page: 1, pageSize: 20 });
     expect(c.panel().groups.at(-1)!.options[0].count).toBe(7);
+
+    c.onFilters({ sells: ['low'] });
+    expect(asked()).toEqual({ storeId: null, search: 'brea', carriedOnly: false, lowOnly: true, page: 1, pageSize: 20 });
+    expect(c.panel().groups.at(-1)!.options.map(o => o.label)).toContain('Low in stock');
 
     c.clearFilters();
     expect(asked()).toEqual({ storeId: null, ...first });

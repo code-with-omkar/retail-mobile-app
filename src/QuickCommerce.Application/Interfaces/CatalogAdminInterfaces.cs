@@ -42,8 +42,9 @@ public sealed record SaveVariantRequest(string Sku, string Label, decimal Price,
 public sealed record StockRowResponse(Guid ProductId, string ProductName, Guid VariantId, string VariantLabel, bool Carried, int Available, int ReorderThreshold, decimal? PriceOverride = null, decimal BasePrice = 0, decimal? Mrp = null, Guid CategoryId = default, string? ImageUrl = null, Guid? ProductStoreId = null);
 
 /// <summary>Which part of a store's stock list to read. <paramref name="Search"/> is part of the product name. With <paramref name="ByProduct"/>
-/// a page is that many products, each with all its sizes, and the counts are of products.</summary>
-public sealed record StockQuery(string? Search = null, bool CarriedOnly = false, int Page = 1, int PageSize = 20, Guid? CategoryId = null, bool ByProduct = false)
+/// a page is that many products, each with all its sizes, and the counts are of products. With <paramref name="LowOnly"/> only what the store carries
+/// and has at or below its reorder level (nothing left counts as low).</summary>
+public sealed record StockQuery(string? Search = null, bool CarriedOnly = false, int Page = 1, int PageSize = 20, Guid? CategoryId = null, bool ByProduct = false, bool LowOnly = false)
 {
     public const int MaxPageSize = 100;
     public StockQuery Clamped() => this with { Search = string.IsNullOrWhiteSpace(Search) ? null : Search.Trim(), Page = Math.Clamp(Page, 1, 100_000), PageSize = Math.Clamp(PageSize, 1, MaxPageSize) };

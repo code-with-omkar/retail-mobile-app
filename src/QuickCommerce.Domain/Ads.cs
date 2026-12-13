@@ -1,17 +1,31 @@
 namespace QuickCommerce.Domain;
 
-/// <summary>Where an ad can be shown in the customer app. The keys are the same in the API, the portal and the app.</summary>
+/// <summary>
+/// Where an ad can be shown in the customer app: a screen and a position on it, joined as "screen_position" (home_top, cart_bottom). The keys
+/// are the same in the API, the portal and the app.
+/// </summary>
 public static class AdPlacements
 {
-	public const string Home = "home";
-	public const string HomeMiddle = "home_middle";
-	public const string Categories = "categories";
-	public const string Search = "search";
-	public const string Cart = "cart";
-	public const string Order = "order";
-	public const string Product = "product";
+	public const string Top = "top";
+	public const string Middle = "middle";
+	public const string Bottom = "bottom";
 
-	public static readonly string[] All = [Home, HomeMiddle, Categories, Search, Cart, Order, Product];
+	public static readonly string[] Positions = [Top, Middle, Bottom];
+
+	/// <summary>The screens that carry ads.</summary>
+	public static readonly string[] Screens = ["home", "categories", "search", "cart", "order", "product", "orders", "saved", "profile"];
+
+	public static string Of(string screen, string position) => screen + "_" + position;
+
+	public const string Home = "home_top";
+	public const string HomeMiddle = "home_middle";
+	public const string Categories = "categories_top";
+	public const string Search = "search_top";
+	public const string Cart = "cart_top";
+	public const string Order = "order_top";
+	public const string Product = "product_top";
+
+	public static readonly string[] All = [.. Screens.SelectMany(screen => Positions.Select(position => Of(screen, position)))];
 }
 
 /// <summary>What a tap on an ad opens.</summary>

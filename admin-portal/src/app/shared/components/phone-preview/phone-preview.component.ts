@@ -26,6 +26,9 @@ const PLACES: Record<string, { screen: string; before: string[]; after: string[]
   cart: { screen: 'Cart', before: ['Your items'], after: ['Bill'] },
   order: { screen: 'Your order', before: ['Arrival time'], after: ['Order steps', 'Items'] },
   product: { screen: 'Product', before: ['Product picture and price', 'You might also like'], after: [] },
+  orders: { screen: 'Your orders', before: ['Filters'], after: ['Orders'] },
+  saved: { screen: 'Saved items', before: ['Saved items'], after: ['You may also like'] },
+  profile: { screen: 'Profile', before: ['Your details'], after: ['Settings'] },
 };
 
 /**
@@ -189,7 +192,15 @@ export class PhonePreviewComponent {
     if (o.discountPercent > 0) return this.marathi() ? `${o.discountPercent}% सूट` : `${o.discountPercent}% off`;
     return (this.marathi() && o.bodyMr.trim()) || o.bodyEn.trim() || 'Your message';
   }
-  place(a: AdPreview) { return PLACES[a.placement] ?? PLACES['home']; }
+  /** The screen, and what is above and below the ad: the top sits under the header, the bottom ends the page, the middle splits it. */
+  place(a: AdPreview) {
+    const cut = a.placement.lastIndexOf('_');
+    const screen = cut < 0 ? a.placement : a.placement.slice(0, cut), position = cut < 0 ? 'top' : a.placement.slice(cut + 1);
+    const base = PLACES[a.placement] ?? PLACES[screen] ?? PLACES['home'];
+    if (position === 'bottom') return { screen: base.screen, before: [...base.before, ...base.after], after: [] };
+    if (position === 'middle' && !PLACES[a.placement]) return { screen: base.screen, before: base.before, after: base.after };
+    return base;
+  }
   saving(c: CouponPreview) { return couponSaving(c, this.sample, this.fee); }
   theme(c: CouponPreview) { return designOf(c.design); }
   couponLine(c: CouponPreview) {

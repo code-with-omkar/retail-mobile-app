@@ -22,7 +22,10 @@ public sealed class AdRulesTests
             Assert.Null(AdRules.Problem(Good() with { Placement = place }, Now));
         }
 
-        Assert.Equal(["home", "home_middle", "categories", "search", "cart", "order", "product"], AdPlacements.All);
+        Assert.Equal(27, AdPlacements.All.Length);
+        Assert.Contains("cart_bottom", AdPlacements.All);
+        Assert.Contains("profile_middle", AdPlacements.All);
+        Assert.Equal(AdPlacements.All.Length, AdPlacements.All.Distinct().Count());
     }
 
     [Theory]
@@ -165,7 +168,7 @@ public sealed class AdServiceTests
         Assert.Equal(("Diwali", "Live", 3, Harbor), (made.Value!.Title, made.Value.Status, made.Value.SortOrder, made.Value.StoreId));
 
         var changed = await admin.UpdateAsync(made.Value.Id, Req(AdPlacements.Cart) with { IsActive = false, TargetType = AdTargets.Url, Target = "https://example.com" });
-        Assert.Equal(("cart", "Off", "https://example.com"), (changed.Value!.Placement, changed.Value.Status, changed.Value.Target));
+        Assert.Equal(("cart_top", "Off", "https://example.com"), (changed.Value!.Placement, changed.Value.Status, changed.Value.Target));
 
         Assert.Equal(AdServiceStatus.Invalid, (await admin.CreateAsync(Req("nowhere"))).Status);
         Assert.Equal(AdServiceStatus.Invalid, (await admin.CreateAsync(Req() with { ImageUrl = "https://evil.example/a.png" })).Status);
@@ -188,15 +191,15 @@ public sealed class AdServiceTests
         await admin.CreateAsync(Req(AdPlacements.Home) with { Title = "Switched off", IsActive = false });
         await admin.CreateAsync(Req(AdPlacements.Cart) with { Title = "In the cart" });
 
-        Assert.Equal(["Harbor only", "All stores"], (await admin.ForPlacementAsync("home", Harbor)).Select(item => item.Title));
-        Assert.Equal(["Cedar only", "All stores"], (await admin.ForPlacementAsync("home", Cedar)).Select(item => item.Title));
-        Assert.Equal(["All stores"], (await admin.ForPlacementAsync("home", null)).Select(item => item.Title));
-        Assert.Equal(["In the cart"], (await admin.ForPlacementAsync("cart", Harbor)).Select(item => item.Title));
+        Assert.Equal(["Harbor only", "All stores"], (await admin.ForPlacementAsync("home_top", Harbor)).Select(item => item.Title));
+        Assert.Equal(["Cedar only", "All stores"], (await admin.ForPlacementAsync("home_top", Cedar)).Select(item => item.Title));
+        Assert.Equal(["All stores"], (await admin.ForPlacementAsync("home_top", null)).Select(item => item.Title));
+        Assert.Equal(["In the cart"], (await admin.ForPlacementAsync("cart_top", Harbor)).Select(item => item.Title));
         Assert.Empty(await admin.ForPlacementAsync("nowhere", Harbor));
         Assert.Empty(await admin.ForPlacementAsync(null, Harbor));
 
         clock.Now = clock.Now.AddDays(2);
-        Assert.Contains("Later", (await admin.ForPlacementAsync("home", Harbor)).Select(item => item.Title));
+        Assert.Contains("Later", (await admin.ForPlacementAsync("home_top", Harbor)).Select(item => item.Title));
     }
 
     [Fact]
