@@ -265,7 +265,7 @@ class WelcomeSplash extends ConsumerWidget {
     final animated = kept == null
         ? null
         : Padding(
-            padding: const EdgeInsets.fromLTRB(28, 44, 28, 24),
+            padding: const EdgeInsets.fromLTRB(28, 44, 28, 68),
             child: Column(
               children: [
                 Expanded(
@@ -304,7 +304,8 @@ class WelcomeSplash extends ConsumerWidget {
             if (animated != null) SafeArea(child: animated) else SafeArea(
               child: Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(28),
+                  // The room under the words is kept for the progress line, so the button never meets it.
+                  padding: const EdgeInsets.fromLTRB(28, 28, 28, 68),
                   child: moving
                       // Rises into place and fades in.
                       ? TweenAnimationBuilder<double>(

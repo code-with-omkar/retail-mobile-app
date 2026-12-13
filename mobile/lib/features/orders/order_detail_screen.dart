@@ -305,7 +305,6 @@ class _DetailState extends ConsumerState<_Detail> {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(QC.gutter, 4, QC.gutter, 24),
           children: [
-            const AdBanner(AdPlace.orderTop, padding: EdgeInsets.only(bottom: 12)),
             if (arrival != null) ...[
               // v4: the live card. A small line (stage, shop, items), the arrival time as the big heading, and the four-step bar.
               Container(
