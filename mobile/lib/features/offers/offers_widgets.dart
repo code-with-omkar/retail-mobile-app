@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
@@ -29,9 +30,15 @@ class OfferImage extends StatelessWidget {
     super.key,
     this.height = 150,
     this.radius = QC.rBanner,
+    this.fit = BoxFit.cover,
+    this.fill = true,
   });
   final String? url;
   final double height, radius;
+  final BoxFit fit;
+
+  /// False for a picture laid over another: nothing is drawn while it loads or when it fails.
+  final bool fill;
 
   @override
   Widget build(BuildContext context) {
@@ -49,9 +56,9 @@ class OfferImage extends StatelessWidget {
               imageUrl: url!,
               height: height,
               width: double.infinity,
-              fit: BoxFit.cover,
-              placeholder: (_, _) => fallback,
-              errorWidget: (_, _, _) => fallback,
+              fit: fit,
+              placeholder: (_, _) => fill ? fallback : const SizedBox.shrink(),
+              errorWidget: (_, _, _) => fill ? fallback : const SizedBox.shrink(),
             ),
     );
   }
@@ -75,17 +82,22 @@ class OffersRail extends ConsumerWidget {
         ),
         LayoutBuilder(
           builder: (context, constraints) {
+            // On a tablet or a phone on its side the banners still fill the row, but are no taller than part of the screen.
+            final wide = constraints.maxWidth > 520;
             final room = constraints.maxWidth - 2 * QC.gutter;
+            final screen = MediaQuery.sizeOf(context);
             bool counts(Offer o) => o.showCountdown && o.running && o.endsAt != null && o.endsAt!.isAfter(DateTime.now());
-            double widthOf(Offer o) {
+            double fullWidth(Offer o) {
               if (showsProducts(o)) return room * (offers.length == 1 ? 1 : 0.94);
               // A slim strip is narrow, unless it carries a sale-end bar, which needs the room.
               if (_offerCardHeight(o, room) == _slimHeight && !counts(o)) return 196;
               return room * (offers.length == 1 ? 1 : 0.86);
             }
 
-            double heightOf(Offer o) =>
-                (showsProducts(o) ? _offerCardHeight(o, widthOf(o)) + offerBlockExtra(o) : _offerCardHeight(o, widthOf(o))) + (counts(o) ? _countdownHeight : 0);
+            final widthOf = fullWidth;
+            double cardHeight(Offer o) => wide ? math.min(_offerCardHeight(o, widthOf(o)), math.max(screen.height * _wideBannerShare, 150)) : _offerCardHeight(o, widthOf(o));
+
+            double heightOf(Offer o) => cardHeight(o) + (showsProducts(o) ? offerBlockExtra(o) : 0) + (counts(o) ? _countdownHeight : 0);
 
             return SizedBox(
               height: offers.map(heightOf).reduce((a, b) => a > b ? a : b),
@@ -149,7 +161,11 @@ class _OfferCard extends StatelessWidget {
           : Stack(
                               fit: StackFit.expand,
                               children: [
-                                OfferImage(offer.imageUrl, height: size.maxHeight),
+                                // A wide banner keeps the whole picture, with a blurred copy of it filling the sides.
+                                if (size.maxWidth > 520 && offer.imageUrl != null)
+                                  _WidePicture(offer.imageUrl!, height: size.maxHeight)
+                                else
+                                  OfferImage(offer.imageUrl, height: size.maxHeight),
                                 Positioned.fill(
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
@@ -220,6 +236,27 @@ class _OfferCard extends StatelessWidget {
   }
 }
 
+class _WidePicture extends StatelessWidget {
+  const _WidePicture(this.url, {required this.height});
+  final String url;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(QC.rBanner),
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        ImageFiltered(
+          imageFilter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24, tileMode: TileMode.clamp),
+          child: OfferImage(url, height: height, radius: 0),
+        ),
+        OfferImage(url, height: height, radius: 0, fit: BoxFit.contain, fill: false),
+      ],
+    ),
+  );
+}
+
 /// The offer's card across a page, in the shape of its picture when a size was chosen.
 class OfferHero extends StatelessWidget {
   const OfferHero(this.offer, {super.key, required this.width});
@@ -255,12 +292,17 @@ double? _shapedHeight(Offer o, double width) {
   return ratio == null || !hasMedia ? null : width / ratio;
 }
 
+/// The most of the screen's height a Home banner takes on a wide screen.
+const _wideBannerShare = .45;
+
 /// The most of the screen's height the popup's picture takes.
 const _popupPictureShare = .5;
 
 /// The popup's width: the screen's less its margins, at most a phone's width, and narrow enough for the picture to keep its shape.
-double _popupWidth(Offer o, Size screen) {
-  final width = math.min(screen.width - 48, 480.0);
+double _popupWidth(Offer o, Size screen) => _fitWidth(o, math.min(screen.width - 48, 480.0), screen);
+
+/// [width], less when the offer's picture would then be taller than its share of the screen (but not under 280).
+double _fitWidth(Offer o, double width, Size screen) {
   final ratio = _shapedHeight(o, 1) == null ? null : 1 / _shapedHeight(o, 1)!;
   return ratio == null ? width : math.min(width, math.max(screen.height * _popupPictureShare * ratio, math.min(280.0, width)));
 }

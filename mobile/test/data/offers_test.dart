@@ -326,6 +326,18 @@ void main() {
       expect(find.text('See the offer'), findsOneWidget);
     });
 
+    testWidgets('Home banners fill a wide screen without growing tall', (tester) async {
+      const offer = Offer(id: 'o1', title: 'Diwali sale', imageUrl: 'http://test.invalid/media/offers/s.jpg', pictureShape: 'square');
+      await _open(tester, _Offers(active_: const [offer], single: offer), screen: const Size(1000, 600));
+
+      expect(tester.takeException(), isNull);
+      // The blurred backdrop and the whole picture over it, both across the row.
+      expect(find.byType(OfferImage), findsNWidgets(2));
+      final size = tester.getSize(find.byType(OfferImage).first);
+      expect(size.width, greaterThan(900));
+      expect(size.height, lessThanOrEqualTo(270));
+    });
+
     testWidgets('Home has no separate row of the stores bought from', (tester) async {
       final offers = _Offers(recent: [
         RecentStore(id: 's9', name: 'Old Town Mart', address: 'Lane 4', lastOrderedAt: DateTime(2026, 10, 14)),
