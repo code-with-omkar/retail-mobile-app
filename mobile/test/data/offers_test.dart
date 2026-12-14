@@ -58,10 +58,10 @@ class _Offers implements OffersRepository {
   Future<List<CatalogProductDto>> boughtBefore(String storeId) async => bought;
 }
 
-Future<void> _open(WidgetTester tester, _Offers offers, {FakeNotificationRepository? notes, bool noStore = false, List<Order> orders = const [], List<NearestStore>? stores}) async {
+Future<void> _open(WidgetTester tester, _Offers offers, {FakeNotificationRepository? notes, bool noStore = false, List<Order> orders = const [], List<NearestStore>? stores, Size screen = const Size(390, 2400)}) async {
   SharedPreferences.setMockInitialValues({});
   final sp = await SharedPreferences.getInstance();
-  tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+  tester.view.physicalSize = screen * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   final products = ProductStore()..putAll(seed.products);
@@ -312,6 +312,18 @@ void main() {
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
       expect(find.text('See the offer'), findsNothing);
+    });
+
+    testWidgets('the popup fits a wide, short screen', (tester) async {
+      const popup = Offer(id: 'o2', title: 'Diwali sale', body: 'Sweets in store.', showOnLoad: true, imageUrl: 'http://test.invalid/media/offers/s.jpg', pictureShape: 'square');
+      final offers = _Offers(active_: const [popup], single: popup);
+      await _open(tester, offers, screen: const Size(1000, 600));
+
+      expect(tester.takeException(), isNull);
+      final picture = find.descendant(of: find.byType(Dialog), matching: find.byType(OfferImage));
+      expect(tester.getSize(picture).height, lessThanOrEqualTo(300));
+      expect(tester.getSize(picture).width, lessThanOrEqualTo(480));
+      expect(find.text('See the offer'), findsOneWidget);
     });
 
     testWidgets('Home has no separate row of the stores bought from', (tester) async {

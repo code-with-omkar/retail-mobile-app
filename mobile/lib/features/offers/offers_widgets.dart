@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -253,6 +255,16 @@ double? _shapedHeight(Offer o, double width) {
   return ratio == null || !hasMedia ? null : width / ratio;
 }
 
+/// The most of the screen's height the popup's picture takes.
+const _popupPictureShare = .5;
+
+/// The popup's width: the screen's less its margins, at most a phone's width, and narrow enough for the picture to keep its shape.
+double _popupWidth(Offer o, Size screen) {
+  final width = math.min(screen.width - 48, 480.0);
+  final ratio = _shapedHeight(o, 1) == null ? null : 1 / _shapedHeight(o, 1)!;
+  return ratio == null ? width : math.min(width, math.max(screen.height * _popupPictureShare * ratio, math.min(280.0, width)));
+}
+
 double _offerCardHeight(Offer o, double width) => _shapedHeight(o, width) ??
     (themeOfOffer(o) != null || o.cardAnimation != null ? 176 : (o.imageUrl != null ? 150 : _slimHeight));
 
@@ -423,7 +435,10 @@ Future<void> showLoadOfferIfAny(
     builder: (dialogContext) => Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.all(24),
-      child: Column(
+      // Never wider or taller than the screen holds: a tablet or a phone on its side gets a narrower popup.
+      child: SizedBox(
+        width: _popupWidth(next, MediaQuery.sizeOf(dialogContext)),
+        child: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
@@ -438,7 +453,8 @@ Future<void> showLoadOfferIfAny(
               children: [
                 Builder(
                   builder: (_) {
-                    final height = _shapedHeight(next, MediaQuery.sizeOf(dialogContext).width - 48) ?? 190.0;
+                    final screen = MediaQuery.sizeOf(dialogContext);
+                    final height = math.min(_shapedHeight(next, _popupWidth(next, screen)) ?? 190.0, screen.height * _popupPictureShare);
                     return SizedBox(height: height, child: Ribbon(next.ribbon, child: OfferMedia(next, showTitle: false, radius: 0, child: OfferImage(next.imageUrl, height: height, radius: 0))));
                   },
                 ),
@@ -497,6 +513,7 @@ Future<void> showLoadOfferIfAny(
             ),
           ),
         ],
+      )),
       ),
     ),
   );
