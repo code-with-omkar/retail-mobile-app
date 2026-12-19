@@ -157,8 +157,15 @@ public sealed class AuthorizationManagementService(
             return null;
         }
 
+        var phone = Phones.ToE164(request.Phone);
+        if (!string.IsNullOrWhiteSpace(request.Phone) && phone is null || phone is not null && request.Role == Role.DeliveryPartner && await PartnerHasPhoneAsync(phone, null, cancellationToken))
+        {
+            return null;
+        }
+
         var user = new User
         {
+            PhoneNumber = phone,
             ExternalSubject = request.Email.Trim().ToLowerInvariant(),
             DisplayName = $"{request.FirstName.Trim()} {request.LastName.Trim()}",
             FirstName = request.FirstName.Trim(),
@@ -203,6 +210,21 @@ public sealed class AuthorizationManagementService(
         if (user is null || request.Role == Role.StoreStaff && request.StaffCategory is null || request.Role != Role.StoreStaff && request.StaffCategory is not null || requestedStoreIds.Any() && await db.Stores.CountAsync(store => requestedStoreIds.Contains(store.Id) && store.OrganizationId == user.OrganizationId, cancellationToken) != requestedStoreIds.Length)
         {
             return null;
+        }
+
+        if (request.Phone is not null)
+        {
+            var phone = Phones.ToE164(request.Phone);
+            if (!string.IsNullOrWhiteSpace(request.Phone) && phone is null || phone is not null && request.Role == Role.DeliveryPartner && await PartnerHasPhoneAsync(phone, user.Id, cancellationToken))
+            {
+                return null;
+            }
+
+            if (phone != Phones.ToE164(user.PhoneNumber))
+            {
+                user.PhoneNumber = phone;
+                user.PhoneVerifiedAt = null;
+            }
         }
 
         user.FirstName = request.FirstName.Trim();
@@ -355,6 +377,10 @@ public sealed class AuthorizationManagementService(
 
     private static bool CanManageAuthorization(UserContext? context) => context is not null && (context.Role == Role.Admin || context.Role == Role.ApplicationAdmin);
 
+    private async Task<bool> PartnerHasPhoneAsync(string phone, Guid? except, CancellationToken cancellationToken) =>
+        (await db.Users.AsNoTracking().Where(user => user.Role == Role.DeliveryPartner && user.IsActive && user.PhoneNumber != null && user.Id != except)
+            .Select(user => user.PhoneNumber).ToListAsync(cancellationToken)).Any(number => Phones.ToE164(number) == phone);
+
     private static ManagedUserResponse MapUser(User user) => new(
         user.Id,
         user.FirstName ?? user.DisplayName,
@@ -378,7 +404,8 @@ public sealed class AuthorizationManagementService(
                 rolePermission.Permission.Description,
                 rolePermission.Permission.IsActive))
             .DistinctBy(permission => permission.Id)
-            .ToArray());
+            .ToArray(),
+        user.PhoneNumber);
 
     private static string RoleCode(Role role) => role == Role.Admin ? "ApplicationAdmin" : role.ToString();
 

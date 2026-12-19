@@ -76,7 +76,7 @@ Future<void> _open(WidgetTester tester, _Ratings ratings, {OrderStage stage = Or
   await tester.pumpAndSettle();
   await tester.tap(find.byTooltip('Orders'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('#ORD-1001'));
+  await tester.tap(find.byKey(const ValueKey('order-ORD-1001')));
   await tester.pumpAndSettle();
 }
 

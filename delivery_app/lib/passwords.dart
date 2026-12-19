@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'theme.dart';
 
-const _red = Color(0xFFB00060);
 
 /// What is wrong with a new password, before asking the server; null when it looks acceptable.
 String? passwordProblem(String password, String again) {
@@ -16,9 +16,9 @@ Widget _field(Key key, TextEditingController controller, String label, {bool sec
       child: TextField(key: key, controller: controller, obscureText: secret, autocorrect: false, decoration: InputDecoration(labelText: label)),
     );
 
-Widget _problem(String? text) => text == null
+Widget _problem(BuildContext context, String? text) => text == null
     ? const SizedBox.shrink()
-    : Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(text, key: const Key('error'), style: const TextStyle(color: _red, fontWeight: FontWeight.w700)));
+    : Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(text, key: const Key('error'), style: TextStyle(color: context.pal.error, fontWeight: FontWeight.w700)));
 
 /// Change the password. [forced] is for the first sign-in with a temporary one: there is no way past it except signing out.
 class ChangePasswordScreen extends StatefulWidget {
@@ -68,7 +68,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           _field(const Key('next'), _next, 'New password'),
           _field(const Key('again'), _again, 'New password again'),
           const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('At least 8 characters, with letters and a number.', style: TextStyle(fontSize: 12))),
-          _problem(_error),
+          _problem(context, _error),
           FilledButton(key: const Key('save-password'), onPressed: _busy ? null : _save, child: Text(_busy ? 'Saving…' : 'Save password')),
         ]),
       );
@@ -134,7 +134,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             _field(const Key('next'), _next, 'New password'),
             _field(const Key('again'), _again, 'New password again'),
           ],
-          _problem(_error),
+          _problem(context, _error),
           FilledButton(key: const Key('send'), onPressed: _busy ? null : (_sent ? _save : _send), child: Text(_busy ? 'Please wait…' : _sent ? 'Save password' : 'Send code')),
         ]),
       );

@@ -94,7 +94,7 @@ Future<void> _goOrders(WidgetTester tester) async {
 }
 
 Future<void> _openOrder(WidgetTester tester, String number) async {
-  await tester.tap(find.text('#$number'));
+  await tester.tap(find.byKey(ValueKey('order-$number')));
   await tester.pumpAndSettle();
 }
 
@@ -129,7 +129,7 @@ void main() {
 
       await _goOrders(tester);
 
-      double y(String n) => tester.getTopLeft(find.text('#$n')).dy;
+      double y(String n) => tester.getTopLeft(find.byKey(ValueKey('order-$n'))).dy;
       expect(y('LIVE-1'), lessThan(y('GONE-1')));
       expect(y('GONE-1'), lessThan(y('DONE-1')), reason: 'newest first within the finished ones');
     });
@@ -167,7 +167,7 @@ void main() {
       app.orders.failRead = const NetworkException('offline');
       await _elapse(tester, 10);
 
-      expect(find.text('#ORD-1'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-ORD-1')), findsOneWidget);
       expect(find.text('Could not refresh. Showing the last update.'), findsOneWidget);
 
       await _elapse(tester, 20); // backed off to 20 s
@@ -235,7 +235,7 @@ void main() {
       await _goOrders(tester);
       await _openOrder(tester, 'ORD-1');
 
-      expect(find.text('Harbor Point Dark Store'), findsOneWidget);
+      expect(find.text('Harbor Point Dark Store'), findsWidgets);
       await tester.tap(find.text('Call store'));
       await tester.pumpAndSettle();
 
@@ -283,7 +283,7 @@ void main() {
       await _goOrders(tester);
       await _openOrder(tester, 'ORD-1');
 
-      expect(find.text('Harbor Point Dark Store'), findsOneWidget);
+      expect(find.text('Harbor Point Dark Store'), findsWidgets);
       expect(find.text('Call store'), findsNothing);
     });
 
@@ -292,7 +292,7 @@ void main() {
       await _goOrders(tester);
       await _openOrder(tester, 'OLD-1');
 
-      expect(find.text('Order #OLD-1'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-detail-OLD-1')), findsOneWidget);
       expect(find.text('Sold by'), findsNothing);
     });
 
@@ -539,7 +539,7 @@ void main() {
 
       expect(app.notes.calls, contains('read n1'));
       expect(app.container.read(unreadCountProvider).value, 0);
-      expect(find.text('Order #ORD-1001'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-detail-ORD-1001')), findsOneWidget);
     });
 
     testWidgets('a notification without an order is only marked read', (tester) async {

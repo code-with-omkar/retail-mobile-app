@@ -154,6 +154,7 @@ export class UserMasterComponent implements OnInit {
     firstName: ['', [Validators.required, Validators.minLength(2)]],
     lastName: ['', [Validators.required, Validators.minLength(2)]],
     email: ['', [Validators.required, Validators.email]],
+    phone: ['', [Validators.pattern(/^\s*(?:\+?91[\s-]?|0)?[6-9](?:[\s-]?\d){9}\s*$/)]],
     organizationId: ['', Validators.required],
     storeId: [''],
     storeIds: [[] as string[]],
@@ -221,6 +222,7 @@ export class UserMasterComponent implements OnInit {
     this.form.reset({
       firstName: '',
       lastName: '',
+      phone: '',
       email: '',
       // the only organization there is, when there is only one
       organizationId: this.organizations().length === 1 ? this.organizations()[0].id : '',
@@ -245,6 +247,7 @@ export class UserMasterComponent implements OnInit {
       firstName: user.firstName,
       lastName: user.lastName,
       email: user.email,
+      phone: user.phone ?? '',
       organizationId: user.organizationId,
       storeId: user.storeId ?? '',
       storeIds: user.storeIds ?? (user.storeId ? [user.storeId] : []),
@@ -265,6 +268,7 @@ export class UserMasterComponent implements OnInit {
       firstName: user.firstName,
       lastName: user.lastName,
       email: user.email,
+      phone: user.phone ?? '',
       organizationId: user.organizationId,
       storeId: user.storeId ?? '',
       storeIds: user.storeIds ?? (user.storeId ? [user.storeId] : []),
@@ -293,6 +297,7 @@ export class UserMasterComponent implements OnInit {
       firstName: values.firstName.trim(),
       lastName: values.lastName.trim(),
       email: values.email.trim(),
+      phone: values.phone.trim(),
       organizationId: values.organizationId,
       storeId: values.storeId || undefined,
       // Store staff and delivery partners can have several stores; anyone else is assigned to the primary store alone.
@@ -413,6 +418,10 @@ export class UserMasterComponent implements OnInit {
 
     if (control.hasError('required')) {
       return 'This field is required.';
+    }
+
+    if (control.hasError('pattern') && controlName === 'phone') {
+      return 'Enter a 10-digit mobile number.';
     }
 
     if (control.hasError('email')) {

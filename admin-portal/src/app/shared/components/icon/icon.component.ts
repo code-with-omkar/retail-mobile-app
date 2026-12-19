@@ -17,6 +17,7 @@ export const ICONS: Record<string, string> = {
   ticket: 'M3 7h18v4a2 2 0 000 4v3H3v-3a2 2 0 000-4V7zM14 7v11',
   gift: 'M3 8h18v4H3zM5 12h14v9H5zM12 8v13M12 8c-2 0-4-1-4-2.5S9.5 3 12 8zM12 8c2 0 4-1 4-2.5S14.5 3 12 8z',
   up: 'M12 20V5M5 12l7-7 7 7',
+  bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z',
   sparkle: 'M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6zM19 15v6M16 18h6',
   chart: 'M4 4v16h16M8 16v-4M13 16V8M18 16v-6',
   pulse: 'M3 12h4l3-8 4 16 3-8h4',

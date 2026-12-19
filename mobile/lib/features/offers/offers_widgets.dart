@@ -113,7 +113,10 @@ class OffersRail extends ConsumerWidget {
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => context.push('/offer/${offer.id}'),
-                      child: _OfferCard(offer, i, slim: _offerCardHeight(offer, widthOf(offer)) == _slimHeight),
+                      child: Stack(children: [
+                        Positioned.fill(child: _OfferCard(offer, i, slim: _offerCardHeight(offer, widthOf(offer)) == _slimHeight)),
+                        if (storeLabel(context, offer) case final label?) Positioned(top: 10, left: 10, child: _StorePill(label)),
+                      ]),
                     ),
                   );
                   final body = showsProducts(offer) ? OfferBlock(offer, card: card) : card;
@@ -144,6 +147,26 @@ class OffersRail extends ConsumerWidget {
 }
 
 /// An offer's banner: its festival card, its slim strip or its picture with the title on it.
+/// "From Harbor Point" for an offer one store made, "From 3 stores" for several; null for an offer for the whole business.
+String? storeLabel(BuildContext context, Offer offer) {
+  final stores = offer.stores.where((s) => s.name.isNotEmpty).toList();
+  if (stores.isEmpty) return null;
+  if (stores.length == 1) return '${context.tr('From')} ${stores.single.name}';
+  return context.tr('From {n} stores', {'n': '${stores.length}'});
+}
+
+class _StorePill extends StatelessWidget {
+  const _StorePill(this.label);
+  final String label;
+  @override
+  Widget build(BuildContext context) => Container(
+        constraints: const BoxConstraints(maxWidth: 220),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(color: Colors.black.withValues(alpha: .6), borderRadius: BorderRadius.circular(999)),
+        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+      );
+}
+
 class _OfferCard extends StatelessWidget {
   const _OfferCard(this.offer, this.index, {required this.slim});
   final Offer offer;

@@ -32,7 +32,11 @@ public sealed record CampaignRequest(
     bool ShowOnWelcome = false,
     string? WelcomeAnimationUrl = null,
     string? WelcomeAnimationColor = null,
-    string? PictureShape = null, bool ShowCountdown = false);
+    string? PictureShape = null, bool ShowCountdown = false)
+{
+    /// <summary>The stores that made the offer (empty when it is for the whole business). Only names are shown, to say where it is from.</summary>
+    public IReadOnlyList<CampaignStoreInfo> Stores { get; init; } = [];
+}
 
 public sealed record CampaignStoreInfo(Guid Id, string Name);
 
@@ -196,7 +200,11 @@ public interface ICampaignStore
 public sealed record NotificationPreferences(bool Offers);
 
 /// <summary>An offer that is running at a store, for the customer's Home banner.</summary>
-public sealed record ActiveOffer(Guid Id, string TitleEn, string? BodyEn, string? TitleMr, string? BodyMr, string? ImageUrl, int DiscountPercent, DateTime? EndsAt, IReadOnlyList<Guid> ProductIds, bool ShowOnLoad = false, string? CardDesign = null, string? Ribbon = null, string? Animation = null, PublicFestival? Festival = null, bool ShowOnWelcome = false, string? WelcomeAnimationUrl = null, string? WelcomeAnimationColor = null, string? CardAnimationUrl = null, string? CardAnimationColor = null, string? PictureShape = null, bool ShowCountdown = false);
+public sealed record ActiveOffer(Guid Id, string TitleEn, string? BodyEn, string? TitleMr, string? BodyMr, string? ImageUrl, int DiscountPercent, DateTime? EndsAt, IReadOnlyList<Guid> ProductIds, bool ShowOnLoad = false, string? CardDesign = null, string? Ribbon = null, string? Animation = null, PublicFestival? Festival = null, bool ShowOnWelcome = false, string? WelcomeAnimationUrl = null, string? WelcomeAnimationColor = null, string? CardAnimationUrl = null, string? CardAnimationColor = null, string? PictureShape = null, bool ShowCountdown = false)
+{
+    /// <summary>The stores that made the offer (empty when it is for the whole business). Only names are shown, to say where it is from.</summary>
+    public IReadOnlyList<CampaignStoreInfo> Stores { get; init; } = [];
+}
 
 /// <summary>One offer opened from a notification or a banner. Anyone can read an offer that has started and was not cancelled; its fee state is never shown.</summary>
 public sealed record OfferDetail(

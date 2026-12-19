@@ -95,14 +95,13 @@ public sealed class EfCampaignStore(QuickCommerceDbContext db) : ICampaignStore,
         var candidates = await WithStores()
             .Where(campaign => campaign.IsActive && campaign.StartsAt <= now
                 && (campaign.PaymentStatus == PaymentState.NotRequired || campaign.PaymentStatus == PaymentState.Paid)
-                && (storeId == null || !campaign.Stores.Any() || campaign.Stores.Any(link => link.StoreId == storeId))
                 && ((campaign.DiscountPercent > 0 && campaign.EndsAt > now) || (campaign.DiscountPercent == 0 && campaign.StartsAt > earliestMessage)))
             .OrderByDescending(campaign => campaign.StartsAt)
             .Take(20)
             .ToListAsync(cancellationToken);
         return candidates
             .Where(campaign => OfferRules.ShowsAsBanner(campaign, now))
-            .Select(campaign => new ActiveOffer(campaign.Id, campaign.TitleEn, string.IsNullOrEmpty(campaign.BodyEn) ? null : campaign.BodyEn, campaign.TitleMr, campaign.BodyMr, campaign.ImageUrl, campaign.DiscountPercent, campaign.EndsAt is { } ends ? DateTime.SpecifyKind(ends, DateTimeKind.Utc) : null, campaign.Products.Select(link => link.ProductId).ToArray(), campaign.ShowOnLoad, OfferRules.CardDesign(campaign), campaign.Ribbon, campaign.Animation, OfferRules.Theme(campaign)) { ShowOnWelcome = campaign.ShowOnWelcome, WelcomeAnimationUrl = campaign.WelcomeAnimationUrl, WelcomeAnimationColor = campaign.WelcomeAnimationColor, CardAnimationUrl = campaign.CardAnimationUrl, CardAnimationColor = campaign.CardAnimationColor, PictureShape = campaign.PictureShape, ShowCountdown = campaign.ShowCountdown })
+            .Select(campaign => new ActiveOffer(campaign.Id, campaign.TitleEn, string.IsNullOrEmpty(campaign.BodyEn) ? null : campaign.BodyEn, campaign.TitleMr, campaign.BodyMr, campaign.ImageUrl, campaign.DiscountPercent, campaign.EndsAt is { } ends ? DateTime.SpecifyKind(ends, DateTimeKind.Utc) : null, campaign.Products.Select(link => link.ProductId).ToArray(), campaign.ShowOnLoad, OfferRules.CardDesign(campaign), campaign.Ribbon, campaign.Animation, OfferRules.Theme(campaign)) { ShowOnWelcome = campaign.ShowOnWelcome, Stores = campaign.Stores.Select(link => new CampaignStoreInfo(link.StoreId, link.Store?.Name ?? string.Empty)).OrderBy(info => info.Name).ToArray(), WelcomeAnimationUrl = campaign.WelcomeAnimationUrl, WelcomeAnimationColor = campaign.WelcomeAnimationColor, CardAnimationUrl = campaign.CardAnimationUrl, CardAnimationColor = campaign.CardAnimationColor, PictureShape = campaign.PictureShape, ShowCountdown = campaign.ShowCountdown })
             .ToArray();
     }
 

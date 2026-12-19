@@ -1,3 +1,4 @@
+using QuickCommerce.Application.Services;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using QuickCommerce.Application.Interfaces;
@@ -127,6 +128,27 @@ public sealed class EfIdentityStore(QuickCommerceDbContext db) : IIdentityStore
             .Where(user => user.IsActive && user.Role == Role.Customer && user.Customer != null && user.Customer.IsActive)
             .Select(user => new CustomerIdentity(user.Id, user.EmailVerifiedAt != null, user.Credential != null))
             .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<Guid?> FindDeliveryPartnerByPhoneAsync(string phone, CancellationToken cancellationToken = default)
+    {
+        // Administrators may have typed the number in any form, so it is compared after tidying. There are few delivery partners.
+        var partners = await db.Users.AsNoTracking()
+            .Where(user => user.IsActive && user.Role == Role.DeliveryPartner && user.PhoneNumber != null)
+            .Select(user => new { user.Id, user.PhoneNumber })
+            .ToListAsync(cancellationToken);
+        var matching = partners.Where(user => Phones.ToE164(user.PhoneNumber) == phone).Take(2).ToList();
+        return matching.Count == 1 ? matching[0].Id : null;
+    }
+
+    public async Task<Guid?> FindDeliveryPartnerByEmailAsync(string normalizedEmail, CancellationToken cancellationToken = default)
+    {
+        var matching = await db.Users.AsNoTracking()
+            .Where(user => user.IsActive && user.Role == Role.DeliveryPartner && user.Email != null && user.Email.ToLower() == normalizedEmail)
+            .Select(user => user.Id)
+            .Take(2)
+            .ToListAsync(cancellationToken);
+        return matching.Count == 1 ? matching[0] : null;
+    }
 
     public Task<CustomerIdentity?> FindActiveCustomerByGoogleAsync(string subject, CancellationToken cancellationToken = default) =>
         FindIdentityAsync(db.Users.Where(user => user.GoogleSubject == subject), cancellationToken);

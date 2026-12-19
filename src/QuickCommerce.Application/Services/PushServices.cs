@@ -112,8 +112,8 @@ public sealed class PushDispatcher(IPushStore store, IPushSender sender, PushSet
     {
         var data = new Dictionary<string, string> { ["kind"] = "Delivery", ["orderId"] = orderId.ToString() };
         return SendAsync(partnerId, DeviceApps.Delivery, language => language == "mr"
-            ? new PushMessage("नवीन डिलिव्हरी", $"ऑर्डर {orderNumber} तुम्हाला दिली आहे.", data)
-            : new PushMessage("New delivery", $"Order {orderNumber} has been given to you.", data), cancellationToken);
+            ? new PushMessage("नवीन डिलिव्हरी", "एक नवीन ऑर्डर तुम्हाला दिली आहे.", data)
+            : new PushMessage("New delivery", "A new order has been given to you.", data), cancellationToken);
     }
 
     private async Task<bool> SendAsync(Guid userId, string app, Func<string, PushMessage> write, CancellationToken cancellationToken)

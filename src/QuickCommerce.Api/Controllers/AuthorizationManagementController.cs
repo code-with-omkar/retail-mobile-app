@@ -27,7 +27,7 @@ public sealed class AuthorizationManagementController(IAuthorizationManagementSe
     [HttpPost("users")]
     public async Task<IActionResult> CreateUser(CreateManagedUserRequest request, CancellationToken cancellationToken) => await service.CreateUserAsync(request, cancellationToken) is { } user
         ? Created($"/api/users/{user.Id}", new { success = true, data = user })
-        : Conflict(Failure("User could not be created for the requested organization or email already exists"));
+        : Conflict(Failure("User could not be created: the email or the delivery partner's mobile number is already used, or the number is not a 10-digit mobile number"));
 
     [HttpPut("users/{id:guid}")]
     public async Task<IActionResult> UpdateUser(Guid id, UpdateManagedUserRequest request, CancellationToken cancellationToken) => await service.UpdateUserAsync(id, request, cancellationToken) is { } user

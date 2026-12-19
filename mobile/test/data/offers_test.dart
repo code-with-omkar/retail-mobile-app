@@ -163,6 +163,14 @@ void main() {
       expect(find.text('Tomato week'), findsOneWidget);
     });
 
+    testWidgets('an offer one store made says which store, and one for the whole business says nothing', (tester) async {
+      const fromStore = Offer(id: 'o7', title: 'Store week', discountPercent: 10, stores: [OfferStore('s1', 'Harbor Point')]);
+      await _open(tester, _Offers(active_: const [fromStore, _discount], single: _discount), noStore: true);
+
+      expect(find.text('From Harbor Point'), findsOneWidget);
+      expect(find.textContaining('From '), findsOneWidget);
+    });
+
     testWidgets('a running offer is a banner, and tapping it opens the offer', (tester) async {
       final offers = _Offers(active_: const [_discount], single: _discount);
       await _open(tester, offers);
@@ -294,7 +302,7 @@ void main() {
       expect(find.text('Basmati'), findsOneWidget);
       await tester.tap(find.text('View order'));
       await tester.pumpAndSettle();
-      expect(find.text('Order #ORD-1005'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-detail-ORD-1005')), findsOneWidget);
     });
 
     testWidgets('with no offers there is no banner row', (tester) async {

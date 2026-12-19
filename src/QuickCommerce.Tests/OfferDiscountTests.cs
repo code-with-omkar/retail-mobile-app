@@ -493,16 +493,16 @@ public sealed class OfferDiscountTests
     }
 
     [Fact]
-    public async Task An_offer_for_one_store_does_not_change_prices_at_another_and_all_stores_means_all()
+    public async Task An_offer_changes_prices_at_every_store_whichever_store_made_it()
     {
         var rig = Create();
         await rig.Admin.CreateAsync(rig.Discount(20, stores: [rig.Harbor.Id]));
 
         Assert.Equal(80m, (await ShownAt(rig, rig.Harbor)).Price);
-        Assert.Equal(100m, (await ShownAt(rig, rig.Other)).Price);
+        Assert.Equal(80m, (await ShownAt(rig, rig.Other)).Price);
 
         await rig.Admin.CreateAsync(rig.Discount(10));
-        Assert.Equal(90m, (await ShownAt(rig, rig.Other)).Price);
+        Assert.Equal(80m, (await ShownAt(rig, rig.Other)).Price);
     }
 
     [Fact]
@@ -607,14 +607,14 @@ public sealed class OfferDiscountTests
     }
 
     [Fact]
-    public async Task A_cart_at_a_store_without_the_offer_pays_the_normal_price()
+    public async Task A_cart_at_any_store_gets_the_offer_whichever_store_made_it()
     {
         var rig = Create();
         await rig.Admin.CreateAsync(rig.Discount(20, stores: [rig.Harbor.Id]));
 
         var cart = (await rig.Cart.AddItemAsync(rig.Other.Id, new AddCartItemRequest(rig.Tomato.Id, 1))).Cart!;
 
-        Assert.Equal((100m, null), (cart.Items[0].UnitPriceSnapshot, cart.Items[0].OriginalUnitPrice));
+        Assert.Equal((80m, 100m), (cart.Items[0].UnitPriceSnapshot, cart.Items[0].OriginalUnitPrice));
     }
 
     // ---------------- sending and banners ----------------
@@ -665,8 +665,10 @@ public sealed class OfferDiscountTests
         var atOther = await rig.Data.GetActiveOffersAsync(rig.Other.Id, rig.Now);
 
         Assert.Equal(new[] { discount.Id, message.Id, plain.Id }.Order(), atHarbor.Select(offer => offer.Id).Order());
-        Assert.Equal(new[] { message.Id, plain.Id }.Order(), atOther.Select(offer => offer.Id).Order());
+        Assert.Equal(new[] { discount.Id, message.Id, plain.Id }.Order(), atOther.Select(offer => offer.Id).Order());
         Assert.Equal([rig.Tomato.Id], atHarbor.Single(offer => offer.Id == discount.Id).ProductIds);
+        Assert.Equal([rig.Harbor.Name], atHarbor.Single(offer => offer.Id == discount.Id).Stores.Select(store => store.Name));
+        Assert.Empty(atHarbor.Single(offer => offer.Id == message.Id).Stores);
         Assert.Equal(picture, atHarbor.Single(offer => offer.Id == message.Id).ImageUrl);
         Assert.Empty(await rig.Data.GetActiveOffersAsync(rig.Harbor.Id, rig.Now.AddDays(8)));
 

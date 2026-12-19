@@ -181,6 +181,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'suggestions',
+        canActivate: [RoleGuard],
+        data: { roles: [Role.ApplicationAdmin, Role.Admin] },
+        loadComponent: () =>
+          import('./features/suggestions/suggestions.component').then(
+            m => m.SuggestionsComponent
+          ),
+      },
+      {
         path: 'festivals',
         canActivate: [RoleGuard],
         data: { roles: [Role.ApplicationAdmin, Role.Admin] },

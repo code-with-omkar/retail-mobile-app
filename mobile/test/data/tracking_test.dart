@@ -73,7 +73,7 @@ Future<_Tracking> _open(WidgetTester tester, Order order, Tracking answer, {_Rep
   await tester.pumpAndSettle();
   await tester.tap(find.byTooltip('Orders'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('#${order.number}'));
+  await tester.tap(find.byKey(ValueKey('order-${order.number}')));
   await tester.pumpAndSettle();
   return tracking;
 }

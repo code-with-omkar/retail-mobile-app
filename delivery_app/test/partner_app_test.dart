@@ -14,7 +14,8 @@ Delivery delivery({String number = 'KH-261012-0001', String status = 'Ready', do
       'orderId': id,
       'orderNumber': number,
       'status': status,
-      'storeName': 'Kharghar Fresh Hub',
+      'storeName': 'Store $number', // a name per delivery, so a test can pick its card
+      'createdAt': '2026-10-12T12:35:00Z',
       'storePhone': '02249000001',
       'deliveryAddress': 'Flat 4, Sector 20',
       'latitude': 19.03,
@@ -291,7 +292,7 @@ void main() {
 
       expect(find.text('To do'), findsOneWidget);
       expect(find.text('Delivered in the last day'), findsOneWidget);
-      expect(find.text('#KH-261012-0001'), findsOneWidget);
+      expect(find.text('Store KH-261012-0001'), findsOneWidget);
       expect(find.text('Collect ₹250 cash'), findsNWidgets(2));
       expect(find.text('Paid online'), findsOneWidget);
       expect(find.text('Pick up'), findsOneWidget);
@@ -308,7 +309,7 @@ void main() {
       expect(find.byKey(const Key('window-line')), findsOneWidget);
       expect(find.text('Deliver Tomorrow, 9 am - 10 am'), findsOneWidget);
 
-      await tester.tap(find.text('#KH-261012-0001'));
+      await tester.tap(find.text('Store KH-261012-0001'));
       await tester.pumpAndSettle();
       expect(find.text('Deliver Tomorrow, 9 am - 10 am'), findsOneWidget);
     });
@@ -340,7 +341,7 @@ void main() {
     testWidgets('shows the address, items and the cash to collect, and lets the partner call and navigate', (tester) async {
       final opened = <Uri>[];
       await open(tester, FakeApi(signedIn: true, items: [delivery()]), opened: opened);
-      await tester.tap(find.text('#KH-261012-0001'));
+      await tester.tap(find.text('Store KH-261012-0001'));
       await tester.pumpAndSettle();
 
       expect(find.text('Flat 4, Sector 20'), findsOneWidget);
@@ -358,7 +359,7 @@ void main() {
     testWidgets('picking up moves it on the way and shows the code field', (tester) async {
       final api = FakeApi(signedIn: true, items: [delivery()]);
       await open(tester, api);
-      await tester.tap(find.text('#KH-261012-0001'));
+      await tester.tap(find.text('Store KH-261012-0001'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('otp')), findsNothing);
 
@@ -373,7 +374,7 @@ void main() {
     testWidgets('a wrong code shows the server message and keeps the delivery open; the right one completes it', (tester) async {
       final api = FakeApi(signedIn: true, items: [delivery(status: 'OutForDelivery')]);
       await open(tester, api);
-      await tester.tap(find.text('#KH-261012-0001'));
+      await tester.tap(find.text('Store KH-261012-0001'));
       await tester.pumpAndSettle();
 
       api.failNext = ApiError('That code is not right. Ask the customer again.', reason: 'WrongCode', status: 400);
@@ -394,7 +395,7 @@ void main() {
     testWidgets('the cash field starts at the amount to collect; an online order has none and sends 0', (tester) async {
       final api = FakeApi(signedIn: true, items: [delivery(status: 'OutForDelivery', cash: 0)]);
       await open(tester, api);
-      await tester.tap(find.text('#KH-261012-0001'));
+      await tester.tap(find.text('Store KH-261012-0001'));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('cash')), findsNothing);
@@ -408,7 +409,7 @@ void main() {
     testWidgets('a short code or a missing cash amount is caught on the phone, with no request to the server', (tester) async {
       final api = FakeApi(signedIn: true, items: [delivery(status: 'OutForDelivery')]);
       await open(tester, api);
-      await tester.tap(find.text('#KH-261012-0001'));
+      await tester.tap(find.text('Store KH-261012-0001'));
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byKey(const Key('otp')), '48');
@@ -426,7 +427,7 @@ void main() {
 
     testWidgets('the cash field warns when the amount is not the amount due', (tester) async {
       await open(tester, FakeApi(signedIn: true, items: [delivery(status: 'OutForDelivery')]));
-      await tester.tap(find.text('#KH-261012-0001'));
+      await tester.tap(find.text('Store KH-261012-0001'));
       await tester.pumpAndSettle();
       expect(find.textContaining('to collect.'), findsNothing); // starts at the amount due
 
@@ -445,7 +446,7 @@ void main() {
 
     testWidgets('the code field takes only digits, at most four', (tester) async {
       await open(tester, FakeApi(signedIn: true, items: [delivery(status: 'OutForDelivery')]));
-      await tester.tap(find.text('#KH-261012-0001'));
+      await tester.tap(find.text('Store KH-261012-0001'));
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byKey(const Key('otp')), '12ab3456');

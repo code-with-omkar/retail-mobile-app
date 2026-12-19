@@ -92,6 +92,7 @@ export interface UserContext {
 
 export interface User {
   id: string;
+  phone?: string;
   firstName: string;
   lastName: string;
   fullName: string;

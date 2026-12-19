@@ -49,6 +49,13 @@ public sealed record SignInResult<T>(SignInStatus Status, T? Value = default, st
 
 public interface ISignInService
 {
+    /// <summary>A delivery partner an administrator registered, by the number they just proved with a code. No account is ever made.</summary>
+    Task<SignInResult<AuthenticationResponse>> VerifyDeliveryOtpAsync(OtpVerifyRequest request, string? ipAddress, CancellationToken cancellationToken = default);
+
+    Task<SignInResult<AuthenticationResponse>> WidgetDeliverySignInAsync(WidgetSignInRequest request, string? ipAddress, CancellationToken cancellationToken = default);
+
+    Task<SignInResult<AuthenticationResponse>> GoogleDeliverySignInAsync(GoogleSignInRequest request, string? ipAddress, CancellationToken cancellationToken = default);
+
     /// <summary>Texts a code to the number. The answer is the same whether or not the number has an account.</summary>
     Task<SignInResult<OtpSentResponse>> RequestOtpAsync(OtpRequest request, string? ipAddress, CancellationToken cancellationToken = default);
 
@@ -96,6 +103,12 @@ public sealed record CustomerIdentity(Guid UserId, bool EmailVerified, bool HasP
 /// <summary>Persistence for text-message codes, verified numbers and Google links. Kept narrow so the rules can be tested without a database.</summary>
 public interface IIdentityStore
 {
+    /// <summary>The one active delivery partner with this number (+91XXXXXXXXXX); null when none or several have it.</summary>
+    Task<Guid?> FindDeliveryPartnerByPhoneAsync(string phone, CancellationToken cancellationToken = default);
+
+    /// <summary>The one active delivery partner with this email; null when none or several have it.</summary>
+    Task<Guid?> FindDeliveryPartnerByEmailAsync(string normalizedEmail, CancellationToken cancellationToken = default);
+
     Task<int> CountOtpRequestsSinceAsync(string phone, DateTime sinceUtc, CancellationToken cancellationToken = default);
     Task<OtpRecord?> GetOpenOtpAsync(string phone, string purpose, Guid? userId, DateTime nowUtc, int maxAttempts, CancellationToken cancellationToken = default);
 

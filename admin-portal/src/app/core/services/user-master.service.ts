@@ -15,6 +15,8 @@ export interface CreateUserRequest {
   status: UserStatus;
   staffCategory?: StaffCategory;
   permissions: string[];
+  /** A delivery partner signs in with a code sent to this mobile number. Empty removes it. */
+  phone?: string;
 }
 
 export interface RoleDefinition {
@@ -108,6 +110,7 @@ export class UserMasterService {
 
   updateUser(id: string, request: Partial<CreateUserRequest>): Observable<ApiResponse<User>> {
     return this.api.put<User>(`/users/${id}`, {
+      phone: request.phone,
       firstName: request.firstName,
       lastName: request.lastName,
       storeId: request.storeId,

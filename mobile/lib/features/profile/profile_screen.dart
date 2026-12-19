@@ -216,6 +216,13 @@ class ProfileScreen extends ConsumerWidget {
                     context.tr('Give a bonus, get a bonus'),
                     () => context.push('/refer'),
                   ),
+                if (user != null)
+                  _Tile(
+                    LucideIcons.lightbulb,
+                    context.tr('Suggest an improvement'),
+                    context.tr('Help us make the app better'),
+                    () => context.push('/suggest'),
+                  ),
                 _Tile(
                   LucideIcons.receiptText,
                   context.tr('My orders'),

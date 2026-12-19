@@ -57,6 +57,21 @@ public sealed class SignInController(ISignInService signIn, OtpSettings otp, Goo
     [EnableRateLimiting(RateLimitPolicies.Google)]
     public async Task<IActionResult> Google(GoogleSignInRequest request, CancellationToken cancellationToken) => Respond(await signIn.GoogleSignInAsync(request, Ip, cancellationToken));
 
+    [HttpPost("api/auth/delivery/otp/verify")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.OtpVerify)]
+    public async Task<IActionResult> DeliveryOtp(OtpVerifyRequest request, CancellationToken cancellationToken) => Respond(await signIn.VerifyDeliveryOtpAsync(request, Ip, cancellationToken));
+
+    [HttpPost("api/auth/delivery/otp/widget")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.OtpVerify)]
+    public async Task<IActionResult> DeliveryWidget(WidgetSignInRequest request, CancellationToken cancellationToken) => Respond(await signIn.WidgetDeliverySignInAsync(request, Ip, cancellationToken));
+
+    [HttpPost("api/auth/delivery/google")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Google)]
+    public async Task<IActionResult> DeliveryGoogle(GoogleSignInRequest request, CancellationToken cancellationToken) => Respond(await signIn.GoogleDeliverySignInAsync(request, Ip, cancellationToken));
+
     [HttpPost("api/account/phone/otp/request")]
     [Authorize]
     [EnableRateLimiting(RateLimitPolicies.OtpRequest)]

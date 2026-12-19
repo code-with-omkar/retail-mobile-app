@@ -684,3 +684,5 @@ Needs the `AddStoreOwnedCatalogue` database update. The menu now has **Catalogue
 | AD2 | Make ads for Home Top, Home Middle, Home Bottom, Profile Top. | Each shows at its own place. | ☐ | |
 | PI1 | Add a product with no picture whose name matches a product that has one. | The app shows the same picture. A product in a category with a picture shows the category's. | ☐ | |
 | PI2 | Upload the product's own picture. | The own picture replaces the borrowed one. | ☐ | |
+| SG1 | App: Profile → Suggest an improvement; write an idea and send. | A thank-you shows and the box clears. | ☐ | |
+| SG2 | Portal (admin): Insights → Suggestions. | The idea shows with the customer's name, phone and time. | ☐ | |

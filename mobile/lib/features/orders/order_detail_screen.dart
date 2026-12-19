@@ -30,7 +30,8 @@ class OrderSuccessScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final order = ref.watch(lastPlacedOrderProvider);
     final mine = order != null && order.id == id ? order : null;
-    final number = mine?.number ?? id;
+    // The store and the time identify the order; its number is not shown.
+    final which = mine == null ? null : [?mine.storeName, formatDate(mine.placedAt)].join(' · ');
     return AppScaffold(
       body: SafeArea(
         child: Padding(
@@ -56,6 +57,10 @@ class OrderSuccessScreen extends ConsumerWidget {
                   fontWeight: FontWeight.w900,
                 ),
               ),
+              if (which != null) ...[
+                const SizedBox(height: 6),
+                Text(which, textAlign: TextAlign.center, style: TextStyle(color: context.pal.onGround, fontWeight: FontWeight.w800)),
+              ],
               const SizedBox(height: 8),
               Consumer(
                 builder: (context, ref, _) {
@@ -66,9 +71,8 @@ class OrderSuccessScreen extends ConsumerWidget {
                   if (mine != null && mine.isScheduled) {
                     return Text(
                       context.tr(
-                        'Order #{id} is being prepared.\nDelivery: {when}',
+                        'Your order is being prepared.\nDelivery: {when}',
                         {
-                          'id': number,
                           'when': slotWords(
                             context,
                             mine.deliverySlotStart!,
@@ -85,12 +89,10 @@ class OrderSuccessScreen extends ConsumerWidget {
                   }
                   return Text(
                     eta == null
-                        ? context.tr('Order #{id} is being prepared.', {
-                            'id': number,
-                          })
+                        ? context.tr('Your order is being prepared.')
                         : context.tr(
-                            'Order #{id} is being prepared.\nExpected in about {n} minutes.',
-                            {'id': number, 'n': '$eta'},
+                            'Your order is being prepared.\nExpected in about {n} minutes.',
+                            {'n': '$eta'},
                           ),
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -299,12 +301,14 @@ class _DetailState extends ConsumerState<_Detail> {
       child: AppScaffold(
         appBar: appTopBar(
           context,
-          '${context.tr('Order')} #${order.number}',
+          order.storeName ?? context.tr('Order'),
           backFallback: '/orders',
         ),
         body: ListView(
+          key: ValueKey('order-detail-${order.number}'),
           padding: const EdgeInsets.fromLTRB(QC.gutter, 4, QC.gutter, 24),
           children: [
+            Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(formatDate(order.placedAt), style: TextStyle(color: context.pal.mutedOnGround, fontSize: 13))),
             if (arrival != null) ...[
               // v4: the live card. A small line (stage, shop, items), the arrival time as the big heading, and the four-step bar.
               Container(

@@ -192,7 +192,8 @@ public sealed class PushTests
         var only = sender.Sent.Single();
         Assert.Equal(["d1"], only.Tokens);
         Assert.Equal("Delivery", only.Message.Data["kind"]);
-        Assert.Contains("KHG-4", only.Message.Body);
+        Assert.DoesNotContain("KHG-4", only.Message.Body); // the order number is not shown
+        Assert.Contains("new order", only.Message.Body);
     }
 }
 

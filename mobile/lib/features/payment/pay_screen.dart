@@ -13,6 +13,7 @@ import '../../data/api/api_exception.dart';
 import '../../data/models.dart';
 import '../../data/payment_launcher.dart';
 import '../../data/providers.dart';
+import '../orders/orders_screen.dart' show formatDate;
 import '../../data/repositories/payment_repository.dart';
 import '../auth/auth_controller.dart';
 import '../notifications/notifications_controller.dart';
@@ -240,7 +241,7 @@ class _PayScreenState extends ConsumerState<PayScreen> {
           ] else ...[
             Surface(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${context.tr('Order')} #${order.number}', style: TextStyle(color: p.mutedOnCard, fontSize: 13)),
+                Text([?order.storeName, formatDate(order.placedAt)].join(' · '), style: TextStyle(color: p.mutedOnCard, fontSize: 13)),
                 const SizedBox(height: 4),
                 Text(rupees(order.total), style: TextStyle(color: p.onCard, fontSize: 34, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 4),

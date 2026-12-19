@@ -106,7 +106,7 @@ void main() {
       expect((attempt.storeId, attempt.addressId, attempt.place), ('seed-store', 'a1', null));
       expect(attempt.key, matches(RegExp(r'^[0-9a-f]{32}$')));
       expect(find.text('Order placed!'), findsOneWidget);
-      expect(find.textContaining('ORD-2000'), findsOneWidget);
+      expect(find.textContaining('Your order is being prepared'), findsOneWidget);
       expect(find.text('Pay ₹58 in cash on delivery.'), findsOneWidget);
       expect(shop.container.read(cartProvider), isEmpty);
       expect(shop.container.read(ordersProvider).value!.single.number, 'ORD-2000');
@@ -118,7 +118,7 @@ void main() {
 
       await _tapText(tester, 'Track order');
 
-      expect(find.text('Order #ORD-2000'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-detail-ORD-2000')), findsOneWidget);
       expect(find.text('Item total'), findsOneWidget);
       expect(find.text('Delivery fee'), findsOneWidget);
       expect(find.text('Handling fee'), findsOneWidget);

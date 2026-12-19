@@ -83,8 +83,8 @@ void main() {
 
       await _goOrders(tester);
 
-      expect(find.text('#ORD-1001'), findsOneWidget);
-      expect(find.text('#ORD-1002'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-ORD-1001')), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-ORD-1002')), findsOneWidget);
       expect(find.text('Delivered'), findsNWidgets(2), reason: 'the filter chip and the badge on the order');
       expect(find.text('Packed'), findsOneWidget);
       expect(find.text('3 items'), findsNWidgets(2), reason: '2 x 34 + 89 is 157, plus handling 5');
@@ -127,25 +127,25 @@ void main() {
 
       await tester.tap(find.text('Delivered').first);
       await tester.pumpAndSettle();
-      expect(find.textContaining('DONE-1'), findsOneWidget);
-      expect(find.textContaining('OLD-1'), findsOneWidget);
-      expect(find.textContaining('GONE-1'), findsNothing);
+      expect(find.byKey(const ValueKey('order-DONE-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-OLD-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-GONE-1')), findsNothing);
 
       await tester.tap(find.text('Last 30 days'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('DONE-1'), findsOneWidget);
-      expect(find.textContaining('OLD-1'), findsNothing);
+      expect(find.byKey(const ValueKey('order-DONE-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-OLD-1')), findsNothing);
 
       await tester.ensureVisible(find.text('Cancelled').first);
       await tester.tap(find.text('Cancelled').first, warnIfMissed: true);
       await tester.pumpAndSettle();
-      expect(find.textContaining('GONE-1'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-GONE-1')), findsOneWidget);
       expect(find.text('No orders match these filters'), findsNothing);
 
       await tester.tap(find.text('Any time'));
       await tester.tap(find.text('On the way').first);
       await tester.pumpAndSettle();
-      expect(find.textContaining('NEW-1'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-NEW-1')), findsOneWidget);
     });
 
     testWidgets('Reorder on a card puts the items in the cart and opens it', (tester) async {
@@ -166,7 +166,7 @@ void main() {
       await _goOrders(tester);
 
       expect(find.text('Harbor Point Dark Store'), findsOneWidget);
-      expect(find.text('#ORD-1001'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-ORD-1001')), findsOneWidget);
       expect(find.text('4.6'), findsOneWidget);
       expect(find.text(' (18)'), findsOneWidget);
     });
@@ -210,7 +210,7 @@ void main() {
       await tester.tap(find.byKey(const Key('rate-order')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Order #ORD-1001'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-detail-ORD-1001')), findsOneWidget);
     });
 
     testWidgets('a declined order says so', (tester) async {
@@ -229,7 +229,7 @@ void main() {
       expect(find.byType(SkeletonBox), findsWidgets);
       expect(find.text('No orders yet'), findsNothing);
       await tester.pumpAndSettle();
-      expect(find.text('#ORD-1001'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-ORD-1001')), findsOneWidget);
     });
 
     testWidgets('with no orders it invites the customer to shop', (tester) async {
@@ -248,7 +248,7 @@ void main() {
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
 
-      expect(find.text('#ORD-1001'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-ORD-1001')), findsOneWidget);
     });
 
     testWidgets('pulling down reads the orders again', (tester) async {
@@ -264,7 +264,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(app.orders.listCalls, greaterThan(before));
-      expect(find.text('#ORD-1003'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-ORD-1003')), findsOneWidget);
     });
 
     testWidgets('a guest is asked to sign in and no orders are read', (tester) async {
@@ -279,12 +279,12 @@ void main() {
     testWidgets('signing out hides the orders', (tester) async {
       final app = await _open(tester, orders: [sampleOrder()]);
       await _goOrders(tester);
-      expect(find.text('#ORD-1001'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-ORD-1001')), findsOneWidget);
 
       app.auth.become(const AuthState(AuthStatus.signedOut));
       await tester.pumpAndSettle();
 
-      expect(find.text('#ORD-1001'), findsNothing);
+      expect(find.byKey(const ValueKey('order-ORD-1001')), findsNothing);
       expect(find.text('Sign in to see your orders'), findsOneWidget);
     });
   });
@@ -294,10 +294,10 @@ void main() {
       await _open(tester, orders: [sampleOrder(deliveryFee: 25, handlingFee: 5)]);
       await _goOrders(tester);
 
-      await tester.tap(find.text('#ORD-1001'));
+      await tester.tap(find.byKey(const ValueKey('order-ORD-1001')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Order #ORD-1001'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-detail-ORD-1001')), findsOneWidget);
       expect(find.textContaining('Farm Milk'), findsOneWidget);
       expect(find.textContaining('Basmati Rice'), findsOneWidget);
       expect(find.text('₹68'), findsOneWidget, reason: '2 x 34');
@@ -315,7 +315,7 @@ void main() {
       await _open(tester, orders: [sampleOrder(deliveryFee: 0, receiverName: null)]);
       await _goOrders(tester);
 
-      await tester.tap(find.text('#ORD-1001'));
+      await tester.tap(find.byKey(const ValueKey('order-ORD-1001')));
       await tester.pumpAndSettle();
 
       expect(find.text('FREE'), findsOneWidget);
@@ -326,7 +326,7 @@ void main() {
       await _open(tester, orders: [sampleOrder(stage: OrderStage.rejected)]);
       await _goOrders(tester);
 
-      await tester.tap(find.text('#ORD-1001'));
+      await tester.tap(find.byKey(const ValueKey('order-ORD-1001')));
       await tester.pumpAndSettle();
 
       expect(find.text('Order placed'), findsOneWidget);
@@ -339,7 +339,7 @@ void main() {
       await _open(tester, orders: [sampleOrder()]);
       await _goOrders(tester);
 
-      await tester.tap(find.text('#ORD-1001'));
+      await tester.tap(find.byKey(const ValueKey('order-ORD-1001')));
       await tester.pumpAndSettle();
 
       for (final step in ['Order placed', 'Packed', 'Out for delivery', 'Delivered']) {
@@ -359,7 +359,7 @@ void main() {
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Order #ORD-9'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-detail-ORD-9')), findsOneWidget);
     });
 
     final tomato = sampleOrder(lines: const [
@@ -371,7 +371,7 @@ void main() {
 
     Future<void> openOrder(WidgetTester tester) async {
       await _goOrders(tester);
-      await tester.tap(find.text('#ORD-1001'));
+      await tester.tap(find.byKey(const ValueKey('order-ORD-1001')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Reorder'));
     }
@@ -433,7 +433,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(app.cart.calls.where((c) => c.startsWith('merge')), isEmpty);
       expect(app.cart.storeId, 'store-2');
-      expect(find.text('Order #ORD-1001'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-detail-ORD-1001')), findsOneWidget);
 
       await tester.ensureVisible(find.text('Reorder'));
       await tester.tap(find.text('Reorder'));

@@ -28,6 +28,11 @@ public sealed class SignInTests
 
     private sealed class FakeStore : IIdentityStore
     {
+        public Dictionary<string, Guid> PartnerPhones { get; } = [];
+        public Dictionary<string, Guid> PartnerEmails { get; } = [];
+        public Task<Guid?> FindDeliveryPartnerByPhoneAsync(string phone, CancellationToken cancellationToken = default) => Task.FromResult(PartnerPhones.TryGetValue(phone, out var id) ? id : (Guid?)null);
+        public Task<Guid?> FindDeliveryPartnerByEmailAsync(string normalizedEmail, CancellationToken cancellationToken = default) => Task.FromResult(PartnerEmails.TryGetValue(normalizedEmail, out var id) ? id : (Guid?)null);
+
         public List<FakeUser> Users { get; } = [];
         public List<(Guid Id, string Phone, string Purpose, Guid? UserId, string Hash, DateTime Created, DateTime Expires, int Failed, bool Used)> Codes { get; } = [];
 
@@ -330,6 +335,44 @@ public sealed class SignInTests
 
         Assert.Equal(SignInStatus.Forbidden, result.Status);
         Assert.Empty(rig.Store.UsedTokens);
+    }
+
+    // ---------------- delivery partners ----------------
+
+    [Fact]
+    public async Task A_registered_delivery_partner_signs_in_by_code_or_Google_and_nobody_else_gets_an_account()
+    {
+        var rig = Create();
+        var partner = new FakeUser { IsCustomer = false };
+        rig.Store.Users.Add(partner);
+        rig.Store.PartnerPhones[Plus] = partner.Id;
+        rig.Store.PartnerEmails["ravi@example.test"] = partner.Id;
+
+        var byCode = await rig.Service.VerifyDeliveryOtpAsync(new OtpVerifyRequest(Phone, await Ask(rig)), null);
+        Assert.Equal(SignInStatus.Succeeded, byCode.Status);
+
+        rig.Google.Tokens["ravi"] = Person("g-9", "Ravi@Example.test");
+        Assert.Equal(SignInStatus.Succeeded, (await rig.Service.GoogleDeliverySignInAsync(new GoogleSignInRequest("ravi"), null)).Status);
+
+        rig.Google.Tokens["stranger"] = Person("g-10", "someone@example.test");
+        Assert.Equal(SignInStatus.Forbidden, (await rig.Service.GoogleDeliverySignInAsync(new GoogleSignInRequest("stranger"), null)).Status);
+        Assert.Equal(SignInStatus.Unauthorized, (await rig.Service.VerifyDeliveryOtpAsync(new OtpVerifyRequest("9123456780", "000000"), null)).Status);
+        Assert.Single(rig.Store.Users);
+        Assert.Equal([partner.Id, partner.Id], rig.Issuer.Issued);
+    }
+
+    [Fact]
+    public async Task A_widget_token_signs_in_only_the_partner_whose_number_it_proves()
+    {
+        var rig = Widget();
+
+        Assert.Equal(SignInStatus.Forbidden, (await rig.Service.WidgetDeliverySignInAsync(new WidgetSignInRequest(Phone, "good"), null)).Status);
+        Assert.Empty(rig.Store.Users);
+
+        var partner = new FakeUser { IsCustomer = false };
+        rig.Store.Users.Add(partner);
+        rig.Store.PartnerPhones["+916000000000"] = partner.Id;
+        Assert.Equal(SignInStatus.Succeeded, (await rig.Service.WidgetDeliverySignInAsync(new WidgetSignInRequest("6000000000", "other"), null)).Status);
     }
 
     private static Rig Create(Guid? organization = null, Action<OtpSettings>? tune = null, bool noOrganization = false)

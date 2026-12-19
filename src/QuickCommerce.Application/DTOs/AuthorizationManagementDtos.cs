@@ -26,7 +26,8 @@ public sealed record ManagedUserResponse(
     [property: JsonConverter(typeof(JsonStringEnumConverter))] Role Role,
     [property: JsonConverter(typeof(JsonStringEnumConverter))] StaffCategory? StaffCategory,
     bool IsActive,
-    IReadOnlyList<AuthorizationPermissionResponse> Permissions);
+    IReadOnlyList<AuthorizationPermissionResponse> Permissions,
+    string? Phone = null);
 
 /// <summary>A password an administrator hands to a member of staff. It is shown this once and must be changed at the first sign-in.</summary>
 public sealed record TemporaryPasswordResponse(string TemporaryPassword);
@@ -40,7 +41,9 @@ public sealed record CreateManagedUserRequest(
     [property: JsonConverter(typeof(JsonStringEnumConverter))] Role Role,
     bool IsActive,
     [property: JsonConverter(typeof(JsonStringEnumConverter))] StaffCategory? StaffCategory = null,
-    IReadOnlyList<Guid>? StoreIds = null);
+    IReadOnlyList<Guid>? StoreIds = null,
+    // A delivery partner signs in with a code sent here. Left out = unchanged, empty = removed.
+    string? Phone = null);
 
 public sealed record UpdateManagedUserRequest(
     string FirstName,
@@ -49,7 +52,9 @@ public sealed record UpdateManagedUserRequest(
     [property: JsonConverter(typeof(JsonStringEnumConverter))] Role Role,
     bool IsActive,
     [property: JsonConverter(typeof(JsonStringEnumConverter))] StaffCategory? StaffCategory = null,
-    IReadOnlyList<Guid>? StoreIds = null);
+    IReadOnlyList<Guid>? StoreIds = null,
+    // A delivery partner signs in with a code sent here. Left out = unchanged, empty = removed.
+    string? Phone = null);
 
 public sealed record UpdateRolePermissionsRequest(IReadOnlyList<Guid> PermissionIds);
 

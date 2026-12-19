@@ -97,7 +97,7 @@ void main() {
     // Track order, then Back: lands on the orders list rather than doing nothing.
     await tester.tap(find.text('Track order'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Order #'), findsWidgets);
+    expect(find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('order-detail-')), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Your orders'), findsOneWidget);

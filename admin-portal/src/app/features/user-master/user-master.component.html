@@ -62,6 +62,14 @@
             placeholder="name@company.com"
             [error]="getFieldError('email')"
           ></app-input>
+
+          <app-input
+            formControlName="phone"
+            type="tel"
+            label="Mobile number (delivery partners sign in with it)"
+            placeholder="10-digit number"
+            [error]="getFieldError('phone')"
+          ></app-input>
         </div>
       </section>
 

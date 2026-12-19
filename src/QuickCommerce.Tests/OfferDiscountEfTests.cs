@@ -69,7 +69,7 @@ public sealed class OfferDiscountEfTests
             ids.Add(await Add(world, Offer(world, 15)));
             Assert.Equal(25, (await Percents(world))[world.Product.Id]);
 
-            // An offer that is cancelled, over, unpaid or for another store changes nothing.
+            // An offer that is cancelled, over, unpaid changes nothing; an offer made for another store still applies, offers are for everyone.
             var cancelled = Offer(world, 60);
             cancelled.IsActive = false;
             var over = Offer(world, 60);
@@ -80,8 +80,9 @@ public sealed class OfferDiscountEfTests
             ids.Add(await Add(world, over));
             ids.Add(await Add(world, later));
             ids.Add(await Add(world, Offer(world, 60, payment: PaymentState.Created)));
-            ids.Add(await Add(world, Offer(world, 60, stores: [await OtherStore(world)])));
             Assert.Equal(25, (await Percents(world))[world.Product.Id]);
+            ids.Add(await Add(world, Offer(world, 30, stores: [await OtherStore(world)])));
+            Assert.Equal(30, (await Percents(world))[world.Product.Id]);
 
             // A paid fee turns an unpaid offer on.
             await using (var db = world.Db())

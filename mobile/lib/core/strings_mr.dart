@@ -153,8 +153,8 @@ const marathi = <String, String>{
   'No delivery times are open right now.':
       'सध्या डिलिव्हरीच्या कोणत्याही वेळा उपलब्ध नाहीत.',
   'That delivery time is no longer available. Pick another time and place your order again.': 'ती डिलिव्हरीची वेळ आता उपलब्ध नाही. दुसरी वेळ निवडा आणि ऑर्डर पुन्हा द्या.',
-  'Order #{id} is being prepared.\nDelivery: {when}':
-      'ऑर्डर #{id} तयार होत आहे.\nडिलिव्हरी: {when}',
+  'Your order is being prepared.\nDelivery: {when}':
+      'तुमची ऑर्डर तयार होत आहे.\nडिलिव्हरी: {when}',
   'FESTIVE OFFER': 'सणाची ऑफर',
   'ENDS TODAY': 'आज संपते',
   'ENDS IN 1 DAY': '१ दिवसात संपते',
@@ -187,8 +187,8 @@ const marathi = <String, String>{
 
   // Orders
   'Order placed!': 'ऑर्डर दिली!',
-  'Order #{id} is being prepared.\nExpected in about {n} minutes.':
-      'ऑर्डर #{id} तयार होत आहे.\nसुमारे {n} मिनिटांत पोहोचेल.',
+  'Your order is being prepared.\nExpected in about {n} minutes.':
+      'तुमची ऑर्डर तयार होत आहे.\nसुमारे {n} मिनिटांत पोहोचेल.',
   'Track order': 'ऑर्डर ट्रॅक करा',
   'Continue shopping': 'खरेदी सुरू ठेवा',
   'Orders': 'ऑर्डर',
@@ -273,7 +273,7 @@ const marathi = <String, String>{
   'We do not deliver here yet': 'आम्ही अजून इथे डिलिव्हरी करत नाही',
   'Only a few left': 'थोडेच शिल्लक',
   'Arriving soon': 'लवकरच पोहोचेल',
-  'Order #{id} is being prepared.': 'ऑर्डर #{id} तयार होत आहे.',
+  'Your order is being prepared.': 'तुमची ऑर्डर तयार होत आहे.',
   // Accounts (P2)
   'Please wait…': 'कृपया थांबा…',
   'Save': 'जतन करा',
@@ -657,6 +657,7 @@ const marathi = <String, String>{
   'Ends {date}': '{date} ला संपते',
   'Offer has ended': 'ऑफर संपली आहे',
   'From': 'कडून',
+  'From {n} stores': '{n} दुकानांकडून',
   'Products in this offer': 'या ऑफरमधील वस्तू',
   'These products are not sold at your store.': 'या वस्तू तुमच्या दुकानात मिळत नाहीत.',
   'Top picks': 'खास निवड',
@@ -785,4 +786,13 @@ const marathi = <String, String>{
   'Tell the store what happened (optional)': 'काय झाले ते दुकानाला सांगा (ऐच्छिक)',
   'Sending…': 'पाठवत आहे…',
   'Send report': 'तक्रार पाठवा',
+  'Suggest an improvement': 'सुधारणा सुचवा',
+  'Help us make the app better': 'अ‍ॅप अधिक चांगले करण्यास मदत करा',
+  'What would make the app better for you?': 'तुमच्यासाठी अ‍ॅप कशामुळे अधिक चांगले होईल?',
+  'Write your idea here': 'तुमची कल्पना येथे लिहा',
+  'Write at least a few words.': 'किमान काही शब्द लिहा.',
+  'Send suggestion': 'सूचना पाठवा',
+  'Thank you! We have received your suggestion.': 'धन्यवाद! तुमची सूचना आम्हाला मिळाली.',
+  'Write between 5 and 1000 characters.': '५ ते १००० अक्षरे लिहा.',
+  'You have sent several suggestions today. Please try again tomorrow.': 'तुम्ही आज अनेक सूचना पाठवल्या आहेत. कृपया उद्या पुन्हा प्रयत्न करा.',
 };

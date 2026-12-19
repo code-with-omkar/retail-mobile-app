@@ -16,8 +16,7 @@ internal static class OfferDiscounts
 
         var rows = await db.Campaigns.AsNoTracking()
             .Where(campaign => campaign.IsActive && campaign.DiscountPercent > 0 && campaign.StartsAt <= now && campaign.EndsAt > now
-                && (campaign.PaymentStatus == PaymentState.NotRequired || campaign.PaymentStatus == PaymentState.Paid)
-                && (!campaign.Stores.Any() || campaign.Stores.Any(link => link.StoreId == storeId)))
+                && (campaign.PaymentStatus == PaymentState.NotRequired || campaign.PaymentStatus == PaymentState.Paid))
             .SelectMany(campaign => campaign.Products.Where(link => productIds.Contains(link.ProductId)).Select(link => new { link.ProductId, campaign.DiscountPercent }))
             .ToListAsync(cancellationToken);
         return rows.GroupBy(row => row.ProductId).ToDictionary(group => group.Key, group => OfferPricing.Best(group.Select(row => row.DiscountPercent)));

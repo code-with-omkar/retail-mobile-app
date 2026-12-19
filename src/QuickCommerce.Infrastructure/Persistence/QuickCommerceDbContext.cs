@@ -48,6 +48,7 @@ public sealed class QuickCommerceDbContext(DbContextOptions<QuickCommerceDbConte
     public DbSet<Coupon> Coupons => Set<Coupon>();
     public DbSet<ReferralSettings> ReferralSettings => Set<ReferralSettings>();
     public DbSet<Referral> Referrals => Set<Referral>();
+    public DbSet<Suggestion> Suggestions => Set<Suggestion>();
 
     public DbSet<Festival> Festivals => Set<Festival>();
     public DbSet<Ad> Ads => Set<Ad>();

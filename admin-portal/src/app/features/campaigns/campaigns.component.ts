@@ -106,7 +106,6 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
                 </div>
               </div>
             </ng-template>
-            <ng-template appCell="shops" let-c><span [title]="c.allStores ? '' : storeNames(c)">{{ shortStores(c) }}</span></ng-template>
             <ng-template appCell="when" let-c>{{ c.startsAt | date:'d MMM, h:mm a' }}<small *ngIf="c.discountPercent > 0 && c.endsAt">Ends {{ c.endsAt | date:'d MMM, h:mm a' }}</small></ng-template>
             <ng-template appCell="status" let-c><span class="badge" [ngClass]="'badge-' + c.status.toLowerCase()">{{ c.status === 'AwaitingPayment' ? 'Awaiting payment' : c.status }}</span></ng-template>
             <ng-template appCell="sent" let-c>{{ c.status === 'Sent' && c.notify ? c.recipientCount + ' customers' : '—' }}</ng-template>
@@ -173,18 +172,9 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
           </section>
 
           <section class="step">
-            <header><span class="n">2</span><div><h3>Who gets it</h3><p>Stores, and a festival look if it fits.</p></div></header>
-            <fieldset class="group" *ngIf="isAdmin()">
-              <legend>Stores</legend>
-              <p class="muted-card"><strong>{{ picked().size ? picked().size + ' of ' + stores().length + ' stores chosen' : 'Every store' }}</strong>. Choose none to send to every store.</p>
-              <div class="chips" *ngIf="picked().size"><span class="chip on" *ngFor="let s of pickedStoreList()">{{ s.name }} <button type="button" class="x" aria-label="Remove" (click)="toggle(s.id)">×</button></span></div>
-              <div class="find"><input type="search" name="storeSearch" [ngModel]="storeSearch()" (ngModelChange)="storeSearch.set($event)" placeholder="Search a store" /><button type="button" class="act" (click)="pickShownStores()">Choose all shown</button><button type="button" class="act ghost" [disabled]="!picked().size" (click)="picked.set(emptySet())">Clear</button></div>
-              <div class="pick-list">
-                <label class="pick" *ngFor="let s of shownStores()"><input type="checkbox" [checked]="picked().has(s.id)" (change)="toggle(s.id)" /><span>{{ s.name }}</span></label>
-                <p class="muted-card" *ngIf="!shownStores().length">No store matches.</p>
-              </div>
-            </fieldset>
-            <p class="muted-card" *ngIf="!isAdmin()">This offer is for your store and goes to customers who have ordered from it or shopped there.</p>
+            <header><span class="n">2</span><div><h3>Who gets it</h3><p>Everyone sees it, and a festival look if it fits.</p></div></header>
+            <p class="muted-card" *ngIf="isAdmin()">An offer is shown to every customer in the app, in every store.</p>
+            <p class="muted-card" *ngIf="!isAdmin()">This offer is shown to every customer in the app, in every store.</p>
             <fieldset class="group" *ngIf="festivals().length">
               <legend>Festival theme (optional)</legend>
               <label>Festival<select name="festivalId" [ngModel]="festivalId()" (ngModelChange)="chooseFestival($event)"><option value="">No festival</option><option *ngFor="let f of festivals()" [value]="f.id">{{ f.nameEnglish }} ({{ f.startDate | date:'d MMM' }} to {{ f.endDate | date:'d MMM' }})</option></select></label>
@@ -409,7 +399,7 @@ export class CampaignsComponent implements OnInit {
   private config = inject(ConfigService);
 
   readonly campaigns = signal<Campaign[]>([]);
-  readonly columns: DataColumn[] = [{ key: 'offer', label: 'Offer', width: '40%' }, { key: 'shops', label: 'Stores' }, { key: 'when', label: 'Send at' }, { key: 'status', label: 'Status' }, { key: 'sent', label: 'Sent to' }, { key: 'action', label: 'Action' }];
+  readonly columns: DataColumn[] = [{ key: 'offer', label: 'Offer', width: '40%' }, { key: 'when', label: 'Send at' }, { key: 'status', label: 'Status' }, { key: 'sent', label: 'Sent to' }, { key: 'action', label: 'Action' }];
   readonly page = signal(1);
   /** The new or edit form is open. */
   readonly creating = signal(false);

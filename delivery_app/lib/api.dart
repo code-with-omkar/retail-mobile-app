@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'passwordless.dart';
 import 'service.dart';
 
 /// What went wrong, in words the partner can act on. [reason] is the server's short code (`WrongCode`, `Locked`) when it sent one.
@@ -53,6 +54,7 @@ class Delivery {
     required this.deliveredAt,
     this.slotStart,
     this.slotEnd,
+    this.placedAt,
   });
 
   final String orderId, number, storeName, address, payment;
@@ -66,6 +68,19 @@ class Delivery {
 
   /// The window the customer chose for scheduled delivery (UTC); both null for an order wanted as soon as possible.
   final DateTime? slotStart, slotEnd;
+
+  /// When the customer placed the order (UTC).
+  final DateTime? placedAt;
+
+  /// "14 Dec, 6:05 pm" in India time.
+  String? placedText() {
+    final at = placedAt;
+    if (at == null) return null;
+    final t = at.toUtc().add(const Duration(hours: 5, minutes: 30));
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    return '${t.day} ${months[t.month - 1]}, $h:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'am' : 'pm'}';
+  }
 
   /// "Today, 2 pm - 3 pm" in India time, or null for an order wanted as soon as possible.
   String? windowText([DateTime? now]) {
@@ -110,6 +125,7 @@ class Delivery {
       items: [for (final i in (j['items'] as List? ?? const [])) '${(i as Map)['productNameSnapshot']}${(i['variantLabel'] as String?)?.isNotEmpty == true ? ' ${i['variantLabel']}' : ''} × ${i['quantity']}'],
       deliveredAt: j['deliveredAt'] == null ? null : DateTime.parse(j['deliveredAt'] as String).toLocal(),
       slotStart: j['deliverySlotStart'] == null ? null : DateTime.parse(j['deliverySlotStart'] as String).toUtc(),
+      placedAt: j['createdAt'] == null ? null : DateTime.tryParse(j['createdAt'] as String),
       slotEnd: j['deliverySlotEnd'] == null ? null : DateTime.parse(j['deliverySlotEnd'] as String).toUtc(),
     );
   }
@@ -157,13 +173,17 @@ class SecureTokenStore implements TokenStore {
   Future<void> write(String? token) => token == null ? _storage.delete(key: _key) : _storage.write(key: _key, value: token);
 }
 
-class HttpDeliveryApi implements DeliveryApi {
+class HttpDeliveryApi implements DeliveryApi, PasswordlessApi {
   HttpDeliveryApi({required String baseUrl, required this.tokens, Dio? dio}) : _dio = dio ?? Dio(BaseOptions(baseUrl: baseUrl, connectTimeout: const Duration(seconds: 10), receiveTimeout: const Duration(seconds: 20)));
 
   final Dio _dio;
   final TokenStore tokens;
   String? _access;
   bool _mustChange = false;
+
+  /// Marks a stored token from a sign-in by code or Google: there is no password to change then.
+  static const _noPassword = 'nopw:';
+  bool _passwordless = false;
 
   @override
   bool get mustChangePassword => _mustChange;
@@ -192,13 +212,21 @@ class HttpDeliveryApi implements DeliveryApi {
     }
 
     _access = data['accessToken'] as String;
-    _mustChange = (data['user'] as Map)['mustChangePassword'] == true;
-    await tokens.write(data['refreshToken'] as String);
+    _mustChange = !_passwordless && (data['user'] as Map)['mustChangePassword'] == true;
+    await tokens.write('${_passwordless ? _noPassword : ''}${data['refreshToken']}');
     return (data['user'] as Map)['displayName'] as String;
   }
 
+  /// The stored refresh token without its mark.
+  Future<String?> _token() async {
+    final stored = await tokens.read();
+    if (stored == null) return null;
+    _passwordless = stored.startsWith(_noPassword);
+    return _passwordless ? stored.substring(_noPassword.length) : stored;
+  }
+
   Future<bool> _refresh() async {
-    final token = await tokens.read();
+    final token = await _token();
     if (token == null) return false;
     try {
       await _adopt(await _dio.post('/api/auth/refresh', data: {'refreshToken': token}));
@@ -215,6 +243,7 @@ class HttpDeliveryApi implements DeliveryApi {
 
   @override
   Future<String> signIn(String username, String password) async {
+    _passwordless = false;
     try {
       return await _adopt(await _dio.post('/api/auth/login', data: {'username': username.trim(), 'password': password}));
     } on DioException catch (e) {
@@ -223,9 +252,33 @@ class HttpDeliveryApi implements DeliveryApi {
     }
   }
 
+  Future<String> _signInWithout(String path, Map<String, Object?> body) async {
+    _passwordless = true;
+    try {
+      return await _adopt(await _dio.post(path, data: body));
+    } on DioException catch (e) {
+      _fail(e);
+    }
+  }
+
+  @override
+  Future<SignInOptions> signInOptions() async => SignInOptions.fromJson(((await _dio.get<dynamic>('/api/auth/options')).data as Map)['data'] as Map<String, dynamic>);
+
+  @override
+  Future<String> signInWithGoogle(String idToken) => _signInWithout('/api/auth/delivery/google', {'idToken': idToken});
+
+  @override
+  Future<void> requestCode(String phone) => _open('/api/auth/otp/request', {'phone': phone});
+
+  @override
+  Future<String> signInWithCode(String phone, String code) => _signInWithout('/api/auth/delivery/otp/verify', {'phone': phone, 'code': code});
+
+  @override
+  Future<String> signInWithWidgetToken(String phone, String accessToken) => _signInWithout('/api/auth/delivery/otp/widget', {'phone': phone, 'accessToken': accessToken});
+
   @override
   Future<void> signOut() async {
-    final token = await tokens.read();
+    final token = await _token();
     try {
       if (token != null && _access != null) {
         await _dio.post('/api/auth/logout', data: {'refreshToken': token}, options: Options(headers: {'Authorization': 'Bearer $_access'}));
@@ -284,7 +337,7 @@ class HttpDeliveryApi implements DeliveryApi {
 
   @override
   Future<void> changePassword(String current, String next) async {
-    await _send('POST', '/api/auth/change-password', body: {'currentPassword': current, 'newPassword': next, 'refreshToken': await tokens.read()});
+    await _send('POST', '/api/auth/change-password', body: {'currentPassword': current, 'newPassword': next, 'refreshToken': await _token()});
     // A new token, without the mark that asked for the change.
     if (!await _refresh()) throw ApiError('Password saved. Sign in again.');
   }

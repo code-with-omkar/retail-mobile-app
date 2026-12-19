@@ -49,9 +49,9 @@ class _Body extends ConsumerWidget {
     final ends = offer.endsAt;
     final serviceable = ref.watch(serviceableStoresProvider).value ?? const <NearestStore>[];
     final selected = ref.watch(selectedStoreProvider).value;
-    // The stores of this offer that deliver here; an offer naming no store is for every store.
-    final here = offer.stores.isEmpty ? serviceable : serviceable.where((s) => offer.stores.any((o) => o.id == s.id)).toList();
-    final selectedHasIt = selected != null && (offer.stores.isEmpty || offer.stores.any((s) => s.id == selected.id));
+    // Offers are for everyone: any store that delivers here can be shopped from; the offer's own store is only shown as where it is from.
+    final here = serviceable;
+    final selectedHasIt = selected != null;
     return ListView(padding: const EdgeInsets.fromLTRB(QC.gutter, 8, QC.gutter, 24), children: [
       CelebrateOnce(offer.animation, child: LayoutBuilder(builder: (_, size) => OfferHero(offer, width: size.maxWidth))),
       if (offer.showCountdown && offer.running && ends != null) SaleCountdown(endsAt: ends, padding: const EdgeInsets.only(top: 10)),

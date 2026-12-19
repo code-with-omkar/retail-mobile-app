@@ -398,6 +398,10 @@ Status: built and tested on the throwaway database (13 Dec); migration `AddRefer
 
 The referrer's coupon is given once, when the friend's first order is delivered (and only while referrals are on). With no settings saved, referrals are **off**.
 
+## Suggestion box
+
+`POST api/customer/suggestions` `{ text }` (signed-in customer, 5 to 1000 characters, 5 a day). `GET api/admin/suggestions?page=&pageSize=` (administrators) lists them newest first with the customer's name and phone. Migration `AddSuggestions`.
+
 ## Ad positions and default product pictures (13 Dec)
 
 Status: built and tested on the throwaway database; migration `AdPositions` is **not yet applied to the dev database**.

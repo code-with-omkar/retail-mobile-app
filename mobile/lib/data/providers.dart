@@ -23,6 +23,7 @@ import 'repositories/ads_repository.dart';
 import 'repositories/delivery_slots_repository.dart';
 import 'repositories/favourites_repository.dart';
 import 'repositories/referral_repository.dart';
+import 'repositories/suggestion_repository.dart';
 import 'repositories/offers_repository.dart';
 import 'repositories/replacement_repository.dart';
 import 'repositories/tracking_repository.dart';
@@ -157,6 +158,11 @@ final favouritesRepositoryProvider = Provider<FavouritesRepository>((ref) {
 final referralRepositoryProvider = Provider<ReferralRepository>((ref) {
   final config = ref.watch(appConfigProvider);
   return config.useSeedData ? LocalReferralRepository() : ApiReferralRepository(ref.watch(apiClientProvider));
+});
+
+final suggestionRepositoryProvider = Provider<SuggestionRepository>((ref) {
+  final config = ref.watch(appConfigProvider);
+  return config.useSeedData ? LocalSuggestionRepository() : ApiSuggestionRepository(ref.watch(apiClientProvider));
 });
 
 /// The signed-in customer's referral page. Read again each time the screen opens.

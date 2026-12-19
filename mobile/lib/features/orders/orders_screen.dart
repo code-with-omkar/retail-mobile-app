@@ -306,7 +306,7 @@ class _FilteredOrdersState extends State<_FilteredOrders> {
                     padding: const EdgeInsets.fromLTRB(QC.gutter, 0, QC.gutter, 24),
                     itemCount: shown.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (_, i) => _OrderCard(shown[i]),
+                    itemBuilder: (_, i) => _OrderCard(shown[i], key: ValueKey('order-${shown[i].number}')),
                   ),
           ),
         ),
@@ -408,7 +408,7 @@ class _DashPainter extends CustomPainter {
 /// The order list card, laid out like a delivery app's: the shop and the state at the top, the items and the date, then the total with one
 /// action (Track while it is on its way, Reorder once it is over), and for a delivered order the shop's rating and what the customer gave.
 class _OrderCard extends ConsumerStatefulWidget {
-  const _OrderCard(this.order);
+  const _OrderCard(this.order, {super.key});
   final Order order;
 
   @override
@@ -466,7 +466,7 @@ class _OrderCardState extends ConsumerState<_OrderCard> {
                       children: [
                         Row(
                           children: [
-                            Expanded(child: Text(order.storeName ?? '#${order.number}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.onCard, fontWeight: FontWeight.w800, fontSize: 15))),
+                            Expanded(child: Text(order.storeName ?? formatDate(order.placedAt), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.onCard, fontWeight: FontWeight.w800, fontSize: 15))),
                             Icon(LucideIcons.chevronRight, size: 18, color: p.mutedOnCard),
                           ],
                         ),
@@ -474,7 +474,7 @@ class _OrderCardState extends ConsumerState<_OrderCard> {
                         Row(
                           children: [
                             // The number gives way (…) before the state does, so "Order placed" is always read in full.
-                            Expanded(child: order.storeName != null ? Text('#${order.number}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.mutedOnCard, fontSize: 12)) : const SizedBox.shrink()),
+                            Expanded(child: const SizedBox.shrink()),
                             const SizedBox(width: 8),
                             Icon(look.icon, size: 15, color: look.accent),
                             const SizedBox(width: 4),

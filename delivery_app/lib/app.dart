@@ -5,14 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
+import 'passwordless.dart';
 import 'passwords.dart';
 import 'location.dart';
 import 'push.dart';
 import 'service.dart';
-
-const _ink = Color(0xFF141118);
-const _yellow = Color(0xFFFFD400);
-const _green = Color(0xFF02F34C);
+import 'theme.dart';
 
 typedef OpenUri = Future<bool> Function(Uri uri);
 
@@ -37,12 +35,9 @@ class PartnerApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
         title: 'QuickCart Delivery',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: _yellow, primary: _ink, onPrimary: Colors.white, secondary: _yellow, brightness: Brightness.light),
-          useMaterial3: true,
-          filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: _ink, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)))),
-          inputDecorationTheme: InputDecorationTheme(border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
-        ),
+        theme: QC.theme(Brightness.light),
+        darkTheme: QC.theme(Brightness.dark),
+        themeMode: ThemeMode.system,
         builder: (_, child) => status == null ? child! : ServiceGate(check: status!, recheck: recheck, open: open, child: child!),
         home: _Gate(api: api, push: push, open: open, pollEvery: pollEvery, locate: locate, shareEvery: shareEvery),
       );
@@ -128,18 +123,21 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) => Scaffold(
         body: SafeArea(
           child: ListView(padding: const EdgeInsets.all(24), children: [
-            const SizedBox(height: 48),
-            const Icon(Icons.delivery_dining, size: 64),
-            const SizedBox(height: 12),
-            Text('QuickCart Delivery', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
-            const SizedBox(height: 32),
+            const SizedBox(height: 40),
+            Align(alignment: Alignment.centerLeft, child: Container(width: 72, height: 72, decoration: BoxDecoration(color: Pal.yellow, borderRadius: BorderRadius.circular(22)), child: const Icon(Icons.delivery_dining, size: 40, color: Pal.ink))),
+            const SizedBox(height: 20),
+            Text('QuickCart Delivery', style: QC.display(30)),
+            const SizedBox(height: 6),
+            Text('Sign in to see your deliveries.', style: TextStyle(color: context.pal.muted, fontSize: 15)),
+            const SizedBox(height: 28),
             TextField(controller: _user, key: const Key('username'), decoration: const InputDecoration(labelText: 'Username or email'), keyboardType: TextInputType.emailAddress, autocorrect: false),
             const SizedBox(height: 16),
             TextField(controller: _pass, key: const Key('password'), decoration: const InputDecoration(labelText: 'Password'), obscureText: true, onSubmitted: (_) => _go()),
-            if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, key: const Key('error'), style: const TextStyle(color: Color(0xFFB00060), fontWeight: FontWeight.w700))),
+            if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, key: const Key('error'), style: TextStyle(color: context.pal.error, fontWeight: FontWeight.w700))),
             const SizedBox(height: 24),
             FilledButton(onPressed: _busy ? null : _go, child: Text(_busy ? 'Signing in…' : 'Sign in')),
             TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ForgotPasswordScreen(api: widget.api))), child: const Text('Forgot password?')),
+            if (widget.api is PasswordlessApi) PasswordlessButtons(api: widget.api as PasswordlessApi, onSignedIn: widget.onSignedIn),
           ]),
         ),
       );
@@ -290,7 +288,7 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
             // Nothing could be loaded at all: a page of its own, which can also be pulled down to try again.
             ? ListView(children: [const SizedBox(height: 80), FullPageMessage(icon: Icons.cloud_off, title: 'Could not load', message: _error!, messageKey: const Key('list-error'), action: 'Retry', onAction: _load)])
             : ListView(padding: const EdgeInsets.all(16), children: [
-                if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('Could not refresh. Showing the last update.', key: const Key('list-error'), style: const TextStyle(color: Color(0xFFB00060), fontWeight: FontWeight.w700))),
+                if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('Could not refresh. Showing the last update.', key: const Key('list-error'), style: TextStyle(color: context.pal.error, fontWeight: FontWeight.w700))),
                 if (items.isEmpty) const Padding(padding: EdgeInsets.only(top: 80), child: Center(child: Text('Nothing to deliver right now.'))),
                 if (todo.any((d) => d.isOut)) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Sharing your distance with the customer while you deliver.', key: Key('sharing-note'), style: TextStyle(fontSize: 12))),
                 if (todo.isNotEmpty) const _Heading('To do'),
@@ -324,18 +322,19 @@ class _Card extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 12),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(QC.rCard),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text('#${d.number}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
-                _Chip(d.isReady ? 'Pick up' : d.isOut ? 'On the way' : 'Delivered', d.isDone ? _green : _yellow),
+                Expanded(child: Text(d.storeName, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+                _Chip(d.isReady ? 'Pick up' : d.isOut ? 'On the way' : 'Delivered', d.isDone ? context.pal.success : Pal.yellow),
               ]),
+              if (d.placedText() case final placed?) Text(placed, key: const Key('placed-line'), style: TextStyle(color: context.pal.muted)),
               const SizedBox(height: 8),
               Text(d.receiverName ?? 'Customer', style: const TextStyle(fontWeight: FontWeight.w700)),
               Text(d.address, maxLines: 2, overflow: TextOverflow.ellipsis),
-              if (d.windowText() case final window?) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Deliver $window', key: const Key('window-line'), style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF4B22C9)))),
+              if (d.windowText() case final window?) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Deliver $window', key: const Key('window-line'), style: TextStyle(fontWeight: FontWeight.w800, color: context.pal.accent))),
               const SizedBox(height: 8),
               Text(d.cashToCollect > 0 ? 'Collect ${rupees(d.cashToCollect)} cash' : 'Paid online', style: const TextStyle(fontWeight: FontWeight.w800)),
             ]),
@@ -349,7 +348,7 @@ class _Chip extends StatelessWidget {
   final String label;
   final Color color;
   @override
-  Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(999)), child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: _ink)));
+  Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(999)), child: Text(label, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: color == Pal.yellow ? Pal.ink : context.pal.onSuccess)));
 }
 
 class DetailScreen extends StatefulWidget {
@@ -432,15 +431,15 @@ class _DetailScreenState extends State<DetailScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text('#${d.number}')),
+        appBar: AppBar(title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(d.storeName, style: const TextStyle(fontSize: 18)), if (d.placedText() case final placed?) Text(placed, style: const TextStyle(fontSize: 12))])),
         body: ListView(padding: const EdgeInsets.all(16), children: [
-          Row(children: [_Chip(d.isReady ? 'Pick up at the store' : d.isOut ? 'On the way' : 'Delivered', d.isDone ? _green : _yellow)]),
+          Row(children: [_Chip(d.isReady ? 'Pick up at the store' : d.isOut ? 'On the way' : 'Delivered', d.isDone ? context.pal.success : Pal.yellow)]),
           const SizedBox(height: 16),
           _Block('Pick up from', [Text(d.storeName, style: const TextStyle(fontWeight: FontWeight.w800)), if (d.storePhone != null) TextButton.icon(onPressed: () => _call(d.storePhone), icon: const Icon(Icons.call_outlined), label: const Text('Call store'))]),
           _Block('Deliver to', [
             Text(d.receiverName ?? 'Customer', style: const TextStyle(fontWeight: FontWeight.w800)),
             Text(d.address),
-            if (d.windowText() case final window?) Text('Deliver $window', key: const Key('window-line'), style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF4B22C9))),
+            if (d.windowText() case final window?) Text('Deliver $window', key: const Key('window-line'), style: TextStyle(fontWeight: FontWeight.w800, color: context.pal.accent)),
             Wrap(spacing: 8, children: [
               if (d.receiverPhone != null) TextButton.icon(onPressed: () => _call(d.receiverPhone), icon: const Icon(Icons.call_outlined), label: const Text('Call customer')),
               TextButton.icon(onPressed: _navigate, icon: const Icon(Icons.navigation_outlined), label: const Text('Navigate')),
@@ -462,7 +461,7 @@ class _DetailScreenState extends State<DetailScreen> {
             if (d.cashToCollect > 0)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: TextField(key: const Key('cash'), controller: _cash, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: 'Cash collected (₹)', helperText: _cashNote, helperStyle: const TextStyle(color: Color(0xFFB00060), fontWeight: FontWeight.w700)), keyboardType: const TextInputType.numberWithOptions(decimal: true)),
+                child: TextField(key: const Key('cash'), controller: _cash, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: 'Cash collected (₹)', helperText: _cashNote, helperStyle: TextStyle(color: context.pal.error, fontWeight: FontWeight.w700)), keyboardType: const TextInputType.numberWithOptions(decimal: true)),
               ),
             FilledButton(
               key: const Key('deliver'),
@@ -472,7 +471,7 @@ class _DetailScreenState extends State<DetailScreen> {
           ],
           if (!d.isDone) TextButton.icon(key: const Key('could-not'), onPressed: _busy ? null : _couldNotDeliver, icon: const Icon(Icons.report_gmailerrorred_outlined), label: const Text('Could not deliver')),
           if (d.isDone) const Padding(padding: EdgeInsets.only(top: 8), child: Text('This delivery is complete.', style: TextStyle(fontWeight: FontWeight.w800))),
-          if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, key: const Key('error'), style: const TextStyle(color: Color(0xFFB00060), fontWeight: FontWeight.w700))),
+          if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, key: const Key('error'), style: TextStyle(color: context.pal.error, fontWeight: FontWeight.w700))),
         ]),
       );
 }
@@ -486,7 +485,7 @@ class _Block extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 12),
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontSize: 12, color: Colors.black54)), const SizedBox(height: 4), ...children]),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: TextStyle(fontSize: 12, color: context.pal.muted)), const SizedBox(height: 4), ...children]),
         ),
       );
 }
