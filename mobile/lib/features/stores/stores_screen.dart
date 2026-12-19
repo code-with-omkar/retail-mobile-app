@@ -360,7 +360,7 @@ class _StoreCard extends StatelessWidget {
                       height: 26,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(color: p.mutedOnCard, width: 2),
+                        border: Border.all(color: p.dark ? Colors.white70 : p.mutedOnCard, width: 2),
                       ),
                     ),
                 ],
@@ -403,7 +403,7 @@ class _StoreCard extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: range.toDouble(),
                     minHeight: 8,
-                    backgroundColor: p.dark ? p.border : Colors.white,
+                    backgroundColor: p.dark ? Colors.white24 : Colors.white,
                     valueColor: const AlwaysStoppedAnimation(Color(0xFF6A0FE8)),
                   ),
                 ),

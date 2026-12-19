@@ -175,10 +175,11 @@ class OffersRail extends ConsumerWidget {
 }
 
 /// An offer's banner: its festival card, its slim strip or its picture with the title on it.
-/// "From Harbor Point" for an offer one store made, "From 3 stores" for several; null for an offer for the whole business.
+/// "From Harbor Point" for an offer one store made, "From 3 stores" for two or three; null for an offer for the whole business or for more than three stores.
 String? storeLabel(BuildContext context, Offer offer) {
   final stores = offer.stores.where((s) => s.name.isNotEmpty).toList();
   if (stores.isEmpty) return null;
+  if (stores.length > 3) return null;
   if (stores.length == 1) return '${context.tr('From')} ${stores.single.name}';
   return context.tr('From {n} stores', {'n': '${stores.length}'});
 }
@@ -344,7 +345,7 @@ double? _shapedHeight(Offer o, double width) {
 }
 
 /// The most of the screen's height a Home banner takes on a wide screen.
-const _wideBannerShare = .45;
+const _wideBannerShare = .35;
 
 /// The most of the screen's height the popup's picture takes.
 const _popupPictureShare = .5;

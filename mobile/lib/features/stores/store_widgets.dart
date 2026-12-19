@@ -854,7 +854,7 @@ class _SheetRow extends StatelessWidget {
                   height: 24,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: p.mutedOnCard, width: 2),
+                    border: Border.all(color: p.dark ? Colors.white70 : p.mutedOnCard, width: 2),
                   ),
                 ),
             ],
