@@ -26,10 +26,14 @@ public sealed class SlotEfTests
         await new EfSlotStore(db).SetAsync(world.Store.Id, settings, "test", DateTime.UtcNow);
     }
 
-    private static Task<DateTime> NextWindow(World world, int skip = 0, int cutoff = 0, DateTime? now = null) => Task.FromResult(SlotRules.Windows(Settings(cutoff: cutoff), now ?? DateTime.UtcNow, _ => 0)[skip].StartUtc);
+    // The moment every checkout here happens: noon India time on a fixed day. Real time would make the windows on offer depend on the hour
+    // the test runs (and the hour could change between choosing a window and ordering it).
+    private static readonly DateTime Noon = new DateTime(2026, 11, 2, 12, 0, 0, DateTimeKind.Utc) - SlotRules.India;
+
+    private static Task<DateTime> NextWindow(World world, int skip = 0, int cutoff = 0, DateTime? now = null) => Task.FromResult(SlotRules.Windows(Settings(cutoff: cutoff), now ?? Noon, _ => 0)[skip].StartUtc);
 
     private static CheckoutCommit WithSlot(DateTime? start, string? key = null, string method = PaymentMethods.CashOnDelivery) =>
-        Commit(key ?? "k" + Guid.NewGuid().ToString("N")[..12]) with { SlotStart = start, PaymentMethod = method };
+        Commit(key ?? "k" + Guid.NewGuid().ToString("N")[..12]) with { SlotStart = start, PaymentMethod = method, Now = Noon };
 
     private static async Task<int> Booked(World world, DateTime start)
     {
