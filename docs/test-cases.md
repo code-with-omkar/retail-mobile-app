@@ -693,3 +693,10 @@ Needs the `AddStoreOwnedCatalogue` database update. The menu now has **Catalogue
 | OB1 | Portal: Offers; set two offers to Half row with orders 1 and 2, and a third to Full row, order 3. | In the app's Home, the two half banners sit side by side and the full one is on the next row. | ☐ | |
 | OB2 | Change the order numbers so the full banner is first. | The full banner moves to the top; the two half banners share the row below. | ☐ | |
 | OB3 | Set only one offer to Half row. | It fills its row; the rest show in the order set. | ☐ | |
+| DL1 | Portal: Users; open the delivery partner and fill **Mobile number** and a Gmail address; save. | Saved. | ☐ | |
+| DL2 | Delivery app: Sign in with mobile OTP; enter the partner's number and the code. | Signed in and the orders list opens, with no change-password prompt. | ☐ | |
+| DL3 | Same screen with a number no partner has. | A clear "not registered" message; nobody is signed in or created. | ☐ | |
+| DL4 | Delivery app: Sign in with Google using the partner's Gmail (needs the Firebase SHA-1). | Signed in. A Google account with a different email is refused. | ☐ | |
+| ON1 | Customer app: Orders, an order, payment and the order-placed screen. | Each shows the store name and date and time, never the order number. | ☐ | |
+| ON2 | Delivery app: orders list and an order. | Each shows the store name and the time it was placed, not the order number. | ☐ | |
+| ON3 | Give an order to the partner with the delivery app in the background. | The alert says a new order was given to you, with no order number. | ☐ | |

@@ -149,6 +149,16 @@ Nothing in the code changes. The button appears on Sign in, Log in and Create ac
 3. API: set `Google:ClientIds:0` to the **Web** client id (user-secrets in development) and restart.
 4. App: build with `--dart-define=GOOGLE_SERVER_CLIENT_ID=<web client id>`.
 
+### Delivery partner sign-in by mobile code or Google (Dec 2026)
+
+The delivery app's sign-in page has **Sign in with mobile OTP** and **Sign in with Google** under the password form. Password sign-in stays.
+
+- **Who can sign in:** only a delivery partner an administrator already added in the portal (Users). Nothing is created at sign-in. A number or Gmail that matches no partner is refused.
+- **OTP:** matches the partner's **Mobile number** (Users form). It uses the same `Otp:Sender` setting as the customer app (section 4), so with `Msg91Widget` the app sends the code through the MSG91 widget and the API checks the token (`/api/auth/delivery/otp/widget`); with `Log` the code is written to the API log (development only); with `Off` the button is refused.
+- **Google:** matches the partner's **email** to the Google account. The API checks the token against `Google:ClientIds` (the same Web client id as the customer app). Build the delivery app with `--dart-define=GOOGLE_SERVER_CLIENT_ID=<web client id>` (it can sit in `config/*.local.json`).
+- **Firebase:** add the SHA-1 of each signing certificate (debug, release, Play) to the **delivery** Android app `com.quickcart.quickcart_delivery` in the same Firebase project, and download its `google-services.json` again. Development: the debug SHA-1 still has to be added (pending).
+- **Temporary password:** a partner who signs in by OTP or Google is not asked to change a temporary password.
+
 Development (Firebase project `quickcart-f5f5f`, Google sign-in enabled, debug SHA-1 added 4 Dec 2026): Web client id `605360978986-1dt308e0b6n9epah1c68br70dlcs7539.apps.googleusercontent.com` (public, not a secret). Release and Play signing SHA-1 are still to be added.
 
 ## 7. Apps and portal
