@@ -10,6 +10,7 @@ import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/api/api_exception.dart';
+import '../../data/otp_widget_client.dart';
 import '../../data/providers.dart';
 import 'auth_controller.dart';
 import 'auth_widgets.dart';
@@ -60,6 +61,13 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   }
 
   String _message(Object e) {
+    final text = _plainMessage(e);
+    final reasons = e is ApiException ? e.errors.where((item) => item.startsWith(providerReasonPrefix)) : const <String>[];
+    if (kDebugMode && reasons.isNotEmpty) debugPrint('[otp] code service said: ${reasons.first}');
+    return otpShowProviderReason && reasons.isNotEmpty ? '$text\n${reasons.first}' : text;
+  }
+
+  String _plainMessage(Object e) {
     if (kDebugMode) debugPrint('[otp] failed: $e');
     return switch (e) {
       UnauthorizedException() => context.tr('That code is not valid or has expired. Check it or ask for a new one.'),

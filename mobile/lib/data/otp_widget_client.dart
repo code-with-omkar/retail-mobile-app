@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:sendotp_flutter_sdk/sendotp_flutter_sdk.dart';
 
 import 'api/api_exception.dart';
@@ -58,12 +60,42 @@ class Msg91OtpWidgetClient implements OtpWidgetClient {
       answer = await action();
     } catch (error) {
       // The package reports an HTTP refusal and a lost connection the same way; the status in its text tells them apart.
-      if (RegExp(r'data: 4\d\d').hasMatch('$error')) throw _refused(wrongCode);
+      if (RegExp(r'data: 4\d\d').hasMatch('$error')) throw _refused(wrongCode, providerReason('$error'));
       throw const NetworkException(_failed);
     }
-    if (answer == null || answer['type'] != 'success') throw _refused(wrongCode);
+    if (answer == null || answer['type'] != 'success') throw _refused(wrongCode, _clean(answer?['message']));
     return answer;
   }
 
-  static ApiException _refused(bool wrongCode) => wrongCode ? const UnauthorizedException(_failed) : const ServerException(_failed);
+  static ApiException _refused(bool wrongCode, String? reason) {
+    final errors = reason == null ? const <String>[] : ['$providerReasonPrefix$reason'];
+    return wrongCode ? UnauthorizedException(_failed, errors: errors) : ServerException(_failed, errors: errors);
+  }
+
+  /// MSG91's own short reason ("OTP not match", "OTP expired"...) from the package's error text, which ends with the HTTP
+  /// status and the answer's body. Null when there is none. Digits in a row (a code or a number) are never kept.
+  static String? providerReason(String error) {
+    final body = RegExp(r'data: \d{3}, (.*)$', dotAll: true).firstMatch(error)?.group(1);
+    if (body == null) return null;
+    try {
+      final decoded = jsonDecode(body);
+      return decoded is Map ? _clean(decoded['message']) : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static String? _clean(Object? text) {
+    if (text is! String) return null;
+    final clean = text.replaceAll(RegExp(r'[0-9]{4,}'), '…').replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (clean.isEmpty) return null;
+    return clean.length > 100 ? '${clean.substring(0, 100)}…' : clean;
+  }
 }
+
+/// Marks an entry of [ApiException.errors] as the code service's own reason, so a screen can tell it from the API's messages.
+const providerReasonPrefix = 'MSG91: ';
+
+/// `--dart-define=OTP_SHOW_PROVIDER_REASON=true` adds the code service's own reason under the sign-in code error (for testing
+/// with the real service). Off by default: customers see only the translated message.
+const otpShowProviderReason = bool.fromEnvironment('OTP_SHOW_PROVIDER_REASON');

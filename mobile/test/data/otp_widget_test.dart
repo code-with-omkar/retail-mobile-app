@@ -41,6 +41,8 @@ const _options = {
 }
 
 void main() {
+  providerReasonTests();
+
   test('with a widget on the server, the app sends the code itself and gives the server only the access token', () async {
     final (auth, widget, repo) = _setUp();
     auth.adapter
@@ -105,5 +107,26 @@ void main() {
     await repo.verifyPhone(phone: '9876543210', code: '123456');
 
     expect(auth.paths, ['GET /api/auth/options', 'POST /api/account/phone/otp/widget']);
+  });
+}
+
+void providerReasonTests() {
+  group('the code service\'s own reason', () {
+    const wrapped = 'Exception: Error verifying OTP: Exception: Failed to post data: 400, ';
+
+    test('is read from the answer the package puts at the end of its error', () {
+      expect(Msg91OtpWidgetClient.providerReason('$wrapped{"type":"error","message":"otp not match","code":"703"}'), 'otp not match');
+    });
+
+    test('is empty when the answer is not JSON or has no message', () {
+      expect(Msg91OtpWidgetClient.providerReason('${wrapped}Bad Gateway'), isNull);
+      expect(Msg91OtpWidgetClient.providerReason('$wrapped{"type":"error"}'), isNull);
+      expect(Msg91OtpWidgetClient.providerReason('Exception: connection lost'), isNull);
+    });
+
+    test('never keeps digits in a row, and is cut short', () {
+      expect(Msg91OtpWidgetClient.providerReason('$wrapped{"message":"no number 919876543210 here"}'), 'no number … here');
+      expect(Msg91OtpWidgetClient.providerReason('$wrapped{"message":"${'x' * 300}"}')!.length, 101);
+    });
   });
 }
