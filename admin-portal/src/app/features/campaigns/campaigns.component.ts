@@ -29,6 +29,8 @@ declare const Razorpay: any;
 interface Campaign {
   id: string;
   pictureShape?: string | null;
+  bannerSize?: 'full' | 'half';
+  bannerOrder?: number;
   showCountdown?: boolean;
   cardDesign?: string | null;
   ribbon?: string | null;
@@ -125,6 +127,8 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
                     <button type="button" class="design-tile" role="radio" *ngFor="let d of designs" [attr.aria-checked]="editDesign === d.key" [class.on]="editDesign === d.key" (click)="editDesign = d.key"><span class="swatch" [style.background]="d.bg"></span>{{ d.name }}</button>
                   </div>
                   <label class="check" *ngIf="c.imageUrl"><input type="checkbox" [(ngModel)]="editKeepPicture" name="editKeepPicture" /> Keep the uploaded picture</label>
+                  <label>Banner width on Home<select name="editBannerSize" [(ngModel)]="editBannerSize"><option value="full">Full row</option><option value="half">Half row</option></select></label>
+                  <label>Banner order (lower first)<input type="number" name="editBannerOrder" [(ngModel)]="editBannerOrder" min="-999" max="999" /></label>
                   <p class="muted-card">Picture and animation size: <strong>{{ shapeHint(editShape) }}</strong></p>
                   <app-size-picker [value]="editShape" (valueChange)="editShape = $event"></app-size-picker>
                   <label class="check" *ngIf="c.discountPercent > 0 && c.endsAt"><input type="checkbox" name="editCountdown" [(ngModel)]="editCountdown" /> Show a sale countdown in the app</label>
@@ -195,6 +199,12 @@ interface ProductChoice { id: string; name: string; price: number; imageUrl?: st
                 <button type="button" class="design-tile" role="radio" *ngFor="let d of designs" [attr.aria-checked]="cardDesign === d.key" [class.on]="cardDesign === d.key" (click)="cardDesign = d.key"><span class="swatch" [style.background]="d.bg"></span>{{ d.name }}</button>
               </div>
               <p class="muted-card">A festival design draws the festival's colours, its English and Marathi name, your offer title as the line, a countdown to the end of the discount and a button. Pick Plain for the usual banner.</p>
+            </fieldset>
+            <fieldset class="group" *ngIf="isAdmin()">
+              <legend>Banner on Home</legend>
+              <p class="muted-card">A <strong>full</strong> banner takes a row of its own. Two <strong>half</strong> banners next to each other share a row. Lower numbers show first.</p>
+              <label>Width<select name="bannerSize" [(ngModel)]="bannerSize"><option value="full">Full row</option><option value="half">Half row</option></select></label>
+              <label>Order<input type="number" name="bannerOrder" [(ngModel)]="bannerOrder" min="-999" max="999" /></label>
             </fieldset>
             <fieldset class="group">
               <legend>Card picture (optional)</legend>
@@ -683,6 +693,8 @@ export class CampaignsComponent implements OnInit {
   readonly editing = signal<Campaign | null>(null);
   editDesign = '';
   editShape = '';
+  editBannerSize: 'full' | 'half' = 'full';
+  editBannerOrder = 0;
   editCountdown = false;
   editKeepPicture = true;
   editRibbon = '';
@@ -705,6 +717,8 @@ export class CampaignsComponent implements OnInit {
     this.editing.set(c);
     this.editDesign = c.cardDesign ?? '';
     this.editShape = c.pictureShape ?? '';
+    this.editBannerSize = c.bannerSize ?? 'full';
+    this.editBannerOrder = c.bannerOrder ?? 0;
     this.editCountdown = !!c.showCountdown;
     this.editKeepPicture = true;
     this.editRibbon = c.ribbon ?? '';
@@ -717,7 +731,7 @@ export class CampaignsComponent implements OnInit {
     const c = this.editing();
     if (!c || this.busy()) return;
     this.busy.set(true); this.error.set(null); this.notice.set(null);
-    const body = { cardDesign: this.editDesign || null, imageUrl: this.editKeepPicture ? (c.imageUrl ?? null) : null, ribbon: this.editRibbon.trim() || null, animation: this.editAnimation || null, cardAnimationUrl: this.editCardUrl ?? '', cardAnimationColor: this.editCardColor, pictureShape: this.editShape, showCountdown: this.editCountdown };
+    const body = { cardDesign: this.editDesign || null, imageUrl: this.editKeepPicture ? (c.imageUrl ?? null) : null, ribbon: this.editRibbon.trim() || null, animation: this.editAnimation || null, cardAnimationUrl: this.editCardUrl ?? '', cardAnimationColor: this.editCardColor, pictureShape: this.editShape, bannerSize: this.editBannerSize, bannerOrder: Number(this.editBannerOrder) || 0, showCountdown: this.editCountdown };
     this.api.put<Campaign>('/admin/campaigns/' + c.id + '/card', body).subscribe({
       next: () => { this.busy.set(false); this.editing.set(null); this.notice.set('Card changed.'); this.load(); },
       error: e => { this.busy.set(false); this.error.set(e?.message ?? 'Could not change the card.'); },
@@ -754,6 +768,8 @@ export class CampaignsComponent implements OnInit {
   cardDesign = '';
   /** The chosen picture size; empty is the default banner. */
   pictureShape = '';
+  bannerSize: 'full' | 'half' = 'full';
+  bannerOrder = 0;
   showCountdown = false;
   shapeRatio(key: string) { return sizeOf(key).ratio; }
   shapeHint(key: string) { return sizeHint(key); }
@@ -809,6 +825,8 @@ export class CampaignsComponent implements OnInit {
       welcomeAnimationColor: this.isAdmin() && this.showOnWelcome ? this.welcomeAnimationColor : null,
       imageUrl: this.imageUrl(),
       pictureShape: this.pictureShape || null,
+      bannerSize: this.isAdmin() ? this.bannerSize : 'full',
+      bannerOrder: this.isAdmin() ? Number(this.bannerOrder) || 0 : 0,
       showCountdown: !!this.discountPercent && this.showCountdown,
       cardDesign: this.isAdmin() && this.cardDesign && !this.festivalId() ? this.cardDesign : null,
       festivalId: this.festivalId() || null,
@@ -832,7 +850,7 @@ export class CampaignsComponent implements OnInit {
         this.titleEn = this.bodyEn = this.titleMr = this.bodyMr = this.startsAt = this.endsAt = this.productSearch = '';
         this.notify = true; this.showOnLoad = false; this.showOnWelcome = false; this.welcomeAnimationUrl = null; this.welcomeAnimationColor = null; this.discountPercent = null;
         this.imageUrl.set(null); this.productResults.set([]); this.pickedProducts.set(new Map());
-        this.cardDesign = ''; this.pictureShape = ''; this.showCountdown = false; this.ribbon = ''; this.animation = ''; this.festivalId.set('');
+        this.cardDesign = ''; this.pictureShape = ''; this.bannerSize = 'full'; this.bannerOrder = 0; this.showCountdown = false; this.ribbon = ''; this.animation = ''; this.festivalId.set('');
         this.picked.set(new Set());
         this.load();
       },

@@ -399,6 +399,20 @@ describe('CampaignsComponent', () => {
     expect(c.error()).toBe('Choose when the offer starts.');
   });
 
+  it('an administrator sets how wide a banner is on Home and where it sits among the others', () => {
+    const api = apiWith({ get: baseGet(), put: { '/admin/campaigns/c1/card': {} } });
+    const { c } = open(Role.Admin, api);
+
+    c.startEdit({ ...(campaign() as object), bannerSize: 'half', bannerOrder: 3 } as never);
+    expect(c.editBannerSize).toBe('half');
+    expect(c.editBannerOrder).toBe(3);
+    c.editBannerSize = 'full';
+    c.editBannerOrder = 1;
+    c.saveCard();
+
+    expect(api.put).toHaveBeenLastCalledWith('/admin/campaigns/c1/card', expect.objectContaining({ bannerSize: 'full', bannerOrder: 1 }));
+  });
+
   it('an administrator changes the card of an existing offer; the picture can be kept or dropped', () => {
     const api = apiWith({ get: baseGet(), put: { '/admin/campaigns/c1/card': {} } });
     const { c } = open(Role.Admin, api);
@@ -408,7 +422,7 @@ describe('CampaignsComponent', () => {
     expect(c.editDesign).toBe('');
     c.editDesign = 'holi';
     c.saveCard();
-    expect(api.put).toHaveBeenLastCalledWith('/admin/campaigns/c1/card', { cardDesign: 'holi', imageUrl: '/media/o.jpg', ribbon: null, animation: null, cardAnimationUrl: '', cardAnimationColor: null, pictureShape: '', showCountdown: false });
+    expect(api.put).toHaveBeenLastCalledWith('/admin/campaigns/c1/card', { cardDesign: 'holi', imageUrl: '/media/o.jpg', ribbon: null, animation: null, cardAnimationUrl: '', cardAnimationColor: null, pictureShape: '', bannerSize: 'full', bannerOrder: 0, showCountdown: false });
     expect(c.notice()).toBe('Card changed.');
     expect(c.editing()).toBeNull();
 
@@ -416,7 +430,7 @@ describe('CampaignsComponent', () => {
     c.editDesign = '';
     c.editKeepPicture = false;
     c.saveCard();
-    expect(api.put).toHaveBeenLastCalledWith('/admin/campaigns/c1/card', { cardDesign: null, imageUrl: null, ribbon: null, animation: null, cardAnimationUrl: '', cardAnimationColor: null, pictureShape: '', showCountdown: false });
+    expect(api.put).toHaveBeenLastCalledWith('/admin/campaigns/c1/card', { cardDesign: null, imageUrl: null, ribbon: null, animation: null, cardAnimationUrl: '', cardAnimationColor: null, pictureShape: '', bannerSize: 'full', bannerOrder: 0, showCountdown: false });
   });
 
   it('a failed card change shows the error and keeps the editor open', () => {

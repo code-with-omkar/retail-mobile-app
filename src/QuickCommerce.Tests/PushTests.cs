@@ -165,6 +165,27 @@ public sealed class PushTests
     }
 
     [Fact]
+    public async Task An_offer_push_carries_its_picture_and_opens_the_offer()
+    {
+        var (store, sender, user) = (new FakeStore(), new FakeSender(), Guid.NewGuid());
+        await store.SaveDeviceAsync(user, "en1", DeviceApps.Customer, "en", Now, 5);
+        var offer = new Campaign { Id = Guid.NewGuid(), TitleEn = "Diwali sale", BodyEn = "Sweets for less.", ImageUrl = "/media/offers/d.jpg" };
+        var note = new Notification { CustomerId = Guid.NewGuid(), Type = NotificationTypes.Offer, Category = NotificationCategories.Offer, Title = offer.TitleEn, Message = offer.BodyEn!, CampaignId = offer.Id, Campaign = offer };
+        store.Waiting.Add(new PendingPush(note, user));
+
+        await new PushDispatcher(store, sender, new PushSettings { ImageBaseUrl = "https://api.example.com/" }, new Clock()).SendWaitingAsync();
+        var message = sender.Sent.Single().Message;
+        Assert.Equal("https://api.example.com/media/offers/d.jpg", message.ImageUrl);
+        Assert.Equal(offer.Id.ToString(), message.Data["offerId"]);
+
+        // With no public address set, the picture is left out rather than sent as a link no phone can open.
+        sender.Sent.Clear();
+        store.Waiting.Add(new PendingPush(note, user));
+        await new PushDispatcher(store, sender, new PushSettings(), new Clock()).SendWaitingAsync();
+        Assert.Null(sender.Sent.Single().Message.ImageUrl);
+    }
+
+    [Fact]
     public async Task One_that_cannot_be_sent_is_put_back_and_one_without_a_phone_is_simply_done()
     {
         var (store, sender, user) = (new FakeStore(), new FakeSender { Down = true }, Guid.NewGuid());

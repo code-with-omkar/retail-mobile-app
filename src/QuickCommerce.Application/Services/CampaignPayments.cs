@@ -36,7 +36,9 @@ public static class CampaignMapping
         campaign.CardAnimationUrl,
         campaign.CardAnimationColor,
         campaign.PictureShape,
-        campaign.ShowCountdown);
+        campaign.ShowCountdown,
+        campaign.BannerSize,
+        campaign.BannerOrder);
 
     public static string StatusOf(Campaign campaign) =>
         !campaign.IsActive ? CampaignStatuses.Cancelled

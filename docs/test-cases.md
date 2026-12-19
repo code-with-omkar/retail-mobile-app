@@ -686,3 +686,10 @@ Needs the `AddStoreOwnedCatalogue` database update. The menu now has **Catalogue
 | PI2 | Upload the product's own picture. | The own picture replaces the borrowed one. | ☐ | |
 | SG1 | App: Profile → Suggest an improvement; write an idea and send. | A thank-you shows and the box clears. | ☐ | |
 | SG2 | Portal (admin): Insights → Suggestions. | The idea shows with the customer's name, phone and time. | ☐ | |
+| HS1 | Portal: Marketing → Home layout; move Only for you up, switch it on, set a colour, 2 rows, large boxes; Save. | Saved. The customer app's Home (reopened) shows it in that place, in that colour, in 2 rows. | ☐ | |
+| HS2 | Attach an offer to Special offer and switch it on. | The app shows the offer's products under "Special offer"; See offer opens the offer. | ☐ | |
+| HS3 | Switch Buy again off. | It no longer shows on Home, in any store. | ☐ | |
+| HS4 | Special offer on, no offer attached; switch store in the app. | Products of every running offer show, each labelled with the store that made it, in every store. | ☐ | |
+| OB1 | Portal: Offers; set two offers to Half row with orders 1 and 2, and a third to Full row, order 3. | In the app's Home, the two half banners sit side by side and the full one is on the next row. | ☐ | |
+| OB2 | Change the order numbers so the full banner is first. | The full banner moves to the top; the two half banners share the row below. | ☐ | |
+| OB3 | Set only one offer to Half row. | It fills its row; the rest show in the order set. | ☐ | |

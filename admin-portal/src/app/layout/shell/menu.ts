@@ -17,6 +17,7 @@ export const MENU: NavItem[] = [
   { group: 'Catalogue', label: 'Catalogue', icon: 'box', route: '/catalogue', requiredRoles: EVERYONE },
   { group: 'Catalogue', label: 'Stores', icon: 'store', route: '/stores', requiredRoles: EVERYONE },
   { group: 'Marketing', label: 'Offers', icon: 'tag', route: '/campaigns', requiredRoles: EVERYONE },
+  { group: 'Marketing', label: 'Home layout', icon: 'image', route: '/home-layout', requiredRoles: ADMINS },
   { group: 'Marketing', label: 'Ads', icon: 'image', route: '/ads', requiredRoles: ADMINS },
   { group: 'Marketing', label: 'Coupons', icon: 'ticket', route: '/coupons', requiredRoles: ADMINS },
   { group: 'Marketing', label: 'Referral', icon: 'gift', route: '/referral', requiredRoles: ADMINS },

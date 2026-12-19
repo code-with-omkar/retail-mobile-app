@@ -10,6 +10,8 @@ Built 1 December 2026 with Firebase Cloud Messaging, the same service MolBhav us
 | Delivery app | An order is given to the partner (English or the language registered; the app registers English) | The delivery list refreshes |
 | Portal | Nothing. It has its own sound and alert | |
 
+What a message carries: the title and text (a long text opens out), the small QuickCart icon on the brand yellow, the "updates" channel (so it pops up), and for an offer the picture (shown large) and the offer it opens (a tap goes to the offer, an order message to the order). The picture is sent only when `Push:ImageBaseUrl` is set, because the phone must be able to open the link. Google drops a message not collected within `Push:MaxAgeMinutes`.
+
 A notification older than `Push:MaxAgeMinutes` is not pushed (it stays in the app's list). A phone belongs to whoever signed in on it last; signing out stops messages to it.
 
 ## Set-up (owner)

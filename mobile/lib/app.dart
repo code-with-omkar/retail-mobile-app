@@ -187,7 +187,7 @@ class _QuickCartAppState extends ConsumerState<QuickCartApp> with WidgetsBinding
 
   void _openPush(PushNotice notice) {
     unawaited(_refreshOrder(notice.orderId));
-    _router.push(notice.orderId == null ? '/notifications' : '/order/${notice.orderId}');
+    _router.push(notice.orderId != null ? '/order/${notice.orderId}' : notice.offerId != null ? '/offer/${notice.offerId}' : '/notifications');
   }
 
   /// A message about an order means it changed: it is read again at once instead of at the next regular check.

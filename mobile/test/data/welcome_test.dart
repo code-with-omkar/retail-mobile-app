@@ -52,7 +52,7 @@ class _Cache implements AnimationCache {
 class _Tapped extends NoPush {
   const _Tapped();
   @override
-  Future<PushNotice?> openedBy() async => (title: 't', body: 'b', orderId: 'x');
+  Future<PushNotice?> openedBy() async => (title: 't', body: 'b', orderId: 'x', offerId: null, imageUrl: null);
 }
 
 late SharedPreferences _prefs;

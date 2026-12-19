@@ -17,6 +17,10 @@ public sealed class PushSettings
     /// <summary>A notification older than this is not pushed any more (it is still in the app's list).</summary>
     public int MaxAgeMinutes { get; set; } = 30;
     public FirebaseKeySettings FirebaseKey { get; set; } = new();
+    /// <summary>The public address pictures are served from (for example https://api.example.com), put in front of an offer's /media picture. Blank: pictures are not sent with push messages.</summary>
+    public string ImageBaseUrl { get; set; } = string.Empty;
+    /// <summary>The colour of the small icon on a notification (the brand yellow).</summary>
+    public string AccentColor { get; set; } = "#FFD400";
 
     public bool IsOn => !string.Equals(Mode, Off, StringComparison.OrdinalIgnoreCase);
 
@@ -27,6 +31,8 @@ public sealed class PushSettings
         if (production && Mode == Log) throw Invalid("Mode Log is for development only.");
         if (PollSeconds is < 2 or > 300) throw Invalid("PollSeconds must be between 2 and 300.");
         if (MaxAgeMinutes is < 1 or > 1440) throw Invalid("MaxAgeMinutes must be between 1 and 1440.");
+        if (!string.IsNullOrWhiteSpace(ImageBaseUrl) && !(Uri.TryCreate(ImageBaseUrl, UriKind.Absolute, out var images) && images.Scheme is "http" or "https")) throw Invalid("ImageBaseUrl must be a full http or https address.");
+        if (!System.Text.RegularExpressions.Regex.IsMatch(AccentColor ?? string.Empty, "^#[0-9A-Fa-f]{6}$")) throw Invalid("AccentColor must look like #FFD400.");
         if (Mode == Firebase && (string.IsNullOrWhiteSpace(FirebaseKey.KeyFile) || !File.Exists(FirebaseKey.KeyFile)))
             throw Invalid("Mode Firebase needs Push:FirebaseKey:KeyFile, the path of the service account key file.");
     }
@@ -88,10 +94,13 @@ public sealed class PushDispatcher(IPushStore store, IPushSender sender, PushSet
             {
                 var data = new Dictionary<string, string> { ["kind"] = notification.Category, ["notificationId"] = notification.Id.ToString() };
                 if (notification.OrderId is { } order) data["orderId"] = order.ToString();
+                if (notification.CampaignId is { } offer) data["offerId"] = offer.ToString();
+                var image = PictureLink(notification.Campaign?.ImageUrl);
+                if (image is not null) data["image"] = image;
                 if (await SendAsync(userId, DeviceApps.Customer, language =>
                     {
                         var (title, body) = NotificationCatalog.Render(notification, language);
-                        return new PushMessage(title, body, data);
+                        return new PushMessage(title, body, data, image);
                     }, cancellationToken))
                 {
                     sent++;
@@ -105,6 +114,14 @@ public sealed class PushDispatcher(IPushStore store, IPushSender sender, PushSet
         }
 
         return (sent, failure);
+    }
+
+    /// <summary>A link a phone can open for an offer's picture: a full link as it is, a /media path behind <see cref="PushSettings.ImageBaseUrl"/>, otherwise none.</summary>
+    private string? PictureLink(string? picture)
+    {
+        if (string.IsNullOrWhiteSpace(picture)) return null;
+        if (picture.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || picture.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return picture;
+        return picture.StartsWith('/') && !string.IsNullOrWhiteSpace(settings.ImageBaseUrl) ? settings.ImageBaseUrl.TrimEnd('/') + picture : null;
     }
 
     /// <summary>Tells a delivery partner's phones that an order is theirs.</summary>

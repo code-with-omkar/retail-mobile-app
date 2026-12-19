@@ -13,3 +13,14 @@ public static class PictureShapes
 
     public static bool IsKnown(string? shape) => Normalize(shape) is not { } value || All.Contains(value);
 }
+
+/// <summary>How wide an offer's banner is on Home: a full row of its own, or half a row shared with the next half banner.</summary>
+public static class BannerSizes
+{
+    public const string Full = "full";
+    public const string Half = "half";
+
+    public static bool IsKnown(string? size) => string.IsNullOrWhiteSpace(size) || size.Trim().ToLowerInvariant() is Full or Half;
+
+    public static string Normalize(string? size) => size?.Trim().ToLowerInvariant() == Half ? Half : Full;
+}

@@ -779,6 +779,13 @@ public sealed class Campaign
 	[System.ComponentModel.DataAnnotations.MaxLength(10)]
 	public string? PictureShape { get; set; }
 
+	/// <summary>How wide the banner is on Home: "full" takes a row of its own, "half" shares a row with the next half banner.</summary>
+	[System.ComponentModel.DataAnnotations.MaxLength(10)]
+	public string BannerSize { get; set; } = "full";
+
+	/// <summary>Where the banner sits among the offers on Home, lowest first (ties: newest first). Set by an administrator.</summary>
+	public int BannerOrder { get; set; }
+
 	/// <summary>The app shows a running sale countdown to the end time.</summary>
 	public bool ShowCountdown { get; set; }
 

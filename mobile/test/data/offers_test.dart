@@ -305,6 +305,30 @@ void main() {
       expect(find.byKey(const ValueKey('order-detail-ORD-1005')), findsOneWidget);
     });
 
+    testWidgets('half banners share a row, and a full banner has a row of its own', (tester) async {
+      const a = Offer(id: 'a', title: 'Half A', imageUrl: 'http://test.invalid/media/offers/a.jpg', bannerSize: 'half');
+      const b = Offer(id: 'b', title: 'Half B', imageUrl: 'http://test.invalid/media/offers/b.jpg', bannerSize: 'half');
+      const c = Offer(id: 'c', title: 'Full C', imageUrl: 'http://test.invalid/media/offers/c.jpg');
+      await _open(tester, _Offers(active_: const [a, b, c]));
+
+      Finder banner(String title) => find.byWidgetPredicate((w) => w is Semantics && w.properties.label == title);
+      Offset at(String title) => tester.getTopLeft(banner(title));
+      expect(at('Half A').dy, at('Half B').dy);
+      expect(at('Half A').dx, lessThan(at('Half B').dx));
+      expect(at('Full C').dy, greaterThan(at('Half A').dy));
+      expect(tester.getSize(banner('Half A')).width, lessThan(tester.getSize(banner('Full C')).width));
+    });
+
+    testWidgets('a half banner on its own fills the row, and without any half banner the offers swipe as before', (tester) async {
+      const a = Offer(id: 'a', title: 'Half A', imageUrl: 'http://test.invalid/media/offers/a.jpg', bannerSize: 'half');
+      const c = Offer(id: 'c', title: 'Full C', imageUrl: 'http://test.invalid/media/offers/c.jpg');
+      await _open(tester, _Offers(active_: const [a, c]));
+
+      Finder banner(String title) => find.byWidgetPredicate((w) => w is Semantics && w.properties.label == title);
+      expect(tester.getSize(banner('Half A')).width, tester.getSize(banner('Full C')).width);
+      expect(find.byType(AutoRail), findsNothing);
+    });
+
     testWidgets('with no offers there is no banner row', (tester) async {
       await _open(tester, _Offers());
 

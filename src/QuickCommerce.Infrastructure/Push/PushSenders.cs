@@ -33,9 +33,23 @@ public sealed class FirebasePushSender(PushSettings settings) : IPushSender
         var result = await messaging.Value.SendEachForMulticastAsync(new MulticastMessage
         {
             Tokens = tokens.ToArray(),
-            Notification = new Notification { Title = message.Title, Body = message.Body },
+            Notification = new Notification { Title = message.Title, Body = message.Body, ImageUrl = message.ImageUrl },
             Data = message.Data,
-            Android = new AndroidConfig { Priority = Priority.High }
+            Android = new AndroidConfig
+            {
+                Priority = Priority.High,
+                // A message nobody collected within the age limit is dropped by Google, as the server would not send it any more.
+                TimeToLive = TimeSpan.FromMinutes(settings.MaxAgeMinutes),
+                Notification = new AndroidNotification
+                {
+                    // The small icon, its colour and the channel are the app's own (the channel makes it pop up); a picture shows large when there is one.
+                    Icon = "ic_notification",
+                    Color = settings.AccentColor,
+                    ChannelId = "updates",
+                    ImageUrl = message.ImageUrl,
+                    Tag = message.Data.TryGetValue("notificationId", out var id) ? id : null
+                }
+            }
         }, cancellationToken);
 
         var dead = tokens.Where((_, i) => result.Responses[i].Exception?.MessagingErrorCode is MessagingErrorCode.Unregistered or MessagingErrorCode.SenderIdMismatch).ToArray();

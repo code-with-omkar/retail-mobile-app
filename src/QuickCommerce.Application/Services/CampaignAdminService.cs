@@ -158,6 +158,11 @@ public sealed class CampaignAdminService(
             return new(CampaignOperationStatus.InvalidRequest, Message: "That card design is not known");
         }
 
+        if (!BannerSizes.IsKnown(request.BannerSize))
+        {
+            return new(CampaignOperationStatus.InvalidRequest, Message: "Banner size must be full or half.");
+        }
+
         if (!PictureShapes.IsKnown(request.PictureShape))
         {
             return new(CampaignOperationStatus.InvalidRequest, Message: "That picture size is not known");
@@ -268,6 +273,9 @@ public sealed class CampaignAdminService(
             Ribbon = ribbon,
             Animation = animation,
             PictureShape = PictureShapes.Normalize(request.PictureShape),
+            BannerSize = BannerSizes.Normalize(request.BannerSize),
+            // Only an administrator decides where a banner sits among the others.
+            BannerOrder = actor.Admin ? request.BannerOrder : 0,
             ShowCountdown = request.ShowCountdown,
             Products = request.DiscountPercent > 0 ? productIds.Select(id => new CampaignProduct { ProductId = id }).ToList() : []
         };
@@ -305,6 +313,11 @@ public sealed class CampaignAdminService(
             return new(CampaignOperationStatus.InvalidRequest, Message: animationProblem);
         }
 
+        if (!BannerSizes.IsKnown(request.BannerSize))
+        {
+            return new(CampaignOperationStatus.InvalidRequest, Message: "Banner size must be full or half.");
+        }
+
         if (!PictureShapes.IsKnown(request.PictureShape))
         {
             return new(CampaignOperationStatus.InvalidRequest, Message: "That picture size is not known");
@@ -333,6 +346,11 @@ public sealed class CampaignAdminService(
         if (request.PictureShape is not null)
         {
             updated = await store.SetPictureShapeAsync(id, PictureShapes.Normalize(request.PictureShape), cancellationToken) ?? updated;
+        }
+
+        if (request.BannerSize is not null || request.BannerOrder is not null)
+        {
+            updated = await store.SetBannerLayoutAsync(id, request.BannerSize is null ? updated.BannerSize : BannerSizes.Normalize(request.BannerSize), request.BannerOrder ?? updated.BannerOrder, cancellationToken) ?? updated;
         }
 
         if (request.ShowCountdown is { } countdown)

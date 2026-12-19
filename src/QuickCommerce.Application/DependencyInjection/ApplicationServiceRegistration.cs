@@ -39,6 +39,7 @@ public static class ApplicationServiceRegistration
         services.AddScoped<ICouponService, CouponService>();
         services.AddScoped<IReferralService, ReferralService>();
         services.AddScoped<ISuggestionService, SuggestionService>();
+        services.AddScoped<IHomeSectionService, HomeSectionService>();
         services.AddScoped<IReferralRewards>(provider => provider.GetRequiredService<IReferralService>());
         services.AddScoped<IFestivalService, FestivalService>();
         services.AddScoped<IAdService, AdService>();

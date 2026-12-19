@@ -310,7 +310,7 @@ class _StoreCard extends StatelessWidget {
                           : (p.dark ? p.border : Colors.white),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(LucideIcons.store, color: Pal.ink),
+                    child: Icon(LucideIcons.store, color: pending || !p.dark ? Pal.ink : p.onCard),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

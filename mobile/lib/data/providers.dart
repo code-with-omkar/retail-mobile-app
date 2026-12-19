@@ -25,6 +25,7 @@ import 'repositories/favourites_repository.dart';
 import 'repositories/referral_repository.dart';
 import 'repositories/suggestion_repository.dart';
 import 'repositories/offers_repository.dart';
+import 'repositories/home_sections_repository.dart';
 import 'repositories/replacement_repository.dart';
 import 'repositories/tracking_repository.dart';
 import 'repositories/rating_repository.dart';
@@ -146,6 +147,20 @@ final offersRepositoryProvider = Provider<OffersRepository>((ref) {
   return config.useSeedData
       ? LocalOffersRepository()
       : ApiOffersRepository(ref.watch(apiClientProvider));
+});
+
+final homeSectionsRepositoryProvider = Provider<HomeSectionsRepository>((ref) {
+  final config = ref.watch(appConfigProvider);
+  return config.useSeedData ? LocalHomeSectionsRepository() : ApiHomeSectionsRepository(ref.watch(apiClientProvider));
+});
+
+/// The visible Home sections as the admin set them, the same in every store. Any failure shows the usual two sections.
+final homeSectionsProvider = FutureProvider.autoDispose<List<HomeSectionConfig>>((ref) async {
+  try {
+    return await ref.watch(homeSectionsRepositoryProvider).sections();
+  } catch (_) {
+    return HomeSectionConfig.defaults;
+  }
 });
 
 final favouritesRepositoryProvider = Provider<FavouritesRepository>((ref) {

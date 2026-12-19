@@ -32,7 +32,7 @@ public sealed record CampaignRequest(
     bool ShowOnWelcome = false,
     string? WelcomeAnimationUrl = null,
     string? WelcomeAnimationColor = null,
-    string? PictureShape = null, bool ShowCountdown = false)
+    string? PictureShape = null, bool ShowCountdown = false, string BannerSize = "full", int BannerOrder = 0)
 {
     /// <summary>The stores that made the offer (empty when it is for the whole business). Only names are shown, to say where it is from.</summary>
     public IReadOnlyList<CampaignStoreInfo> Stores { get; init; } = [];
@@ -73,7 +73,7 @@ public sealed record CampaignResponse(
     bool ShowOnWelcome = false,
     string? CardAnimationUrl = null,
     string? CardAnimationColor = null,
-    string? PictureShape = null, bool ShowCountdown = false);
+    string? PictureShape = null, bool ShowCountdown = false, string BannerSize = "full", int BannerOrder = 0);
 
 /// <summary>Where a campaign is: waiting for its start time, sent (to <see cref="CampaignResponse.RecipientCount"/> customers) or cancelled before it was sent.</summary>
 public static class CampaignStatuses
@@ -106,7 +106,7 @@ public static class CampaignReasons
 
 /// <param name="CardAnimationUrl">An animation, picture or video for the card; null leaves it as it is, empty removes it.</param>
 /// <param name="CardAnimationColor">The colour of the offer (#RRGGBB): behind the animation, at the top of Home and in the product block. Can be sent alone; empty removes it.</param>
-public sealed record CampaignCardRequest(string? CardDesign, string? ImageUrl, string? Ribbon = null, string? Animation = null, string? CardAnimationUrl = null, string? CardAnimationColor = null, string? PictureShape = null, bool? ShowCountdown = null);
+public sealed record CampaignCardRequest(string? CardDesign, string? ImageUrl, string? Ribbon = null, string? Animation = null, string? CardAnimationUrl = null, string? CardAnimationColor = null, string? PictureShape = null, bool? ShowCountdown = null, string? BannerSize = null, int? BannerOrder = null);
 
 /// <summary>The new times of an offer; one left out stays as it is. A start can change only before the offer is sent.</summary>
 public sealed record CampaignScheduleRequest(DateTime? StartsAt = null, DateTime? EndsAt = null);
@@ -153,6 +153,7 @@ public interface ICampaignStore
     /// <summary>Sets the card animation (empty removes it) of an offer that is not cancelled; null when it does not exist.</summary>
     /// <summary>Sets the picture size (null is the default) of an offer that is not cancelled; null when it does not exist.</summary>
     Task<Campaign?> SetPictureShapeAsync(Guid id, string? shape, CancellationToken cancellationToken = default);
+    Task<Campaign?> SetBannerLayoutAsync(Guid id, string size, int order, CancellationToken cancellationToken = default);
     Task<Campaign?> SetShowCountdownAsync(Guid id, bool show, CancellationToken cancellationToken = default);
 
     Task<Campaign?> SetCardAnimationAsync(Guid id, string? url, string? color, CancellationToken cancellationToken = default);
@@ -200,7 +201,7 @@ public interface ICampaignStore
 public sealed record NotificationPreferences(bool Offers);
 
 /// <summary>An offer that is running at a store, for the customer's Home banner.</summary>
-public sealed record ActiveOffer(Guid Id, string TitleEn, string? BodyEn, string? TitleMr, string? BodyMr, string? ImageUrl, int DiscountPercent, DateTime? EndsAt, IReadOnlyList<Guid> ProductIds, bool ShowOnLoad = false, string? CardDesign = null, string? Ribbon = null, string? Animation = null, PublicFestival? Festival = null, bool ShowOnWelcome = false, string? WelcomeAnimationUrl = null, string? WelcomeAnimationColor = null, string? CardAnimationUrl = null, string? CardAnimationColor = null, string? PictureShape = null, bool ShowCountdown = false)
+public sealed record ActiveOffer(Guid Id, string TitleEn, string? BodyEn, string? TitleMr, string? BodyMr, string? ImageUrl, int DiscountPercent, DateTime? EndsAt, IReadOnlyList<Guid> ProductIds, bool ShowOnLoad = false, string? CardDesign = null, string? Ribbon = null, string? Animation = null, PublicFestival? Festival = null, bool ShowOnWelcome = false, string? WelcomeAnimationUrl = null, string? WelcomeAnimationColor = null, string? CardAnimationUrl = null, string? CardAnimationColor = null, string? PictureShape = null, bool ShowCountdown = false, string BannerSize = "full", int BannerOrder = 0)
 {
     /// <summary>The stores that made the offer (empty when it is for the whole business). Only names are shown, to say where it is from.</summary>
     public IReadOnlyList<CampaignStoreInfo> Stores { get; init; } = [];
@@ -225,7 +226,7 @@ public sealed record OfferDetail(
     PublicFestival? Festival = null,
     string? CardAnimationUrl = null,
     string? CardAnimationColor = null,
-    string? PictureShape = null, bool ShowCountdown = false);
+    string? PictureShape = null, bool ShowCountdown = false, string BannerSize = "full", int BannerOrder = 0);
 
 /// <summary>What is on offer at a store right now. A discount runs from its start to its end, only when it is not cancelled and (with a fee) is paid.</summary>
 public interface IOfferDiscountLookup

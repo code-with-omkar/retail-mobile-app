@@ -181,6 +181,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'home-layout',
+        canActivate: [RoleGuard],
+        data: { roles: [Role.ApplicationAdmin, Role.Admin] },
+        loadComponent: () =>
+          import('./features/home-layout/home-layout.component').then(
+            m => m.HomeLayoutComponent
+          ),
+      },
+      {
         path: 'suggestions',
         canActivate: [RoleGuard],
         data: { roles: [Role.ApplicationAdmin, Role.Admin] },

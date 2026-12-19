@@ -123,6 +123,8 @@ Read only in `Development`, and only for accounts that have no password yet.
 | `Payments:Enabled`, `KeyId`, `KeySecret`, `WebhookSecret` | `false` | Razorpay test keys | test keys in UAT, live keys in production |
 | `Push:Mode` | `Off` | `Off`, or `Log` to write messages to the log | `Firebase` (`Log` is **refused in Production**) |
 | `Push:FirebaseKey:KeyFile` (secret file) | empty | needed for `Firebase` | path of the service account key, outside the application; see `docs/PUSH_NOTIFICATIONS.md` |
+| `Push:ImageBaseUrl` | empty (no pictures in push) | `http://localhost:5067` (the phone reaches it through `adb reverse`) | the public address of the API, for example `https://api.yourshop.in`; offer pictures are sent as `<this>/media/...` |
+| `Push:AccentColor` | `#FFD400` | as is | the colour behind the small notification icon |
 | `Push:PollSeconds`, `Push:MaxAgeMinutes` | `10` (2 to 300), `30` (1 to 1440) | as is | as is |
 | `android/app/google-services.json` (each app) | absent: push off | optional | needed for push |
 | `Festivals:UpcomingDays` | `30` (1 to 180) | as is | as is |
@@ -213,3 +215,12 @@ When releasing a new app version, change `version:` in `pubspec.yaml` and `appVe
 | Item | Today | Planned |
 |---|---|---|
 | Festival dates | Fixed list in the customer app; the Diwali end date was moved for testing | F1 to F4: managed in the portal |
+
+### Home sections
+Which sections show on Home (Buy again, Today's deals, Special offer, Only for you), their order, background colour, box size, rows and attached offer are set in the portal under Marketing → Home layout (administrators). One layout for every customer in every store; no setting file is involved. With nothing saved Home shows Buy again and Today's deals as before. Special offer and Only for you start off hidden. Special offer with no offer attached shows the products of every running offer in every store, each box labelled with the store that made it.
+
+#### Sample Home layout in the dev database (for testing)
+Set through the portal's Home layout page, so it can be changed there. Special offer (purple band, large boxes, 2 rows, every running offer), Only for you (yellow band, small boxes), Buy again, Today's deals.
+
+### Offer banners on Home: width and order
+Each offer has a width (full row or half row) and an order, set by an administrator in the portal's Offers page (when creating, or under the card settings of an existing offer). Banners show lowest order first, then newest. With no half banner the offers swipe as before. If any offer is half, Home lists the banners in rows: a full banner takes a row of its own, and two half banners that follow each other share a row. A half banner with no half banner next to it fills its row. Sample in the dev database: New year offer and Fresh fruit test are half (orders 2 and 3), Test offer is full (order 4).

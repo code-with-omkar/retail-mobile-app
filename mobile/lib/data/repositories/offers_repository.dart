@@ -30,6 +30,7 @@ class Offer {
     this.cardDesign, this.ribbon, this.animation, this.festival,
     this.showOnWelcome = false, this.source, this.imageBase, this.welcomeAnimation, this.cardAnimation,
     this.pictureShape,
+    this.bannerSize = 'full',
     this.cardColor,
   });
 
@@ -78,6 +79,10 @@ class Offer {
 
   /// The ready size its picture or animation was made to (wide, banner, square, tall); null keeps the usual card.
   final String? pictureShape;
+
+  /// `full`: a row of its own on Home. `half`: shares a row with the next half banner.
+  final String bannerSize;
+  bool get isHalf => bannerSize == 'half';
 
   /// A few words across the corner of its card.
   final String? ribbon;
@@ -136,6 +141,7 @@ Offer offerFromJson(Map<String, dynamic> j, {String? imageBase}) {
     festival: Festival.fromJson(j['festival'], imageBase: imageBase),
     ribbon: j['ribbon'] as String?,
     pictureShape: j['pictureShape'] as String?,
+    bannerSize: j['bannerSize'] == 'half' ? 'half' : 'full',
     animation: j['animation'] as String?,
     productIds: [for (final id in (j['productIds'] as List? ?? const [])) '$id'],
     stores: [for (final s in (j['stores'] as List? ?? const [])) OfferStore((s as Map)['id'] as String, (s['name'] as String?) ?? '')],

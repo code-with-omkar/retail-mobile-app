@@ -8,7 +8,8 @@ public sealed record RegisterDeviceRequest(string? Token, string? App, string? L
 public sealed record RemoveDeviceRequest(string? Token);
 
 /// <summary>One message to show on a phone. <paramref name="Data"/> tells the app what to open.</summary>
-public sealed record PushMessage(string Title, string Body, IReadOnlyDictionary<string, string> Data);
+/// <param name="ImageUrl">A picture for the notification (a full link a phone can open); null for none.</param>
+public sealed record PushMessage(string Title, string Body, IReadOnlyDictionary<string, string> Data, string? ImageUrl = null);
 
 public enum DeviceStatus { Succeeded, Forbidden, Invalid }
 

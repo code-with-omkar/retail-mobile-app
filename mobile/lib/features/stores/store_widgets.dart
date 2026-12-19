@@ -805,7 +805,7 @@ class _SheetRow extends StatelessWidget {
                   color: selectedNew ? Pal.yellow : p.chip,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(LucideIcons.store, color: Pal.ink, size: 22),
+                child: Icon(LucideIcons.store, color: selectedNew || !p.dark ? Pal.ink : p.onChip, size: 22),
               ),
               const SizedBox(width: 12),
               Expanded(

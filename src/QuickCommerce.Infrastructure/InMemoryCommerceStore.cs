@@ -807,6 +807,21 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
         }
     }
 
+    public Task<Campaign?> SetBannerLayoutAsync(Guid id, string size, int order, CancellationToken cancellationToken = default)
+    {
+        lock (SyncRoot)
+        {
+            var campaign = Campaigns.FirstOrDefault(item => item.Id == id);
+            if (campaign is not null && campaign.IsActive)
+            {
+                campaign.BannerSize = size;
+                campaign.BannerOrder = order;
+            }
+
+            return Task.FromResult(campaign);
+        }
+    }
+
     public Task<Campaign?> SetPictureShapeAsync(Guid id, string? shape, CancellationToken cancellationToken = default)
     {
         lock (SyncRoot)
@@ -934,8 +949,8 @@ public sealed class InMemoryCommerceStore : ICommerceStore, IPaymentStore, ICamp
         {
             return Task.FromResult<IReadOnlyList<ActiveOffer>>(Campaigns
                 .Where(campaign => OfferRules.ShowsAsBanner(campaign, now) && (storeId is not { } only || OfferRules.AppliesToStore(campaign, only)))
-                .OrderByDescending(campaign => campaign.StartsAt)
-                .Select(campaign => new ActiveOffer(campaign.Id, campaign.TitleEn, string.IsNullOrEmpty(campaign.BodyEn) ? null : campaign.BodyEn, campaign.TitleMr, campaign.BodyMr, campaign.ImageUrl, campaign.DiscountPercent, campaign.EndsAt is { } ends ? DateTime.SpecifyKind(ends, DateTimeKind.Utc) : null, campaign.Products.Select(link => link.ProductId).ToArray(), campaign.ShowOnLoad, OfferRules.CardDesign(campaign), campaign.Ribbon, campaign.Animation, OfferRules.Theme(campaign)) { ShowOnWelcome = campaign.ShowOnWelcome, Stores = campaign.Stores.Select(link => new CampaignStoreInfo(link.StoreId, link.Store?.Name ?? string.Empty)).OrderBy(info => info.Name).ToArray(), WelcomeAnimationUrl = campaign.WelcomeAnimationUrl, WelcomeAnimationColor = campaign.WelcomeAnimationColor, CardAnimationUrl = campaign.CardAnimationUrl, CardAnimationColor = campaign.CardAnimationColor, PictureShape = campaign.PictureShape, ShowCountdown = campaign.ShowCountdown })
+                .OrderBy(campaign => campaign.BannerOrder).ThenByDescending(campaign => campaign.StartsAt)
+                .Select(campaign => new ActiveOffer(campaign.Id, campaign.TitleEn, string.IsNullOrEmpty(campaign.BodyEn) ? null : campaign.BodyEn, campaign.TitleMr, campaign.BodyMr, campaign.ImageUrl, campaign.DiscountPercent, campaign.EndsAt is { } ends ? DateTime.SpecifyKind(ends, DateTimeKind.Utc) : null, campaign.Products.Select(link => link.ProductId).ToArray(), campaign.ShowOnLoad, OfferRules.CardDesign(campaign), campaign.Ribbon, campaign.Animation, OfferRules.Theme(campaign)) { ShowOnWelcome = campaign.ShowOnWelcome, Stores = campaign.Stores.Select(link => new CampaignStoreInfo(link.StoreId, link.Store?.Name ?? string.Empty)).OrderBy(info => info.Name).ToArray(), WelcomeAnimationUrl = campaign.WelcomeAnimationUrl, WelcomeAnimationColor = campaign.WelcomeAnimationColor, CardAnimationUrl = campaign.CardAnimationUrl, CardAnimationColor = campaign.CardAnimationColor, PictureShape = campaign.PictureShape, ShowCountdown = campaign.ShowCountdown, BannerSize = campaign.BannerSize, BannerOrder = campaign.BannerOrder })
                 .ToArray());
         }
     }

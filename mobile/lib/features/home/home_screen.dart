@@ -24,12 +24,12 @@ import '../../data/repositories/ads_repository.dart';
 import '../../data/repositories/offers_repository.dart';
 import '../ads/ad_banner.dart';
 import '../cart/featured_coupons.dart';
-import '../offers/auto_rail.dart';
 import '../offers/festival_card.dart';
 import '../offers/offer_products.dart';
 import '../offers/offers_controller.dart';
 import '../offers/offers_widgets.dart';
 import '../stores/store_widgets.dart';
+import 'home_sections.dart';
 import 'product_pager.dart';
 import '../../core/theme/app_category_gradients.dart';
 import '../../core/net_image.dart';
@@ -221,8 +221,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return [
       const SliverToBoxAdapter(child: AdBanner(AdPlace.homeTop)),
       const SliverToBoxAdapter(child: OffersRail()),
-      // Buy again and the stores each have their own row.
-      const SliverToBoxAdapter(child: BoughtBeforeRail()),
+      // Buy again, Today's deals, Special offer and Only for you: which of them show, in what order and how, is set per store in the portal.
+      SliverToBoxAdapter(child: HomeSections(onSeeAllDeals: () => _setMode(_Mode.deals))),
       const SliverToBoxAdapter(child: StoresRail()),
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(QC.gutter, 14, QC.gutter, 8),
@@ -283,7 +283,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           padding: EdgeInsets.fromLTRB(QC.gutter, 18, QC.gutter, 0),
         ),
       ),
-      SliverToBoxAdapter(child: _TodaysDeals(products: ref.watch(todaysDealsProvider).value ?? const <Product>[], onSeeAll: () => _setMode(_Mode.deals))),
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(QC.gutter, 14, QC.gutter, 8),
         sliver: SliverToBoxAdapter(
@@ -781,43 +780,6 @@ class _Header extends ConsumerWidget {
 }
 
 /// The deals running today, a few at a time in a row that moves on by itself (and can be swiped). Hidden when nothing is on offer.
-class _TodaysDeals extends StatelessWidget {
-  const _TodaysDeals({required this.products, required this.onSeeAll});
-  final List<Product> products;
-  final VoidCallback onSeeAll;
-
-  static const _width = 140.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final deals = [for (final p in products) if (p.discountPct > 0) p].take(10).toList();
-    if (deals.isEmpty) return const SizedBox.shrink();
-    final maxOff = deals.fold<int>(0, (m, x) => x.discountPct > m ? x.discountPct : m);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(QC.gutter, 14, QC.gutter, 8),
-          child: SectionHeader(
-            context.tr('Today’s deals'),
-            subtitle: context.tr('Up to {n}% off', {'n': '$maxOff'}),
-            action: context.tr('See all'),
-            onAction: onSeeAll,
-          ),
-        ),
-        SizedBox(
-          height: 190,
-          child: AutoRail(
-            padding: QC.gutter,
-            widths: [for (final _ in deals) _width],
-            itemBuilder: (_, i) => SizedBox(width: _width, child: ProductCard(deals[i])),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 /// A way into the whole catalogue.
 class _AllItemsTile extends StatelessWidget {
   const _AllItemsTile({required this.onTap});

@@ -156,6 +156,32 @@ public sealed class OfferDiscountTests
         Assert.Null((await rig.Admin.UpdateCardAsync(made.Id, new CampaignCardRequest(null, null, PictureShape: ""))).Value!.PictureShape);
     }
 
+    // ---------------- banner size and order on Home ----------------
+
+    [Fact]
+    public async Task Banners_are_full_or_half_and_Home_lists_them_in_the_order_an_admin_sets()
+    {
+        var rig = Create();
+
+        Assert.Equal(CampaignOperationStatus.InvalidRequest, (await rig.Admin.CreateAsync(new("Bad", "Body", BannerSize: "tiny"))).Status);
+        var firstResult = await rig.Admin.CreateAsync(new("First", "Body", BannerSize: "half")); Assert.True(firstResult.Value is not null, firstResult.Status + ": " + firstResult.Message);
+        var first = firstResult.Value!;
+        var secondResult = await rig.Admin.CreateAsync(new("Second", "Body", BannerSize: " Half ")); Assert.True(secondResult.Value is not null, secondResult.Status + ": " + secondResult.Message);
+        var second = secondResult.Value!;
+        var third = (await rig.Admin.CreateAsync(new("Third", "Body"))).Value!;
+        Assert.Equal(("half", "half", "full"), (first.BannerSize, second.BannerSize, third.BannerSize));
+        Assert.Equal(CampaignOperationStatus.InvalidRequest, (await rig.Admin.UpdateCardAsync(first.Id, new CampaignCardRequest(null, null, BannerSize: "wide"))).Status);
+
+        await rig.Admin.UpdateCardAsync(third.Id, new CampaignCardRequest(null, null, BannerOrder: -1));
+        await rig.Admin.UpdateCardAsync(first.Id, new CampaignCardRequest(null, null, BannerOrder: 2));
+        await rig.Admin.UpdateCardAsync(second.Id, new CampaignCardRequest(null, null, BannerSize: "full", BannerOrder: 1));
+
+        var shown = await rig.Data.GetActiveOffersAsync(rig.Harbor.Id, rig.Now);
+
+        Assert.Equal(["Third", "Second", "First"], shown.Select(offer => offer.TitleEn));
+        Assert.Equal(["full", "full", "half"], shown.Select(offer => offer.BannerSize));
+    }
+
     // ---------------- removing ----------------
 
     [Fact]

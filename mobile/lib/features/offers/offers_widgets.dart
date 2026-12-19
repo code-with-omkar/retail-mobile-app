@@ -95,9 +95,68 @@ class OffersRail extends ConsumerWidget {
             }
 
             final widthOf = fullWidth;
-            double cardHeight(Offer o) => wide ? math.min(_offerCardHeight(o, widthOf(o)), math.max(screen.height * _wideBannerShare, 150)) : _offerCardHeight(o, widthOf(o));
 
-            double heightOf(Offer o) => cardHeight(o) + (showsProducts(o) ? offerBlockExtra(o) : 0) + (counts(o) ? _countdownHeight : 0);
+            double heightAt(Offer o, double w) => (wide ? math.min(_offerCardHeight(o, w), math.max(screen.height * _wideBannerShare, 150)) : _offerCardHeight(o, w)) + (showsProducts(o) ? offerBlockExtra(o) : 0) + (counts(o) ? _countdownHeight : 0);
+
+            /// One banner at a given width: its picture, any products and the sale countdown under it.
+            Widget tileOf(int i, double width, double height) {
+              final offer = offers[i];
+              final card = Semantics(
+                button: true,
+                label: offer.titleIn(marathi),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => context.push('/offer/${offer.id}'),
+                  child: Stack(children: [
+                    Positioned.fill(child: _OfferCard(offer, i, slim: _offerCardHeight(offer, width) == _slimHeight)),
+                    if (storeLabel(context, offer) case final label?) Positioned(top: 10, right: 10, child: StorePill(label)),
+                  ]),
+                ),
+              );
+              final body = showsProducts(offer) ? OfferBlock(offer, card: card) : card;
+              return Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: width,
+                  height: height,
+                  // The sale-end bar belongs to its own offer, so it sits under that offer only.
+                  child: !counts(offer)
+                      ? body
+                      : Column(
+                          children: [
+                            Expanded(child: body),
+                            SaleCountdown(key: ValueKey('sale-${offer.id}'), endsAt: offer.endsAt!, title: offer.titleIn(marathi), padding: const EdgeInsets.only(top: 6), onTap: () => context.push('/offer/${offer.id}')),
+                          ],
+                        ),
+                ),
+              );
+            }
+
+            // Any half banner switches to rows: a full banner has a row to itself, and two half banners next to each other share one.
+            if (offers.any((o) => o.isHalf)) {
+              final halfWidth = (room - 12) / 2;
+              final rows = <Widget>[];
+              var i = 0;
+              while (i < offers.length) {
+                final pair = offers[i].isHalf && i + 1 < offers.length && offers[i + 1].isHalf;
+                final members = pair ? [i, i + 1] : [i];
+                final width = pair ? halfWidth : room;
+                final height = members.map((m) => heightAt(offers[m], width)).reduce(math.max);
+                rows.add(Padding(
+                  padding: EdgeInsets.fromLTRB(QC.gutter, rows.isEmpty ? 0 : 12, QC.gutter, 0),
+                  child: SizedBox(
+                    height: height,
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      for (final (n, m) in members.indexed) ...[if (n > 0) const SizedBox(width: 12), tileOf(m, width, height)],
+                    ]),
+                  ),
+                ));
+                i += members.length;
+              }
+              return Column(children: rows);
+            }
+
+            double heightOf(Offer o) => heightAt(o, widthOf(o));
 
             return SizedBox(
               height: offers.map(heightOf).reduce((a, b) => a > b ? a : b),
@@ -105,38 +164,7 @@ class OffersRail extends ConsumerWidget {
                 padding: QC.gutter,
                 widths: [for (final o in offers) widthOf(o)],
                 onShow: ref.read(frontOfferProvider.notifier).show,
-                itemBuilder: (context, i) {
-                  final offer = offers[i];
-                  final card = Semantics(
-                    button: true,
-                    label: offer.titleIn(marathi),
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => context.push('/offer/${offer.id}'),
-                      child: Stack(children: [
-                        Positioned.fill(child: _OfferCard(offer, i, slim: _offerCardHeight(offer, widthOf(offer)) == _slimHeight)),
-                        if (storeLabel(context, offer) case final label?) Positioned(top: 10, left: 10, child: _StorePill(label)),
-                      ]),
-                    ),
-                  );
-                  final body = showsProducts(offer) ? OfferBlock(offer, card: card) : card;
-                  return Align(
-                    alignment: Alignment.topLeft,
-                    child: SizedBox(
-                      width: widthOf(offer),
-                      height: heightOf(offer),
-                      // The sale-end bar belongs to its own offer, so it sits under that offer only.
-                      child: !counts(offer)
-                          ? body
-                          : Column(
-                              children: [
-                                Expanded(child: body),
-                                SaleCountdown(key: ValueKey('sale-${offer.id}'), endsAt: offer.endsAt!, title: offer.titleIn(marathi), padding: const EdgeInsets.only(top: 6), onTap: () => context.push('/offer/${offer.id}')),
-                              ],
-                            ),
-                    ),
-                  );
-                },
+                itemBuilder: (context, i) => tileOf(i, widthOf(offers[i]), heightOf(offers[i])),
               ),
             );
           },
@@ -155,8 +183,8 @@ String? storeLabel(BuildContext context, Offer offer) {
   return context.tr('From {n} stores', {'n': '${stores.length}'});
 }
 
-class _StorePill extends StatelessWidget {
-  const _StorePill(this.label);
+class StorePill extends StatelessWidget {
+  const StorePill(this.label, {super.key});
   final String label;
   @override
   Widget build(BuildContext context) => Container(
@@ -543,8 +571,8 @@ Future<void> showLoadOfferIfAny(
                           dialogContext.tr('{n}% off', {
                             'n': '${next.discountPercent}',
                           }),
-                          style: const TextStyle(
-                            color: Pal.ink,
+                          style: TextStyle(
+                            color: dialogContext.pal.dark ? Pal.yellow : Pal.ink,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
