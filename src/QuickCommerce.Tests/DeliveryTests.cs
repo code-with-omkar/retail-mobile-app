@@ -24,6 +24,9 @@ public sealed class DeliveryTests
     {
         public List<(Guid Partner, string Number)> Raised { get; } = [];
         public void Assigned(Guid partnerId, Guid orderId, string orderNumber) => Raised.Add((partnerId, orderNumber));
+        public void Offered(Guid partnerId, Guid orderId)
+        {
+        }
     }
 
     private sealed class Rig

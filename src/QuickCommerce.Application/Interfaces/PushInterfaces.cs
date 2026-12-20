@@ -51,4 +51,7 @@ public interface IPushSender
 public interface IDeliveryAlerts
 {
     void Assigned(Guid partnerId, Guid orderId, string orderNumber);
+
+    /// <summary>An order is offered to this partner to accept or decline.</summary>
+    void Offered(Guid partnerId, Guid orderId);
 }

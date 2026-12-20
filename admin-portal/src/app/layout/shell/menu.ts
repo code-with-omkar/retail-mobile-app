@@ -25,6 +25,7 @@ export const MENU: NavItem[] = [
   { group: 'Insights', label: 'Suggestions', icon: 'bulb', route: '/suggestions', requiredRoles: ADMINS },
   { group: 'Insights', label: 'Reports', icon: 'chart', route: '/reports', requiredRoles: EVERYONE },
   { group: 'Insights', label: 'Behaviour', icon: 'pulse', route: '/behaviour', requiredRoles: EVERYONE },
+  { group: 'Settings', label: 'Delivery dispatch', icon: 'orders', route: '/dispatch', requiredRoles: ADMINS },
   { group: 'Settings', label: 'Users', icon: 'users', route: '/admin/users', requiredRoles: PLATFORM },
   { group: 'Settings', label: 'Roles', icon: 'shield', route: '/admin/roles', requiredRoles: PLATFORM },
   { group: 'Settings', label: 'Permissions', icon: 'key', route: '/admin/permissions', requiredRoles: PLATFORM },

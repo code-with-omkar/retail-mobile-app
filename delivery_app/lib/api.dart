@@ -131,12 +131,57 @@ class Delivery {
   }
 }
 
+/// An order offered to this partner to accept or decline. The customer's address is shared only after accepting.
+class JobOffer {
+  JobOffer({required this.offerId, required this.orderId, required this.storeName, required this.storeAddress, required this.toStoreKm, required this.deliveryKm, required this.cashToCollect, required this.itemCount, required this.expiresAt, this.placedAt});
+
+  final String offerId, orderId, storeName, storeAddress;
+  final double toStoreKm, deliveryKm, cashToCollect;
+  final int itemCount;
+  final DateTime expiresAt;
+  final DateTime? placedAt;
+
+  /// Whole seconds left to answer; 0 when the time has run out.
+  int secondsLeft([DateTime? now]) {
+    final left = expiresAt.difference((now ?? DateTime.now()).toUtc()).inSeconds;
+    return left < 0 ? 0 : left;
+  }
+
+  /// Trip in total: to the store, then to the customer.
+  double get totalKm => toStoreKm + deliveryKm;
+
+  factory JobOffer.fromJson(Map<String, dynamic> j) => JobOffer(
+        offerId: j['offerId'] as String,
+        orderId: j['orderId'] as String,
+        storeName: (j['storeName'] as String?) ?? '',
+        storeAddress: (j['storeAddress'] as String?) ?? '',
+        toStoreKm: (j['partnerToStoreKm'] as num?)?.toDouble() ?? 0,
+        deliveryKm: (j['storeToCustomerKm'] as num?)?.toDouble() ?? 0,
+        cashToCollect: (j['cashToCollect'] as num?)?.toDouble() ?? 0,
+        itemCount: (j['itemCount'] as num?)?.toInt() ?? 0,
+        expiresAt: DateTime.parse(j['expiresAt'] as String).toUtc(),
+        placedAt: j['placedAt'] == null ? null : DateTime.tryParse(j['placedAt'] as String),
+      );
+}
+
 abstract class DeliveryApi {
   Future<bool> restore();
   Future<String> signIn(String username, String password);
   Future<void> signOut();
   Future<List<Delivery>> mine();
   Future<Delivery> pickUp(String orderId);
+
+  /// Whether the partner is on duty (offered nearby orders). Going on duty needs the phone's position.
+  Future<bool> onDuty();
+  Future<bool> setDuty(bool onDuty, {double? latitude, double? longitude});
+
+  /// The phone's position while on duty, so the nearest partner is the one asked.
+  Future<void> sendDutyLocation(double latitude, double longitude);
+
+  /// Orders offered to this partner now, and the answer to them. Accepting an order someone else already took fails.
+  Future<List<JobOffer>> offers();
+  Future<void> acceptOffer(String offerId);
+  Future<void> declineOffer(String offerId);
 
   /// Tells the server where the partner is while an order is out for delivery (the customer sees distance and ETA only).
   Future<void> shareLocation(String orderId, double latitude, double longitude);
@@ -306,6 +351,31 @@ class HttpDeliveryApi implements DeliveryApi, PasswordlessApi {
   Future<List<Delivery>> mine() async {
     final r = await _send('GET', '/api/delivery/mine');
     return [for (final j in (r.data as Map)['data'] as List) Delivery.fromJson(j as Map<String, dynamic>)];
+  }
+
+  @override
+  Future<bool> onDuty() async => (((await _send('GET', '/api/delivery/duty')).data as Map)['data'] as Map)['onDuty'] == true;
+
+  @override
+  Future<bool> setDuty(bool onDuty, {double? latitude, double? longitude}) async =>
+      (((await _send('PUT', '/api/delivery/duty', body: {'onDuty': onDuty, 'latitude': latitude, 'longitude': longitude})).data as Map)['data'] as Map)['onDuty'] == true;
+
+  @override
+  Future<void> sendDutyLocation(double latitude, double longitude) async {
+    await _send('PUT', '/api/delivery/duty/location', body: {'latitude': latitude, 'longitude': longitude});
+  }
+
+  @override
+  Future<List<JobOffer>> offers() async => [for (final j in ((await _send('GET', '/api/delivery/offers')).data as Map)['data'] as List) JobOffer.fromJson(j as Map<String, dynamic>)];
+
+  @override
+  Future<void> acceptOffer(String offerId) async {
+    await _send('POST', '/api/delivery/offers/$offerId/accept');
+  }
+
+  @override
+  Future<void> declineOffer(String offerId) async {
+    await _send('POST', '/api/delivery/offers/$offerId/decline');
   }
 
   @override

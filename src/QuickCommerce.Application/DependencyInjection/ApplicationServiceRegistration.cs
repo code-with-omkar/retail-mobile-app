@@ -28,6 +28,7 @@ public static class ApplicationServiceRegistration
         services.AddScoped<ICampaignPaymentMaintenance, CampaignPaymentMaintenance>();
         services.AddScoped<IPlacementService, PlacementService>();
         services.AddScoped<IDeliveryService, DeliveryService>();
+        services.AddScoped<IDispatchService, DispatchService>();
         services.AddScoped<IDeviceService, DeviceService>();
         services.AddScoped<PushDispatcher>();
         services.AddScoped<ISignInService, SignInService>();

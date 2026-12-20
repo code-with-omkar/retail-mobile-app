@@ -86,6 +86,7 @@ public static class ApiServiceCollectionExtensions
         ValidateProductionConfiguration(configuration, environment);
         services.AddHealthChecks();
         services.AddHostedService<QuickCommerce.Api.Hosting.CampaignBackgroundService>();
+        services.AddHostedService<QuickCommerce.Api.Hosting.DispatchBackgroundService>();
         var push = configuration.GetSection(PushSettings.SectionName).Get<PushSettings>() ?? new PushSettings();
         push.Validate(environment.IsProduction());
         services.AddSingleton(push);

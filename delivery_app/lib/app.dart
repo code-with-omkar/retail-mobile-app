@@ -161,6 +161,10 @@ class DeliveriesScreen extends StatefulWidget {
 class _DeliveriesScreenState extends State<DeliveriesScreen> {
   List<Delivery>? _items;
   String? _error;
+  bool _onDuty = false;
+  bool _dutyBusy = false;
+  List<JobOffer> _offers = const [];
+  Timer? _tick;
   Timer? _timer;
   Timer? _shareTimer;
   bool _sharing = false;
@@ -171,8 +175,9 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
   void initState() {
     super.initState();
     _load();
+    _loadDuty();
     _timer = Timer.periodic(widget.pollEvery, (_) => _load());
-    _shareTimer = Timer.periodic(widget.shareEvery, (_) => _share());
+    _shareTimer = Timer.periodic(widget.shareEvery, (_) { _share(); _shareDutyPosition(); });
     _pushed
       ..add(widget.push.arrivals.listen(_arrived))
       ..add(widget.push.taps.listen((_) => _load()))
@@ -235,8 +240,102 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
     }
   }
 
+  Future<void> _loadDuty() async {
+    try {
+      final on = await widget.api.onDuty();
+      if (!mounted) return;
+      setState(() => _onDuty = on);
+      if (on) _loadOffers();
+    } on ApiError {
+      // Duty is shown as off until the server answers; the switch still works.
+    }
+  }
+
+  /// Going on duty needs the phone's position: without it nobody could tell how near this partner is.
+  Future<void> _setDuty(bool on) async {
+    if (_dutyBusy) return;
+    setState(() => _dutyBusy = true);
+    try {
+      double? lat, lng;
+      if (on) {
+        final here = await widget.locate();
+        if (here == null) {
+          _say('Turn on location to go on duty.');
+          return;
+        }
+        lat = here.latitude;
+        lng = here.longitude;
+      }
+
+      final now = await widget.api.setDuty(on, latitude: lat, longitude: lng);
+      if (!mounted) return;
+      setState(() => _onDuty = now);
+      if (now) {
+        _loadOffers();
+      } else {
+        _setOffers(const []);
+      }
+    } on ApiError catch (e) {
+      _say(e.message);
+    } finally {
+      if (mounted) setState(() => _dutyBusy = false);
+    }
+  }
+
+  /// While on duty the phone's position goes to the server, so the nearest partner is the one asked.
+  Future<void> _shareDutyPosition() async {
+    if (!_onDuty) return;
+    final here = await widget.locate();
+    if (here == null) return;
+    try {
+      await widget.api.sendDutyLocation(here.latitude, here.longitude);
+    } on ApiError {
+      // Best effort: the next round tries again.
+    }
+  }
+
+  Future<void> _loadOffers() async {
+    if (!_onDuty) return;
+    try {
+      _setOffers(await widget.api.offers());
+    } on ApiError {
+      // Offers are checked again at the next refresh.
+    }
+  }
+
+  void _setOffers(List<JobOffer> list) {
+    if (!mounted) return;
+    setState(() => _offers = list);
+    if (list.isNotEmpty && _tick == null) {
+      _tick = Timer.periodic(const Duration(seconds: 1), (_) { if (mounted) setState(() {}); });
+    } else if (list.isEmpty) {
+      _tick?.cancel();
+      _tick = null;
+    }
+  }
+
+  void _say(String text) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _answer(JobOffer offer, {required bool accept}) async {
+    try {
+      if (accept) {
+        await widget.api.acceptOffer(offer.offerId);
+        _say('Order accepted. It is in your list.');
+      } else {
+        await widget.api.declineOffer(offer.offerId);
+      }
+    } on ApiError catch (e) {
+      _say(e.message);
+    }
+
+    await _load();
+  }
+
   @override
   void dispose() {
+    _tick?.cancel();
     _timer?.cancel();
     _shareTimer?.cancel();
     for (final subscription in _pushed) {
@@ -249,6 +348,7 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
     try {
       final list = await widget.api.mine();
       if (mounted) setState(() { _items = list; _error = null; });
+      await _loadOffers();
     } on ApiError catch (e) {
       if (!mounted) return;
       if (e.status == 401) {
@@ -261,6 +361,14 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
   }
 
   Future<void> _signOut() async {
+    if (_onDuty) {
+      try {
+        await widget.api.setDuty(false).timeout(const Duration(seconds: 5));
+      } catch (_) {
+        // Signing out always works; the server stops offering orders when the position gets old.
+      }
+    }
+
     await _dropPush(tellServer: true);
     await widget.api.signOut();
     if (mounted) widget.onSignedOut();
@@ -288,6 +396,8 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
             // Nothing could be loaded at all: a page of its own, which can also be pulled down to try again.
             ? ListView(children: [const SizedBox(height: 80), FullPageMessage(icon: Icons.cloud_off, title: 'Could not load', message: _error!, messageKey: const Key('list-error'), action: 'Retry', onAction: _load)])
             : ListView(padding: const EdgeInsets.all(16), children: [
+                _DutyCard(onDuty: _onDuty, busy: _dutyBusy, onChanged: _setDuty),
+                for (final o in _offers.where((o) => o.secondsLeft() > 0)) _OfferCard(o, onAccept: () => _answer(o, accept: true), onDecline: () => _answer(o, accept: false)),
                 if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('Could not refresh. Showing the last update.', key: const Key('list-error'), style: TextStyle(color: context.pal.error, fontWeight: FontWeight.w700))),
                 if (items.isEmpty) const Padding(padding: EdgeInsets.only(top: 80), child: Center(child: Text('Nothing to deliver right now.'))),
                 if (todo.any((d) => d.isOut)) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Sharing your distance with the customer while you deliver.', key: Key('sharing-note'), style: TextStyle(fontSize: 12))),
@@ -304,6 +414,60 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DetailScreen(delivery: d, api: widget.api, open: widget.open)));
     await _load();
   }
+}
+
+class _DutyCard extends StatelessWidget {
+  const _DutyCard({required this.onDuty, required this.busy, required this.onChanged});
+  final bool onDuty, busy;
+  final ValueChanged<bool> onChanged;
+  @override
+  Widget build(BuildContext context) => Card(
+        margin: const EdgeInsets.only(bottom: 12),
+        child: SwitchListTile(
+          key: const Key('duty-switch'),
+          value: onDuty,
+          onChanged: busy ? null : onChanged,
+          title: Text(onDuty ? 'You are on duty' : 'You are off duty', style: const TextStyle(fontWeight: FontWeight.w900)),
+          subtitle: Text(onDuty ? 'Orders near you are offered to you, nearest partner first.' : 'Go on duty to be offered orders near you. Your position is shared only while on duty.'),
+        ),
+      );
+}
+
+/// An order offered to this partner: how far to the store and then to the customer, what to collect, and a countdown.
+class _OfferCard extends StatelessWidget {
+  const _OfferCard(this.offer, {required this.onAccept, required this.onDecline});
+  final JobOffer offer;
+  final VoidCallback onAccept, onDecline;
+
+  static String km(double v) => v < 10 ? v.toStringAsFixed(1) : v.round().toString();
+
+  @override
+  Widget build(BuildContext context) => Card(
+        key: Key('offer-${offer.offerId}'),
+        margin: const EdgeInsets.only(bottom: 12),
+        color: Pal.yellow,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Expanded(child: Text('New delivery offer', style: TextStyle(fontWeight: FontWeight.w900, color: Pal.ink))),
+              Text('${offer.secondsLeft()} s', key: const Key('offer-timer'), style: const TextStyle(fontWeight: FontWeight.w900, color: Pal.ink)),
+            ]),
+            const SizedBox(height: 6),
+            Text(offer.storeName, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: Pal.ink)),
+            if (offer.storeAddress.isNotEmpty) Text(offer.storeAddress, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Pal.ink)),
+            const SizedBox(height: 8),
+            Text('${km(offer.toStoreKm)} km to the store · ${km(offer.deliveryKm)} km delivery', key: const Key('offer-distances'), style: const TextStyle(fontWeight: FontWeight.w800, color: Pal.ink)),
+            Text(offer.cashToCollect > 0 ? 'Collect ${rupees(offer.cashToCollect)} cash · ${offer.itemCount} items' : 'Paid online · ${offer.itemCount} items', style: const TextStyle(color: Pal.ink)),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(child: OutlinedButton(key: const Key('offer-decline'), onPressed: onDecline, style: OutlinedButton.styleFrom(foregroundColor: Pal.ink, side: const BorderSide(color: Pal.ink)), child: const Text('Decline'))),
+              const SizedBox(width: 12),
+              Expanded(child: FilledButton(key: const Key('offer-accept'), onPressed: onAccept, style: FilledButton.styleFrom(backgroundColor: Pal.ink, foregroundColor: Pal.yellow), child: const Text('Accept'))),
+            ]),
+          ]),
+        ),
+      );
 }
 
 class _Heading extends StatelessWidget {

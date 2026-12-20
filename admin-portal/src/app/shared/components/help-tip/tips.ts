@@ -16,6 +16,7 @@ export const TIPS: Record<string, { en: string; mr: string }> = {
   'home-layout': { en: 'Choose which sections show on the customer Home, in what order, with their colour, box size and rows.', mr: 'ग्राहक होमवर कोणते विभाग, कोणत्या क्रमाने, कोणत्या रंगात, बॉक्स आकार आणि ओळींसह दिसतील ते ठरवा.' },
   referral: { en: 'Set the bonus a customer and their friend get when the friend places a first order.', mr: 'मित्राने पहिली ऑर्डर दिल्यावर ग्राहकाला आणि मित्राला मिळणारा बोनस ठरवा.' },
   suggestions: { en: 'Ideas customers sent from the app to improve it, newest first.', mr: 'अॅप सुधारण्यासाठी ग्राहकांनी पाठवलेल्या सूचना, नवीन आधी.' },
+  dispatch: { en: 'Turn on automatic delivery offers and set how far a partner may be from the store and the customer.', mr: 'स्वयंचलित डिलिव्हरी ऑफर सुरू करा आणि भागीदार दुकान व ग्राहकापासून किती दूर असू शकतो ते ठरवा.' },
   festivals: { en: 'Festival dates and how the customer app looks on them.', mr: 'सणांच्या तारखा आणि त्या दिवशी ग्राहक अॅप कसे दिसेल.' },
   coupons: { en: 'Codes that give customers money off.', mr: 'ग्राहकांना सवलत देणारे कूपन कोड.' },
   placement: { en: 'Bid to show your store first to nearby customers.', mr: 'जवळच्या ग्राहकांना तुमचे दुकान आधी दिसण्यासाठी बोली लावा.' },

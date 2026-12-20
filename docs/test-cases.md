@@ -700,3 +700,12 @@ Needs the `AddStoreOwnedCatalogue` database update. The menu now has **Catalogue
 | ON1 | Customer app: Orders, an order, payment and the order-placed screen. | Each shows the store name and date and time, never the order number. | ☐ | |
 | ON2 | Delivery app: orders list and an order. | Each shows the store name and the time it was placed, not the order number. | ☐ | |
 | ON3 | Give an order to the partner with the delivery app in the background. | The alert says a new order was given to you, with no order number. | ☐ | |
+| DS1 | Portal (admin): Settings → Delivery dispatch. It starts **off**. Turn on, set 5 km, 8 km, 45 s, 3; Save. | Saved. A store manager cannot open the page. | ☐ | |
+| DS2 | Delivery app: switch **On duty** with location off. | "Turn on location to go on duty." and it stays off. | ☐ | |
+| DS3 | Switch on with location on, two partners on duty at different distances from a store. Store marks an order Ready. | Only the nearest partner gets a "New delivery offer" (push, and a yellow card). It shows km to the store, km delivery, cash and a countdown. The customer's address is not shown. | ☐ | |
+| DS4 | The nearest partner taps **Decline**, or lets the time run out. | The next nearest partner is offered it. Nobody is asked twice. | ☐ | |
+| DS5 | Accept. | The order is in My deliveries with the address and the usual steps. The other partner's card disappears. | ☐ | |
+| DS6 | A partner farther than the partner-to-store limit; an order farther than the store-to-customer limit. | No offer. The store gives the order by name as before. | ☐ | |
+| DS7 | Store gives an order to a named partner while an offer is showing. | The offer is withdrawn; accepting it says it is no longer available. | ☐ | |
+| DS8 | Switch dispatch off in the portal. | No new offers. Stores assign by name as before. | ☐ | |
+| DS9 | Sign out while on duty. | The partner goes off duty first. | ☐ | |

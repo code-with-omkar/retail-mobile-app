@@ -181,6 +181,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'dispatch',
+        canActivate: [RoleGuard],
+        data: { roles: [Role.ApplicationAdmin, Role.Admin] },
+        loadComponent: () =>
+          import('./features/dispatch/dispatch.component').then(
+            m => m.DispatchComponent
+          ),
+      },
+      {
         path: 'home-layout',
         canActivate: [RoleGuard],
         data: { roles: [Role.ApplicationAdmin, Role.Admin] },

@@ -64,6 +64,43 @@ class FakeApi implements DeliveryApi {
   @override
   bool mustChangePassword = false;
 
+  bool duty = false;
+  List<JobOffer> offerList = [];
+  ApiError? acceptFails;
+  final dutyPositions = <(double, double)>[];
+
+  @override
+  Future<bool> onDuty() async => duty;
+
+  @override
+  Future<bool> setDuty(bool onDuty, {double? latitude, double? longitude}) async {
+    calls.add('setDuty $onDuty ${latitude ?? ''} ${longitude ?? ''}');
+    duty = onDuty;
+    return duty;
+  }
+
+  @override
+  Future<void> sendDutyLocation(double latitude, double longitude) async => dutyPositions.add((latitude, longitude));
+
+  @override
+  Future<List<JobOffer>> offers() async {
+    calls.add('offers');
+    return offerList;
+  }
+
+  @override
+  Future<void> acceptOffer(String offerId) async {
+    calls.add('accept $offerId');
+    if (acceptFails != null) throw acceptFails!;
+    offerList = [];
+  }
+
+  @override
+  Future<void> declineOffer(String offerId) async {
+    calls.add('decline $offerId');
+    offerList = [];
+  }
+
   @override
   Future<void> reportFailed(String orderId, {required String reason, String? note}) async {
     calls.add('failed $orderId $reason ${note ?? ''}');
@@ -167,8 +204,11 @@ Future<void> open(WidgetTester tester, FakeApi api, {List<Uri>? opened, Location
   await tester.pumpAndSettle();
 }
 
+JobOffer anOffer({String id = 'f1', int seconds = 40}) => JobOffer(offerId: id, orderId: 'o9', storeName: 'Harbor Point', storeAddress: 'Sector 1', toStoreKm: 1.2, deliveryKm: 3.4, cashToCollect: 250, itemCount: 3, expiresAt: DateTime.now().toUtc().add(Duration(seconds: seconds)));
+
 void main() {
   sharingTests();
+  dutyTests();
   group('passwords and failed deliveries', () {
     testWidgets('registers for push, refreshes when a message arrives and takes the phone back at sign-out', (tester) async {
       final api = FakeApi(signedIn: true);
@@ -582,6 +622,92 @@ void sharingTests() {
       await tester.pump(const Duration(seconds: 3));
 
       expect(api.shared, isEmpty);
+    });
+  });
+}
+
+void dutyTests() {
+  group('duty and offers', () {
+    testWidgets('a partner starts off duty: no offers are asked for, and going on needs the phone position', (tester) async {
+      final api = FakeApi(signedIn: true);
+      await open(tester, api);
+      expect(find.text('You are off duty'), findsOneWidget);
+      expect(api.calls, isNot(contains('offers')));
+
+      await tester.tap(find.byKey(const Key('duty-switch')));
+      await tester.pumpAndSettle();
+      expect(find.text('Turn on location to go on duty.'), findsOneWidget);
+      expect(api.calls.where((c) => c.startsWith('setDuty')), isEmpty);
+    });
+
+    testWidgets('going on duty sends the position, shows the offers with both distances and the seconds left', (tester) async {
+      final api = FakeApi(signedIn: true)..offerList = [anOffer()];
+      await open(tester, api, locate: () async => (latitude: 19.03, longitude: 73.06));
+      await tester.tap(find.byKey(const Key('duty-switch')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(api.calls, contains('setDuty true 19.03 73.06'));
+      expect(find.text('You are on duty'), findsOneWidget);
+      expect(find.text('New delivery offer'), findsOneWidget);
+      expect(find.text('Harbor Point'), findsOneWidget);
+      expect(find.byKey(const Key('offer-distances')), findsOneWidget);
+      expect(find.text('1.2 km to the store · 3.4 km delivery'), findsOneWidget);
+      expect(find.textContaining('Collect'), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const Key('offer-timer'))).data, matches(RegExp(r'^[0-9]+ s$')));
+    });
+
+    testWidgets('accepting an offer tells the server and refreshes the list; declining tells the server', (tester) async {
+      final api = FakeApi(signedIn: true, items: [delivery()])..duty = true..offerList = [anOffer()];
+      await open(tester, api, locate: () async => (latitude: 19.03, longitude: 73.06));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('offer-accept')), findsOneWidget);
+      final before = api.calls.where((c) => c == 'mine').length;
+      await tester.tap(find.byKey(const Key('offer-accept')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(api.calls, contains('accept f1'));
+      expect(api.calls.where((c) => c == 'mine').length, before + 1);
+      expect(find.byKey(const Key('offer-accept')), findsNothing);
+
+      api.offerList = [anOffer(id: 'f2')];
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.runAsync(() async {});
+    });
+
+    testWidgets('declining an offer tells the server and removes it', (tester) async {
+      final api = FakeApi(signedIn: true)..duty = true..offerList = [anOffer()];
+      await open(tester, api);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(const Key('offer-decline')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(api.calls, contains('decline f1'));
+      expect(find.byKey(const Key('offer-decline')), findsNothing);
+    });
+
+    testWidgets('an order someone else took says so', (tester) async {
+      final api = FakeApi(signedIn: true)..duty = true..offerList = [anOffer()]..acceptFails = ApiError('This order was already taken or the time ran out.', status: 409);
+      await open(tester, api);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(const Key('offer-accept')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('This order was already taken or the time ran out.'), findsOneWidget);
+    });
+
+    testWidgets('an offer whose time has run out is not shown', (tester) async {
+      final api = FakeApi(signedIn: true)..duty = true..offerList = [anOffer(seconds: -5)];
+      await open(tester, api);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('New delivery offer'), findsNothing);
+    });
+
+    testWidgets('while on duty the position is sent on every round; signing out goes off duty first', (tester) async {
+      final api = FakeApi(signedIn: true)..duty = true;
+      await open(tester, api, locate: () async => (latitude: 19.5, longitude: 73.5), shareEvery: const Duration(seconds: 30));
+      await tester.pump(const Duration(seconds: 31));
+      expect(api.dutyPositions, [(19.5, 73.5)]);
+
+      await tester.tap(find.byTooltip('Sign out'));
+      await tester.pumpAndSettle();
+      expect(api.calls.indexOf('setDuty false  '), lessThan(api.calls.indexOf('signOut')));
     });
   });
 }

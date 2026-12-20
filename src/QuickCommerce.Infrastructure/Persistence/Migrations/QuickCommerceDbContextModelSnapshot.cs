@@ -1237,6 +1237,47 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("QuickCommerce.Domain.DeliveryOffer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<Guid>("PartnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<double>("PartnerToStoreKm")
+                        .HasColumnType("float");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<double>("StoreToCustomerKm")
+                        .HasColumnType("float");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("PartnerId", "Outcome");
+
+                    b.ToTable("DeliveryOffers");
+                });
+
             modelBuilder.Entity("QuickCommerce.Domain.DeliverySlotSetting", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1327,6 +1368,31 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "App");
 
                     b.ToTable("DeviceTokens");
+                });
+
+            modelBuilder.Entity("QuickCommerce.Domain.DispatchSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AcceptSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("MaxActiveDeliveries")
+                        .HasColumnType("int");
+
+                    b.Property<double>("MaxPartnerToStoreKm")
+                        .HasColumnType("float");
+
+                    b.Property<double>("MaxStoreToCustomerKm")
+                        .HasColumnType("float");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DispatchSettings");
                 });
 
             modelBuilder.Entity("QuickCommerce.Domain.FavouriteProduct", b =>
@@ -2231,6 +2297,31 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                     b.HasIndex("Phone", "CreatedAt");
 
                     b.ToTable("OtpChallenges", (string)null);
+                });
+
+            modelBuilder.Entity("QuickCommerce.Domain.PartnerDuty", b =>
+                {
+                    b.Property<Guid>("PartnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("float");
+
+                    b.Property<DateTime?>("LocationAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("float");
+
+                    b.Property<bool>("OnDuty")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("PartnerId");
+
+                    b.ToTable("PartnerDuties");
                 });
 
             modelBuilder.Entity("QuickCommerce.Domain.PasswordResetCode", b =>
@@ -4045,6 +4136,21 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("QuickCommerce.Domain.DeliveryOffer", b =>
+                {
+                    b.HasOne("QuickCommerce.Domain.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("QuickCommerce.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("PartnerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("QuickCommerce.Domain.DeliverySlotSetting", b =>
                 {
                     b.HasOne("QuickCommerce.Domain.Store", null)
@@ -4216,6 +4322,15 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                     b.HasOne("QuickCommerce.Domain.Order", null)
                         .WithMany("StatusHistory")
                         .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("QuickCommerce.Domain.PartnerDuty", b =>
+                {
+                    b.HasOne("QuickCommerce.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("PartnerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

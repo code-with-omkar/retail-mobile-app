@@ -133,6 +133,15 @@ public sealed class PushDispatcher(IPushStore store, IPushSender sender, PushSet
             : new PushMessage("New delivery", "A new order has been given to you.", data), cancellationToken);
     }
 
+    /// <summary>Tells a delivery partner's phones that an order is waiting for them to accept.</summary>
+    public Task<bool> DeliveryOfferedAsync(Guid partnerId, Guid orderId, CancellationToken cancellationToken = default)
+    {
+        var data = new Dictionary<string, string> { ["kind"] = "DeliveryOffer", ["orderId"] = orderId.ToString() };
+        return SendAsync(partnerId, DeviceApps.Delivery, language => language == "mr"
+            ? new PushMessage("नवीन डिलिव्हरी ऑफर", "एक ऑर्डर स्वीकारा किंवा नाकारा.", data)
+            : new PushMessage("New delivery offer", "Accept or decline the order before the time runs out.", data), cancellationToken);
+    }
+
     private async Task<bool> SendAsync(Guid userId, string app, Func<string, PushMessage> write, CancellationToken cancellationToken)
     {
         var devices = await store.DevicesAsync(userId, app, cancellationToken);

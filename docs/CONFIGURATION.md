@@ -149,6 +149,25 @@ Nothing in the code changes. The button appears on Sign in, Log in and Create ac
 3. API: set `Google:ClientIds:0` to the **Web** client id (user-secrets in development) and restart.
 4. App: build with `--dart-define=GOOGLE_SERVER_CLIENT_ID=<web client id>`.
 
+### Automatic delivery offers (20 Dec 2026)
+
+A ready order is offered to the nearest free delivery partner who is on duty, then the next, until someone accepts. **Off by default**: nothing is offered and stores give orders to partners by name exactly as before. Saved in the database, so changing it needs no restart and no new build.
+
+| Where | Setting | Default | Meaning |
+|---|---|---|---|
+| Portal → Settings → Delivery dispatch (administrators) | On/off | **off** | Switches automatic offers on |
+| same | Partner to store, up to (km) | 5 | A partner farther than this (straight line) from the store is not asked |
+| same | Store to customer, up to (km) | 8 | An order going farther is not offered; the store gives it to a partner by name |
+| same | Time to accept (seconds) | 45 | Then the next nearest partner is asked (10 to 600) |
+| same | Orders at a time | 3 | A partner already carrying this many is not asked |
+
+- **Duty and position:** the delivery app has an **On duty** switch. Going on needs the phone's location. While on duty the app sends its position about every shareEvery (default 30 s, while the app is open); a position older than 5 minutes is ignored. Off duty, or signing out, means no offers. Only the latest position is kept.
+- **Partners:** any active delivery partner of the business can be offered any store's order. A partner's own store does not limit it.
+- **Order of asking:** nearest to the store first; a partner who declined, ran out of time or was asked before is not asked again for that order. When nobody is left the order stays Ready, and the store can still give it by name.
+- **Push:** the offer sends a push, "New delivery offer", when push is on (section Push). The offer list also refreshes by itself every few seconds.
+- **API:** `GET/PUT /api/admin/dispatch-settings` (administrators); partners use `GET/PUT /api/delivery/duty`, `PUT /api/delivery/duty/location`, `GET /api/delivery/offers`, `POST /api/delivery/offers/{id}/accept` and `/decline`.
+- **Server:** a background service checks every 5 seconds. It does nothing while the setting is off.
+
 ### Delivery partner sign-in by mobile code or Google (Dec 2026)
 
 The delivery app's sign-in page has **Sign in with mobile OTP** and **Sign in with Google** under the password form. Password sign-in stays.
@@ -156,7 +175,7 @@ The delivery app's sign-in page has **Sign in with mobile OTP** and **Sign in wi
 - **Who can sign in:** only a delivery partner an administrator already added in the portal (Users). Nothing is created at sign-in. A number or Gmail that matches no partner is refused.
 - **OTP:** matches the partner's **Mobile number** (Users form). It uses the same `Otp:Sender` setting as the customer app (section 4), so with `Msg91Widget` the app sends the code through the MSG91 widget and the API checks the token (`/api/auth/delivery/otp/widget`); with `Log` the code is written to the API log (development only); with `Off` the button is refused.
 - **Google:** matches the partner's **email** to the Google account. The API checks the token against `Google:ClientIds` (the same Web client id as the customer app). Build the delivery app with `--dart-define=GOOGLE_SERVER_CLIENT_ID=<web client id>` (it can sit in `config/*.local.json`).
-- **Firebase:** add the SHA-1 of each signing certificate (debug, release, Play) to the **delivery** Android app `com.quickcart.quickcart_delivery` in the same Firebase project, and download its `google-services.json` again. Development: the debug SHA-1 still has to be added (pending).
+- **Firebase:** add the SHA-1 of each signing certificate (debug, release, Play) to the **delivery** Android app `com.quickcart.quickcart_delivery` in the same Firebase project (Project settings, Your apps, QuickCart Delivery). Development: the debug SHA-1 was added on 19 Dec 2026.
 - **Temporary password:** a partner who signs in by OTP or Google is not asked to change a temporary password.
 
 Development (Firebase project `quickcart-f5f5f`, Google sign-in enabled, debug SHA-1 added 4 Dec 2026): Web client id `605360978986-1dt308e0b6n9epah1c68br70dlcs7539.apps.googleusercontent.com` (public, not a secret). Release and Play signing SHA-1 are still to be added.
@@ -171,6 +190,7 @@ Development (Firebase project `quickcart-f5f5f`, Google sign-in enabled, debug S
 | Customer app | `SENTRY_DSN`, `GOOGLE_SERVER_CLIENT_ID` | off | optional |
 | Customer app | `TERMS_URL`, `PRIVACY_URL` | not set: links hidden | the published `https` pages (drafts in `docs/legal/`) |
 | Customer app | `WELCOME_EVERY_TIME` | the welcome screen shows at every fresh start of the app (default `true`, 12 Dec); build with `--dart-define=WELCOME_EVERY_TIME=false` for once a day for each festival or offer | `true` |
+| Customer app | `OTP_SHOW_PROVIDER_REASON` | off (default). With `--dart-define=OTP_SHOW_PROVIDER_REASON=true` the code screen adds the code service's own reason (for example "otp not match") under the error, to find out why a code is refused. For testing only | off |
 | Admin portal → Marketing → Referral | friend's bonus, referrer's bonus, minimum order, days a coupon lasts, on/off | what a referral gives (13 Dec). Saved in the database, so changing it needs no build. **Off until an administrator saves it.** | off |
 | Customer app | `SENTRY_ENVIRONMENT`, `SENTRY_TEST_EVENT` | off | see Crash reporting below |
 | Customer app | `MAPS_API_KEY` in `android/local.properties` (secret) | optional | restricted key |
