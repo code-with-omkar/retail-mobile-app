@@ -10,4 +10,6 @@ public sealed class DataProtectionSensitiveDataProtector(IDataProtectionProvider
 
     public string Protect(string value) => protector.Protect(value);
     public string Unprotect(string protectedValue) => protector.Unprotect(protectedValue);
+    public byte[] ProtectBytes(byte[] value) => protector.Protect(value);
+    public byte[] UnprotectBytes(byte[] protectedValue) => protector.Unprotect(protectedValue);
 }

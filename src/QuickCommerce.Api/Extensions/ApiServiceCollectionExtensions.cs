@@ -1,3 +1,4 @@
+using QuickCommerce.Infrastructure.Documents;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -51,6 +52,25 @@ public static class ApiServiceCollectionExtensions
         }
 
         services.AddSingleton(email);
+        var onboarding = configuration.GetSection(StoreOnboardingSettings.SectionName).Get<StoreOnboardingSettings>() ?? new StoreOnboardingSettings();
+        onboarding.Validate();
+        services.AddSingleton(onboarding);
+        var sms = configuration.GetSection(SmsSettings.SectionName).Get<SmsSettings>() ?? new SmsSettings();
+        if (!environment.IsDevelopment())
+        {
+            sms.ValidateForNonDevelopment();
+        }
+
+        services.AddSingleton(sms);
+        var documents = configuration.GetSection(DocumentStorageSettings.SectionName).Get<DocumentStorageSettings>() ?? new DocumentStorageSettings();
+        if (string.IsNullOrWhiteSpace(documents.RootPath))
+        {
+            documents.RootPath = environment.IsDevelopment()
+                ? Path.Combine(environment.ContentRootPath, "App_Data", "store-documents")
+                : throw new InvalidOperationException("DocumentStorage:RootPath must be configured outside Development (a persistent folder shared by all instances, outside the web root).");
+        }
+
+        services.AddSingleton(documents);
         services.AddAuthRateLimiting(configuration);
         services.AddTrustedProxies(configuration);
         ValidateProductionConfiguration(configuration, environment);

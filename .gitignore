@@ -19,3 +19,6 @@ deploy/iis/backups/
 
 # Local secrets (API keys)
 **/secrets.properties
+
+# Uploaded store documents (development)
+**/App_Data/

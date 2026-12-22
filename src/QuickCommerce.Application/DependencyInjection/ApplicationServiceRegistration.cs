@@ -35,6 +35,10 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IStoreSelectionService, StoreSelectionService>();
         services.AddScoped<StoreRegistrationDraftValidator>();
         services.AddScoped<StoreRegistrationSubmitValidator>();
+        services.TryAddSingleton(new StoreOnboardingSettings());
+        services.AddScoped<RegistrationAccessResolver>();
+        services.AddScoped<IPhoneVerificationService, PhoneVerificationService>();
+        services.AddScoped<IStoreDocumentService, StoreDocumentService>();
         services.AddScoped<IStoreRegistrationService, StoreRegistrationService>();
         return services;
     }

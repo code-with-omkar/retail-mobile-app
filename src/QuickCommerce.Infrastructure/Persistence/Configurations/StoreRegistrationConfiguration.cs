@@ -31,6 +31,7 @@ public sealed class StoreRegistrationConfiguration : IEntityTypeConfiguration<St
         builder.Property(registration => registration.BankAccountLast4).HasMaxLength(4);
         builder.Property(registration => registration.BankAccountProtected).HasMaxLength(1000);
         builder.Property(registration => registration.ReviewNote).HasMaxLength(1000);
+        builder.HasIndex(registration => registration.OwnerPhone);
         builder.HasIndex(registration => registration.ReferenceCode).IsUnique();
         builder.HasIndex(registration => new { registration.OrganizationId, registration.Status, registration.CreatedAt });
     }

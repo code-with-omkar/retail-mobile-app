@@ -19,7 +19,7 @@ export class ApiService {
   /**
    * Generic GET request.
    */
-  get<T>(endpoint: string, options?: { params?: any }): Observable<ApiResponse<T>> {
+  get<T>(endpoint: string, options?: { params?: any; headers?: Record<string, string> }): Observable<ApiResponse<T>> {
     let httpParams = new HttpParams();
     if (options?.params) {
       Object.keys(options.params).forEach(key => {
@@ -31,7 +31,7 @@ export class ApiService {
 
     return this.http.get<ApiResponse<T>>(
       this.config.getUrl(endpoint),
-      { params: httpParams }
+      { params: httpParams, headers: options?.headers }
     ).pipe(
       timeout(this.config.getTimeout()),
       catchError(error => this.handleError(error))
@@ -41,10 +41,11 @@ export class ApiService {
   /**
    * Generic POST request.
    */
-  post<T>(endpoint: string, body: any = null): Observable<ApiResponse<T>> {
+  post<T>(endpoint: string, body: any = null, headers?: Record<string, string>): Observable<ApiResponse<T>> {
     return this.http.post<ApiResponse<T>>(
       this.config.getUrl(endpoint),
-      body
+      body,
+      { headers }
     ).pipe(
       timeout(this.config.getTimeout()),
       catchError(error => this.handleError(error))
@@ -54,10 +55,11 @@ export class ApiService {
   /**
    * Generic PUT request.
    */
-  put<T>(endpoint: string, body: any = null): Observable<ApiResponse<T>> {
+  put<T>(endpoint: string, body: any = null, headers?: Record<string, string>): Observable<ApiResponse<T>> {
     return this.http.put<ApiResponse<T>>(
       this.config.getUrl(endpoint),
-      body
+      body,
+      { headers }
     ).pipe(
       timeout(this.config.getTimeout()),
       catchError(error => this.handleError(error))
@@ -80,11 +82,34 @@ export class ApiService {
   /**
    * Generic DELETE request.
    */
-  delete<T>(endpoint: string): Observable<ApiResponse<T>> {
+  delete<T>(endpoint: string, headers?: Record<string, string>): Observable<ApiResponse<T>> {
     return this.http.delete<ApiResponse<T>>(
-      this.config.getUrl(endpoint)
+      this.config.getUrl(endpoint),
+      { headers }
     ).pipe(
       timeout(this.config.getTimeout()),
+      catchError(error => this.handleError(error))
+    );
+  }
+
+  /**
+   * Upload one file as multipart form data. Uses a longer timeout than a normal call because the file may be several MB.
+   */
+  upload<T>(endpoint: string, file: File, headers?: Record<string, string>): Observable<ApiResponse<T>> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return this.http.post<ApiResponse<T>>(this.config.getUrl(endpoint), form, { headers }).pipe(
+      timeout(this.config.getTimeout() * 4),
+      catchError(error => this.handleError(error))
+    );
+  }
+
+  /**
+   * Download a file as a Blob.
+   */
+  download(endpoint: string): Observable<Blob> {
+    return this.http.get(this.config.getUrl(endpoint), { responseType: 'blob' }).pipe(
+      timeout(this.config.getTimeout() * 4),
       catchError(error => this.handleError(error))
     );
   }

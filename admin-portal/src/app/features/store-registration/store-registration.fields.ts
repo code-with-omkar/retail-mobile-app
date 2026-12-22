@@ -1,6 +1,6 @@
-import { StoreRegistrationRequest } from '../../core/models/store-registration.model';
+import { StoreDocumentType, StoreRegistrationRequest } from '../../core/models/store-registration.model';
 
-export type StepId = 'owner' | 'store' | 'business' | 'bank';
+export type StepId = 'owner' | 'store' | 'business' | 'bank' | 'documents';
 
 /**
  * One place for every field's label, tooltip, example and format rule, so the help text stays consistent and is easy to
@@ -27,6 +27,7 @@ export const STEPS: { id: StepId; title: string; intro: string }[] = [
   { id: 'store', title: 'Store & location', intro: 'How customers will find and reach your store.' },
   { id: 'business', title: 'Business details', intro: 'Tax and licence details. Keep your documents handy to copy the numbers.' },
   { id: 'bank', title: 'Bank & payouts', intro: 'Where we send your sales payouts.' },
+  { id: 'documents', title: 'Documents', intro: 'Upload a clear photo or PDF of each document. We check them against the details you entered.' },
 ];
 
 export const FIELDS: FieldSpec[] = [
@@ -97,4 +98,56 @@ export function validateLocation(latitude: number | null, longitude: number | nu
   if (latitude === null || longitude === null || Number.isNaN(latitude) || Number.isNaN(longitude)) return 'Set the store location.';
   if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return 'Latitude must be -90 to 90 and longitude -180 to 180.';
   return null;
+}
+
+// ---------- documents ----------
+
+export const MAX_FILE_BYTES = 5 * 1024 * 1024;
+export const FILE_ACCEPT = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
+
+export interface DocumentSpec {
+  type: StoreDocumentType;
+  label: string;
+  help: string;
+  /** always: every store. gst / license: only when that number was entered. optional: never blocks submission. */
+  requirement: 'always' | 'gst' | 'license' | 'optional';
+  imageOnly?: boolean;
+}
+
+export const DOCUMENTS: DocumentSpec[] = [
+  { type: 'PanCard', label: 'PAN card', requirement: 'always',
+    help: 'A clear photo or scan of the PAN card for the PAN you entered. All four corners and the number must be readable.' },
+  { type: 'OwnerIdProof', label: 'Owner ID proof', requirement: 'always',
+    help: 'Aadhaar, passport, voter ID or driving licence of the owner. It must show the name you entered.' },
+  { type: 'CancelledCheque', label: 'Cancelled cheque or bank proof', requirement: 'always',
+    help: 'A cancelled cheque, or the first page of the passbook, showing the account holder name and account number. It confirms where payouts go.' },
+  { type: 'GstCertificate', label: 'GST certificate', requirement: 'gst',
+    help: 'Needed because you entered a GST number. Upload the GST registration certificate.' },
+  { type: 'LicenseCertificate', label: 'FSSAI or shop licence', requirement: 'license',
+    help: 'Needed because you entered a licence number. Upload the FSSAI certificate (food) or shop and establishment licence.' },
+  { type: 'StorePhoto', label: 'Store photo (optional)', requirement: 'optional', imageOnly: true,
+    help: 'A photo of your shop front with the name board. It helps us approve faster. JPG or PNG.' },
+];
+
+export function isRequired(spec: DocumentSpec, hasGst: boolean, hasLicense: boolean): boolean {
+  return spec.requirement === 'always' || (spec.requirement === 'gst' && hasGst) || (spec.requirement === 'license' && hasLicense);
+}
+
+export function documentLabel(type: StoreDocumentType): string {
+  return DOCUMENTS.find(d => d.type === type)?.label.replace(' (optional)', '') ?? type;
+}
+
+/** Quick checks before upload so the user gets an instant message. The server checks the real file content again. */
+export function checkFile(file: File, spec: DocumentSpec): string | null {
+  if (file.size === 0) return 'That file is empty.';
+  if (file.size > MAX_FILE_BYTES) return `That file is ${(file.size / 1048576).toFixed(1)} MB. The limit is 5 MB.`;
+  const name = file.name.toLowerCase();
+  const image = /\.(jpe?g|png)$/.test(name) || file.type === 'image/jpeg' || file.type === 'image/png';
+  const pdf = name.endsWith('.pdf') || file.type === 'application/pdf';
+  if (spec.imageOnly ? !image : !(image || pdf)) return spec.imageOnly ? 'Use a JPG or PNG image.' : 'Use a PDF, JPG or PNG file.';
+  return null;
+}
+
+export function formatSize(bytes: number): string {
+  return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
