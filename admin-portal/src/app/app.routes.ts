@@ -11,6 +11,11 @@ export const routes: Routes = [
       import('./features/auth/login/login.component').then(m => m.LoginComponent),
   },
   {
+    path: 'register-store',
+    loadComponent: () =>
+      import('./features/store-registration/register-store.component').then(m => m.RegisterStoreComponent),
+  },
+  {
     path: '',
     component: ShellComponent,
     canActivate: [AuthGuard],
@@ -90,6 +95,15 @@ export const routes: Routes = [
         data: { roles: [Role.StoreStaff] },
         loadComponent: () =>
           import('./features/approvals/approvals.component').then(m => m.ApprovalsComponent),
+      },
+      {
+        path: 'admin/store-registrations',
+        canActivate: [RoleGuard],
+        data: { roles: [Role.Admin, Role.ApplicationAdmin] },
+        loadComponent: () =>
+          import('./features/store-registrations/store-registrations.component').then(
+            m => m.StoreRegistrationsComponent
+          ),
       },
       {
         path: 'stores',
