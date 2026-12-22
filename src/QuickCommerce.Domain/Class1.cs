@@ -3,6 +3,8 @@
 public enum Role { Customer, StoreStaff, Admin, DeliveryPartner, ApplicationAdmin }
 public enum StaffCategory { StoreManager, StoreEmployee }
 public enum ApprovalStatus { Pending, Approved, Rejected, Cancelled }
+public enum StoreRegistrationStatus { Draft, Submitted, NeedsInfo, Approved, Rejected }
+public enum StoreRegistrationSource { Self, Admin }
 public enum OrderStatus
 {
 	Pending,
@@ -527,4 +529,63 @@ public sealed class OrderStatusHistory
 {
 	public OrderStatus Status { get; set; }
 	public DateTime ChangedAt { get; set; } = DateTime.UtcNow;
+}
+
+
+/// <summary>
+/// A store's application to join the platform. Filled in by the store itself (<see cref="StoreRegistrationSource.Self"/>) or by an
+/// admin on its behalf (<see cref="StoreRegistrationSource.Admin"/>). Content fields are nullable only because a draft may be incomplete;
+/// submitting requires all mandatory ones. Approval creates the <see cref="Store"/> and links it through <see cref="StoreId"/>.
+/// </summary>
+public sealed class StoreRegistration
+{
+	public Guid Id { get; set; } = Guid.NewGuid();
+
+	/// <summary>Short public reference the applicant quotes when asking about the application.</summary>
+	public required string ReferenceCode { get; set; }
+	public Guid OrganizationId { get; set; }
+	public StoreRegistrationSource Source { get; set; }
+	public StoreRegistrationStatus Status { get; set; } = StoreRegistrationStatus.Draft;
+
+	public string? StoreName { get; set; }
+	public string? Address { get; set; }
+	public double? Latitude { get; set; }
+	public double? Longitude { get; set; }
+	public double? ServiceRadiusKm { get; set; }
+	public string? StorePhone { get; set; }
+
+	public string? OwnerName { get; set; }
+	public string? OwnerPhone { get; set; }
+	public string? OwnerEmail { get; set; }
+
+	public string? Pan { get; set; }
+	public string? GstNumber { get; set; }
+	public string? LicenseNumber { get; set; }
+
+	public string? BankAccountHolder { get; set; }
+	public string? BankIfsc { get; set; }
+
+	/// <summary>Last four digits, safe to show. The full number is only kept in <see cref="BankAccountProtected"/>.</summary>
+	public string? BankAccountLast4 { get; set; }
+
+	/// <summary>The account number encrypted with data protection; never returned by the API.</summary>
+	public string? BankAccountProtected { get; set; }
+
+	/// <summary>The admin who entered it on the store's behalf. Null for self-registrations.</summary>
+	public Guid? RegisteredByUserId { get; set; }
+	public DateTime? SubmittedAt { get; set; }
+	public Guid? ReviewedByUserId { get; set; }
+	public DateTime? ReviewedAt { get; set; }
+
+	/// <summary>Why more information is needed, or why the application was rejected.</summary>
+	public string? ReviewNote { get; set; }
+
+	/// <summary>The store created on approval.</summary>
+	public Guid? StoreId { get; set; }
+	public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+	public string? CreatedBy { get; set; }
+	public DateTime? UpdatedAt { get; set; }
+	public string? UpdatedBy { get; set; }
+	public Organization Organization { get; set; } = null!;
+	public Store? Store { get; set; }
 }

@@ -146,9 +146,10 @@ export class ShellComponent implements OnInit {
     // Admin-only items
     if (this.authService.hasRole(Role.Admin)) {
       baseItems.splice(2, 0, { label: 'Stores', icon: '⌂', route: '/stores', requiredRoles: [Role.Admin, Role.ApplicationAdmin, Role.StoreStaff] });
-      baseItems.splice(3, 0, { label: 'Users', icon: '◎', route: '/admin/users', requiredRoles: [Role.ApplicationAdmin], requiredPermissions: ['users:manage'] });
-      baseItems.splice(4, 0, { label: 'Roles', icon: '◇', route: '/admin/roles', requiredRoles: [Role.ApplicationAdmin], requiredPermissions: ['roles:manage'] });
-      baseItems.splice(5, 0, { label: 'Permissions', icon: '⊙', route: '/admin/permissions', requiredRoles: [Role.ApplicationAdmin], requiredPermissions: ['permissions:manage'] });
+      baseItems.splice(3, 0, { label: 'Store applications', icon: '✚', route: '/admin/store-registrations', requiredRoles: [Role.Admin, Role.ApplicationAdmin] });
+      baseItems.splice(4, 0, { label: 'Users', icon: '◎', route: '/admin/users', requiredRoles: [Role.ApplicationAdmin], requiredPermissions: ['users:manage'] });
+      baseItems.splice(5, 0, { label: 'Roles', icon: '◇', route: '/admin/roles', requiredRoles: [Role.ApplicationAdmin], requiredPermissions: ['roles:manage'] });
+      baseItems.splice(6, 0, { label: 'Permissions', icon: '⊙', route: '/admin/permissions', requiredRoles: [Role.ApplicationAdmin], requiredPermissions: ['permissions:manage'] });
     }
 
     const context = this.authService.userContext();

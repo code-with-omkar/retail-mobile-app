@@ -12,6 +12,8 @@ public static class RateLimitPolicies
     public const string ForgotPassword = "auth-forgot-password";
     public const string ResetPassword = "auth-reset-password";
     public const string ChangePassword = "auth-change-password";
+    public const string StoreRegistration = "store-registration";
+    public const string StoreRegistrationStatus = "store-registration-status";
 }
 
 /// <summary>Per-client-IP limits on the anonymous auth routes. Counters live in each server's memory, so with N instances the
@@ -25,6 +27,8 @@ public sealed class AuthRateLimitSettings
     public int ForgotPasswordPerHour { get; set; } = 5;
     public int ResetPasswordPerHour { get; set; } = 10;
     public int ChangePasswordPerHour { get; set; } = 10;
+    public int StoreRegistrationPerHour { get; set; } = 5;
+    public int StoreRegistrationStatusPerHour { get; set; } = 30;
 }
 
 public static class AuthRateLimiting
@@ -50,6 +54,8 @@ public static class AuthRateLimiting
             Add(options, RateLimitPolicies.ForgotPassword, settings.ForgotPasswordPerHour, TimeSpan.FromHours(1));
             Add(options, RateLimitPolicies.ResetPassword, settings.ResetPasswordPerHour, TimeSpan.FromHours(1));
             Add(options, RateLimitPolicies.ChangePassword, settings.ChangePasswordPerHour, TimeSpan.FromHours(1));
+            Add(options, RateLimitPolicies.StoreRegistration, settings.StoreRegistrationPerHour, TimeSpan.FromHours(1));
+            Add(options, RateLimitPolicies.StoreRegistrationStatus, settings.StoreRegistrationStatusPerHour, TimeSpan.FromHours(1));
         });
         return services;
     }

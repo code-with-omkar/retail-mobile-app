@@ -40,6 +40,8 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddScoped<IPasswordHashing, IdentityPasswordHashing>();
         services.AddScoped<IAccountStore, EfAccountStore>();
+        services.AddScoped<IStoreRegistrationStore, EfStoreRegistrationStore>();
+        services.AddScoped<ISensitiveDataProtector, DataProtectionSensitiveDataProtector>();
         services.AddScoped<IAddressStore, EfAddressStore>();
         services.AddScoped<IPaymentStore, EfPaymentStore>();
         // Settings are normally registered (and validated) by the API; these defaults only apply when it did not.

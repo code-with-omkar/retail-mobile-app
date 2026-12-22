@@ -33,6 +33,9 @@ public static class ApplicationServiceRegistration
         services.AddScoped<ICustomerOrderService, CustomerOrderService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IStoreSelectionService, StoreSelectionService>();
+        services.AddScoped<StoreRegistrationDraftValidator>();
+        services.AddScoped<StoreRegistrationSubmitValidator>();
+        services.AddScoped<IStoreRegistrationService, StoreRegistrationService>();
         return services;
     }
 }
