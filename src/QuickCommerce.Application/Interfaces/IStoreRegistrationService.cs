@@ -59,6 +59,9 @@ public interface IStoreRegistrationStore
     Task<bool> StoreNameExistsAsync(Guid organizationId, string name, CancellationToken cancellationToken = default);
 
     /// <summary>Saves tracked changes to an existing registration.</summary>
+    /// <summary>Marks a new document as an insert. Needed because its key is assigned in code, so EF would otherwise guess it already exists.</summary>
+    void AddDocument(StoreRegistration registration, StoreRegistrationDocument document);
+    void RemoveDocument(StoreRegistration registration, StoreRegistrationDocument document);
     Task SaveAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Creates the store and saves the approved registration in one transaction. False when the store name was taken meanwhile (unique index).</summary>

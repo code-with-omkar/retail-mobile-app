@@ -43,7 +43,7 @@ public sealed class StoreDocumentService(
         var sha = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         if (existing is null)
         {
-            registration.Documents.Add(new StoreRegistrationDocument
+            store.AddDocument(registration, new StoreRegistrationDocument
             {
                 RegistrationId = registration.Id, Type = type, FileName = safeName, ContentType = contentType, SizeBytes = bytes.Length,
                 StorageKey = newKey, Sha256 = sha, UploadedAt = clock.GetUtcNow().UtcDateTime, UploadedBy = granted.Access.Actor
@@ -83,7 +83,7 @@ public sealed class StoreDocumentService(
         var document = registration.Documents.FirstOrDefault(item => item.Id == documentId);
         if (document is null) return new(StoreRegistrationOutcome.NotFound, Message: "We could not find that document.");
 
-        registration.Documents.Remove(document);
+        store.RemoveDocument(registration, document);
         await store.SaveAsync(cancellationToken);
         await storage.DeleteAsync(document.StorageKey, cancellationToken);
         return new(StoreRegistrationOutcome.Succeeded, StoreRegistrationService.Map(registration));

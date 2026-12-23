@@ -49,6 +49,18 @@ public sealed class EfStoreRegistrationStore(QuickCommerceDbContext db) : IStore
     public Task<bool> StoreNameExistsAsync(Guid organizationId, string name, CancellationToken cancellationToken = default) =>
         db.Stores.AnyAsync(store => store.OrganizationId == organizationId && store.Name == name, cancellationToken);
 
+    public void AddDocument(StoreRegistration registration, StoreRegistrationDocument document)
+    {
+        document.RegistrationId = registration.Id;
+        db.StoreRegistrationDocuments.Add(document); // explicit Added state (the Guid key is set in code); EF also links it into registration.Documents
+    }
+
+    public void RemoveDocument(StoreRegistration registration, StoreRegistrationDocument document)
+    {
+        registration.Documents.Remove(document);
+        db.StoreRegistrationDocuments.Remove(document);
+    }
+
     public Task SaveAsync(CancellationToken cancellationToken = default) => db.SaveChangesAsync(cancellationToken);
 
     public async Task<bool> TryApproveAsync(StoreRegistration registration, Store store, CancellationToken cancellationToken = default)

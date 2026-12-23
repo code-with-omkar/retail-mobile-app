@@ -82,6 +82,8 @@ internal sealed class FakeRegistrationStore : IStoreRegistrationStore
     public Task<IReadOnlyList<StoreRegistration>> ListAsync(Guid organizationId, StoreRegistrationStatus? status, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<StoreRegistration>>(Items.Where(i => i.OrganizationId == organizationId && (status is null || i.Status == status)).ToList());
     public Task<bool> StoreNameExistsAsync(Guid organizationId, string name, CancellationToken cancellationToken = default) => Task.FromResult(Stores.Any(s => s.OrganizationId == organizationId && s.Name == name));
+    public void AddDocument(StoreRegistration registration, StoreRegistrationDocument document) => registration.Documents.Add(document);
+    public void RemoveDocument(StoreRegistration registration, StoreRegistrationDocument document) => registration.Documents.Remove(document);
     public Task SaveAsync(CancellationToken cancellationToken = default) => FailSave ? throw new InvalidOperationException("save failed") : Task.CompletedTask;
     public Task<bool> TryApproveAsync(StoreRegistration registration, Store store, CancellationToken cancellationToken = default)
     {
