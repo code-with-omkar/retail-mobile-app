@@ -18,10 +18,16 @@ public sealed record StoreRegistrationResponse(
     string? OwnerName, string? OwnerPhone, string? OwnerEmail,
     string? Pan, string? GstNumber, string? LicenseNumber,
     string? BankAccountHolder, string? BankAccountLast4, string? BankIfsc,
-    Guid? RegisteredByUserId, DateTime? SubmittedAt, DateTime? ReviewedAt, string? ReviewNote, Guid? StoreId, DateTime CreatedAt);
+    Guid? RegisteredByUserId, DateTime? SubmittedAt, DateTime? ReviewedAt, string? ReviewNote, Guid? StoreId, DateTime CreatedAt,
+    bool PhoneVerified, IReadOnlyList<StoreDocumentResponse> Documents, IReadOnlyList<StoreDocumentType> MissingDocuments);
 
-/// <summary>What an anonymous applicant gets back after submitting.</summary>
-public sealed record StoreRegistrationReceipt(string ReferenceCode, StoreRegistrationStatus Status);
+public sealed record StoreDocumentResponse(Guid Id, StoreDocumentType Type, string FileName, string ContentType, long SizeBytes, DateTime UploadedAt);
+
+public sealed record SendCodeRequest(string Phone);
+public sealed record VerifyCodeRequest(string Phone, string Code);
+
+/// <summary>Returned after a correct code. The token goes in the X-Applicant-Token header on later calls.</summary>
+public sealed record ApplicantSessionResponse(string Token, DateTime ExpiresAt, string Phone);
 
 /// <summary>What an anonymous applicant can look up with their reference and owner phone.</summary>
 public sealed record StoreRegistrationStatusResponse(string ReferenceCode, StoreRegistrationStatus Status, DateTime? SubmittedAt, string? ReviewNote);

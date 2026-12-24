@@ -35,17 +35,18 @@ import { FIELDS, FieldSpec, LOCATION_HELP, STEPS, StepId, normalizeValue, valida
       @if (!onReview()) {
         <h2>{{ step().title }}</h2>
         <p class="intro">{{ step().intro }}</p>
-        <div class="grid">
+        <div class="grid" [hidden]="stepId() === 'documents'">
           @for (f of stepFields(); track f.key) {
             <div class="field" [class.wide]="f.wide" [class.invalid]="!!error(f)">
               <label [for]="'f-' + f.key">{{ f.label }} @if (f.required) { <span class="req" aria-hidden="true">*</span> }
                 <app-field-help [text]="f.help" [example]="f.example" [label]="f.label" />
               </label>
               <input [id]="'f-' + f.key" [type]="f.type ?? 'text'" [attr.inputmode]="f.type === 'number' ? 'decimal' : null" [attr.autocomplete]="f.autocomplete ?? null"
-                     [value]="values()[f.key] ?? ''" [placeholder]="f.example ?? ''" [attr.aria-invalid]="!!error(f)" [attr.aria-describedby]="'e-' + f.key"
+ [readonly]="isLocked(f)" [value]="values()[f.key] ?? ''" [placeholder]="f.example ?? ''" [attr.aria-invalid]="!!error(f)" [attr.aria-describedby]="'e-' + f.key"
                      [attr.step]="f.type === 'number' ? '0.5' : null"
                      (input)="set(f, $any($event.target).value)" (blur)="touch(f.key)" />
               <small class="error" [id]="'e-' + f.key" aria-live="polite">{{ error(f) }}</small>
+              @if (isLocked(f)) { <small class="hint">✓ Verified by SMS. To use a different number, start again.</small> }
               @if (f.key === 'bankAccountNumber' && bankAccountOnFile) { <small class="hint">Account ending {{ bankLast4 }} is already saved. Leave blank to keep it.</small> }
             </div>
           }
@@ -62,6 +63,10 @@ import { FIELDS, FieldSpec, LOCATION_HELP, STEPS, StepId, normalizeValue, valida
             </div>
           }
         </div>
+        @if (stepId() === 'documents') {
+          <ng-content select="[documents]" />
+          @if (docsError()) { <p class="error" role="alert">{{ docsError() }}</p> }
+        }
       } @else {
         <h2>Review and submit</h2>
         <p class="intro">Check your details. You can go back to any step to change them.</p>
@@ -71,6 +76,8 @@ import { FIELDS, FieldSpec, LOCATION_HELP, STEPS, StepId, normalizeValue, valida
             <dl>
               @for (f of fieldsFor(s.id); track f.key) { <dt>{{ f.label.replace(' (optional)', '') }}</dt><dd>{{ display(f) }}</dd> }
               @if (s.id === 'store') { <dt>Location</dt><dd>{{ lat() }}, {{ lng() }}</dd> }
+              @if (s.id === 'documents') { <dt>Uploaded</dt><dd>{{ uploadedDocuments.length ? uploadedDocuments.join(', ') : '—' }}</dd>
+                @if (missingDocuments.length) { <dt>Still needed</dt><dd class="warn">{{ missingDocuments.join(', ') }}</dd> } }
             </dl>
           </section>
         }
@@ -96,7 +103,7 @@ import { FIELDS, FieldSpec, LOCATION_HELP, STEPS, StepId, normalizeValue, valida
     .steps .current button{background:#FFD400;color:#141118}.steps .current .num{background:#141118;color:#FFD400}
     .steps .done .num{background:#02F34C;color:#141118}
     h2{font-family:'Space Grotesk',sans-serif;font-size:22px;margin:0 0 4px}.intro{margin:0 0 18px;color:#E9E4FF;font-size:12px}
-    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.wide{grid-column:1/-1}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.grid[hidden]{display:none}.wide{grid-column:1/-1}
     @media (max-width:640px){.grid{grid-template-columns:1fr}}
     .field{display:flex;flex-direction:column;gap:6px}
     label,.label{font-size:11px;font-weight:700;color:#E9E4FF;text-transform:uppercase;letter-spacing:.5px;display:flex;align-items:center;gap:6px}
@@ -114,6 +121,7 @@ import { FIELDS, FieldSpec, LOCATION_HELP, STEPS, StepId, normalizeValue, valida
     .review{background:rgba(255,255,255,.1);border-radius:18px;padding:14px 16px;margin-bottom:12px}
     .review header{display:flex;justify-content:space-between;align-items:center}.review h3{margin:0;font-size:13px}
     .link{background:none;border:0;color:#FFD400;font:800 11px 'Inter',sans-serif;cursor:pointer;text-decoration:underline}
+    .warn{color:#FFC6E2}
     dl{display:grid;grid-template-columns:minmax(120px,40%) 1fr;gap:6px 12px;margin:10px 0 0;font-size:12px}dt{color:#E9E4FF}dd{margin:0;font-weight:700;word-break:break-word}
   `],
 })
@@ -126,6 +134,18 @@ export class StoreRegistrationFormComponent implements OnInit {
   @Input() allowDraft = false;
   @Input() busy = false;
   @Input() serverErrors: string[] = [];
+
+  /** Public applicants: their SMS-verified phone. It fills the owner phone and cannot be edited. */
+  @Input() lockedOwnerPhone: string | null = null;
+
+  /** Labels of required documents not uploaded yet; they block moving past the Documents step. */
+  @Input() missingDocuments: string[] = [];
+
+  /** Labels of the documents already uploaded, for the review step. */
+  @Input() uploadedDocuments: string[] = [];
+
+  /** Fired when the user reaches the Documents step so the parent can save the draft first (uploads need a saved application). */
+  @Output() autosave = new EventEmitter<StoreRegistrationRequest>();
   @Output() draft = new EventEmitter<StoreRegistrationRequest>();
   @Output() submitted = new EventEmitter<StoreRegistrationRequest>();
 
@@ -138,6 +158,7 @@ export class StoreRegistrationFormComponent implements OnInit {
   readonly lng = signal('');
   readonly touched = signal<Set<string>>(new Set());
   readonly geoMessage = signal('');
+  readonly docsError = signal('');
 
   readonly onReview = computed(() => this.stepIndex() >= STEPS.length);
   readonly step = computed(() => STEPS[Math.min(this.stepIndex(), STEPS.length - 1)]);
@@ -149,6 +170,7 @@ export class StoreRegistrationFormComponent implements OnInit {
     const v: Record<string, string> = {};
     for (const f of FIELDS) v[f.key] = String((this.initial as unknown as Record<string, unknown>)[f.key] ?? '');
     this.values.set(v);
+    if (this.lockedOwnerPhone) v['ownerPhone'] = this.lockedOwnerPhone;
     this.lat.set(this.initial.latitude?.toString() ?? '');
     this.lng.set(this.initial.longitude?.toString() ?? '');
   }
@@ -170,8 +192,15 @@ export class StoreRegistrationFormComponent implements OnInit {
     return value;
   }
 
+  isLocked(field: FieldSpec): boolean { return field.key === 'ownerPhone' && !!this.lockedOwnerPhone; }
+
   next(): void {
     if (!this.validateStep(this.stepId())) return;
+    if (this.stepId() === 'documents') {
+      if (this.missingDocuments.length) { this.docsError.set(`Still needed: ${this.missingDocuments.join(', ')}.`); return; }
+      this.docsError.set('');
+    }
+    if (this.stepId() === 'bank') this.autosave.emit(this.toRequest());
     const i = this.stepIndex() + 1;
     this.stepIndex.set(i);
     this.furthest.update(f => Math.max(f, i));
@@ -195,6 +224,11 @@ export class StoreRegistrationFormComponent implements OnInit {
   emitSubmit(): void {
     for (const s of STEPS) {
       if (!this.validateStep(s.id)) { this.stepIndex.set(STEPS.findIndex(x => x.id === s.id)); return; }
+    }
+    if (this.missingDocuments.length) {
+      this.docsError.set(`Still needed: ${this.missingDocuments.join(', ')}.`);
+      this.stepIndex.set(STEPS.findIndex(x => x.id === 'documents'));
+      return;
     }
     this.submitted.emit(this.toRequest());
   }

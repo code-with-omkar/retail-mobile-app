@@ -1016,6 +1016,55 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                     b.ToTable("PaymentEvents", (string)null);
                 });
 
+            modelBuilder.Entity("QuickCommerce.Domain.PhoneVerification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PhoneNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("RequestedFromIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("TokenExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("VerifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .HasFilter("[TokenHash] IS NOT NULL");
+
+                    b.HasIndex("PhoneNumber", "CreatedAt");
+
+                    b.ToTable("PhoneVerifications");
+                });
+
             modelBuilder.Entity("QuickCommerce.Domain.Product", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1637,6 +1686,9 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<DateTime?>("PhoneVerifiedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("ReferenceCode")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1691,6 +1743,8 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OwnerPhone");
+
                     b.HasIndex("ReferenceCode")
                         .IsUnique();
 
@@ -1699,6 +1753,57 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrganizationId", "Status", "CreatedAt");
 
                     b.ToTable("StoreRegistrations");
+                });
+
+            modelBuilder.Entity("QuickCommerce.Domain.StoreRegistrationDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("RegistrationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UploadedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RegistrationId", "Type")
+                        .IsUnique();
+
+                    b.ToTable("StoreRegistrationDocuments");
                 });
 
             modelBuilder.Entity("QuickCommerce.Domain.StoreVariantInventory", b =>
@@ -2473,6 +2578,17 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                     b.Navigation("Store");
                 });
 
+            modelBuilder.Entity("QuickCommerce.Domain.StoreRegistrationDocument", b =>
+                {
+                    b.HasOne("QuickCommerce.Domain.StoreRegistration", "Registration")
+                        .WithMany("Documents")
+                        .HasForeignKey("RegistrationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Registration");
+                });
+
             modelBuilder.Entity("QuickCommerce.Domain.StoreVariantInventory", b =>
                 {
                     b.HasOne("QuickCommerce.Domain.Store", null)
@@ -2600,6 +2716,11 @@ namespace QuickCommerce.Infrastructure.Persistence.Migrations
                     b.Navigation("UserStoreAssignments");
 
                     b.Navigation("Users");
+                });
+
+            modelBuilder.Entity("QuickCommerce.Domain.StoreRegistration", b =>
+                {
+                    b.Navigation("Documents");
                 });
 
             modelBuilder.Entity("QuickCommerce.Domain.User", b =>

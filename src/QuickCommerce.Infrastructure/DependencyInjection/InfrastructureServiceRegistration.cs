@@ -4,6 +4,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using QuickCommerce.Application.Interfaces;
+using QuickCommerce.Infrastructure.Documents;
+using QuickCommerce.Infrastructure.Sms;
 using QuickCommerce.Application.Services;
 using QuickCommerce.Infrastructure.Email;
 using QuickCommerce.Domain;
@@ -42,6 +44,13 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IAccountStore, EfAccountStore>();
         services.AddScoped<IStoreRegistrationStore, EfStoreRegistrationStore>();
         services.AddScoped<ISensitiveDataProtector, DataProtectionSensitiveDataProtector>();
+        services.AddScoped<IPhoneVerificationStore, EfPhoneVerificationStore>();
+        services.TryAddSingleton(new DocumentStorageSettings());
+        services.AddScoped<IDocumentStorage, FileSystemDocumentStorage>();
+        services.TryAddSingleton(new SmsSettings());
+        services.AddScoped<ISmsSender>(provider => provider.GetRequiredService<SmsSettings>().Mode == SmsMode.Log
+            ? ActivatorUtilities.CreateInstance<LoggingSmsSender>(provider)
+            : new DisabledSmsSender());
         services.AddScoped<IAddressStore, EfAddressStore>();
         services.AddScoped<IPaymentStore, EfPaymentStore>();
         // Settings are normally registered (and validated) by the API; these defaults only apply when it did not.

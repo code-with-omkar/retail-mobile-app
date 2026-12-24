@@ -28,20 +28,38 @@ public sealed class EfStoreRegistrationStore(QuickCommerceDbContext db) : IStore
     }
 
     public Task<StoreRegistration?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
-        db.StoreRegistrations.SingleOrDefaultAsync(registration => registration.Id == id, cancellationToken);
+        db.StoreRegistrations.Include(registration => registration.Documents).SingleOrDefaultAsync(registration => registration.Id == id, cancellationToken);
+
+    public Task<StoreRegistration?> FindLatestSelfByPhoneAsync(Guid organizationId, string ownerPhone, CancellationToken cancellationToken = default) =>
+        db.StoreRegistrations.Include(registration => registration.Documents)
+            .Where(registration => registration.OrganizationId == organizationId && registration.Source == StoreRegistrationSource.Self && registration.OwnerPhone == ownerPhone)
+            .OrderByDescending(registration => registration.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
 
     public Task<StoreRegistration?> FindByReferenceAsync(string referenceCode, CancellationToken cancellationToken = default) =>
         db.StoreRegistrations.AsNoTracking().SingleOrDefaultAsync(registration => registration.ReferenceCode == referenceCode, cancellationToken);
 
     public async Task<IReadOnlyList<StoreRegistration>> ListAsync(Guid organizationId, StoreRegistrationStatus? status, CancellationToken cancellationToken = default)
     {
-        var query = db.StoreRegistrations.AsNoTracking().Where(registration => registration.OrganizationId == organizationId);
+        var query = db.StoreRegistrations.AsNoTracking().Include(registration => registration.Documents).Where(registration => registration.OrganizationId == organizationId);
         if (status is { } wanted) query = query.Where(registration => registration.Status == wanted);
         return await query.OrderByDescending(registration => registration.CreatedAt).Take(500).ToListAsync(cancellationToken);
     }
 
     public Task<bool> StoreNameExistsAsync(Guid organizationId, string name, CancellationToken cancellationToken = default) =>
         db.Stores.AnyAsync(store => store.OrganizationId == organizationId && store.Name == name, cancellationToken);
+
+    public void AddDocument(StoreRegistration registration, StoreRegistrationDocument document)
+    {
+        document.RegistrationId = registration.Id;
+        db.StoreRegistrationDocuments.Add(document); // explicit Added state (the Guid key is set in code); EF also links it into registration.Documents
+    }
+
+    public void RemoveDocument(StoreRegistration registration, StoreRegistrationDocument document)
+    {
+        registration.Documents.Remove(document);
+        db.StoreRegistrationDocuments.Remove(document);
+    }
 
     public Task SaveAsync(CancellationToken cancellationToken = default) => db.SaveChangesAsync(cancellationToken);
 

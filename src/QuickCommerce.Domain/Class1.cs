@@ -5,6 +5,7 @@ public enum StaffCategory { StoreManager, StoreEmployee }
 public enum ApprovalStatus { Pending, Approved, Rejected, Cancelled }
 public enum StoreRegistrationStatus { Draft, Submitted, NeedsInfo, Approved, Rejected }
 public enum StoreRegistrationSource { Self, Admin }
+public enum StoreDocumentType { PanCard, OwnerIdProof, CancelledCheque, GstCertificate, LicenseCertificate, StorePhoto }
 public enum OrderStatus
 {
 	Pending,
@@ -573,6 +574,9 @@ public sealed class StoreRegistration
 
 	/// <summary>The admin who entered it on the store's behalf. Null for self-registrations.</summary>
 	public Guid? RegisteredByUserId { get; set; }
+
+	/// <summary>When the owner proved they control <see cref="OwnerPhone"/> with a one-time code. Set for self-registrations.</summary>
+	public DateTime? PhoneVerifiedAt { get; set; }
 	public DateTime? SubmittedAt { get; set; }
 	public Guid? ReviewedByUserId { get; set; }
 	public DateTime? ReviewedAt { get; set; }
@@ -588,4 +592,46 @@ public sealed class StoreRegistration
 	public string? UpdatedBy { get; set; }
 	public Organization Organization { get; set; } = null!;
 	public Store? Store { get; set; }
+	public List<StoreRegistrationDocument> Documents { get; set; } = [];
+}
+
+
+/// <summary>
+/// A supporting file (PAN card, cheque, licence...) uploaded for an application. The bytes live in document storage under
+/// <see cref="StorageKey"/>; only metadata is kept here. At most one file per type per application: uploading again replaces it.
+/// </summary>
+public sealed class StoreRegistrationDocument
+{
+	public Guid Id { get; set; } = Guid.NewGuid();
+	public Guid RegistrationId { get; set; }
+	public StoreDocumentType Type { get; set; }
+
+	/// <summary>The uploader's file name, sanitized. Display only; never used to build a path.</summary>
+	public required string FileName { get; set; }
+
+	/// <summary>Detected from the file's content, not taken from the client.</summary>
+	public required string ContentType { get; set; }
+	public long SizeBytes { get; set; }
+	public required string StorageKey { get; set; }
+	public required string Sha256 { get; set; }
+	public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
+	public string? UploadedBy { get; set; }
+	public StoreRegistration Registration { get; set; } = null!;
+}
+
+/// <summary>A one-time code sent by SMS to prove control of a phone number. Only a keyed hash of the code is stored.</summary>
+public sealed class PhoneVerification
+{
+	public Guid Id { get; set; } = Guid.NewGuid();
+	public required string PhoneNumber { get; set; }
+	public required string CodeHash { get; set; }
+	public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+	public DateTime ExpiresAt { get; set; }
+	public int FailedAttempts { get; set; }
+	public DateTime? VerifiedAt { get; set; }
+
+	/// <summary>Keyed hash of the applicant token handed out on success. The token itself is never stored.</summary>
+	public string? TokenHash { get; set; }
+	public DateTime? TokenExpiresAt { get; set; }
+	public string? RequestedFromIp { get; set; }
 }

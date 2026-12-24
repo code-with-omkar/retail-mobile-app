@@ -10,7 +10,7 @@ namespace QuickCommerce.Application.Services;
 
 public sealed class StoreRegistrationService(
     IStoreRegistrationStore store,
-    IAuthorizationScopeService scopes,
+    RegistrationAccessResolver access,
     ISensitiveDataProtector protector,
     StoreRegistrationDraftValidator draftValidator,
     StoreRegistrationSubmitValidator submitValidator,
@@ -22,20 +22,46 @@ public sealed class StoreRegistrationService(
 
     // ---------- public (the store applies for itself) ----------
 
-    public async Task<StoreRegistrationResult<StoreRegistrationReceipt>> SubmitPublicAsync(StoreRegistrationRequest request, CancellationToken cancellationToken = default)
+    public async Task<StoreRegistrationResult<StoreRegistrationResponse?>> GetApplicationAsync(string? applicantToken, CancellationToken cancellationToken = default)
     {
-        var validation = await submitValidator.ValidateAsync(request, cancellationToken);
-        if (!validation.IsValid) return Invalid<StoreRegistrationReceipt>(validation);
+        var (phone, _, registration) = await access.ForApplicantAsync(applicantToken, cancellationToken);
+        if (phone is null) return new(StoreRegistrationOutcome.Unauthorized, Message: RegistrationAccessResolver.SessionExpired);
+        return new(StoreRegistrationOutcome.Succeeded, registration is null ? null : Map(registration));
+    }
 
-        var organizationId = await store.ResolveOrganizationAsync(registrationSettings.OrganizationId, cancellationToken);
+    public async Task<StoreRegistrationResult<StoreRegistrationResponse>> SaveApplicationAsync(string? applicantToken, StoreRegistrationRequest request, CancellationToken cancellationToken = default)
+    {
+        var (phone, organizationId, registration) = await access.ForApplicantAsync(applicantToken, cancellationToken);
+        if (phone is null) return new(StoreRegistrationOutcome.Unauthorized, Message: RegistrationAccessResolver.SessionExpired);
         if (organizationId is null) return new(StoreRegistrationOutcome.Invalid, Message: "Store registration is not available right now.");
+        if (registration is { Status: StoreRegistrationStatus.Approved }) return Conflict("A store is already registered with this number.");
+        if (registration is { Status: StoreRegistrationStatus.Submitted }) return Conflict("Your application is already under review.");
 
-        var registration = new StoreRegistration { ReferenceCode = await NewReferenceAsync(cancellationToken), OrganizationId = organizationId.Value, Source = StoreRegistrationSource.Self, CreatedBy = "self-registration" };
-        Apply(registration, request);
-        registration.Status = StoreRegistrationStatus.Submitted;
-        registration.SubmittedAt = Now;
-        await store.AddAsync(registration, cancellationToken);
-        return new(StoreRegistrationOutcome.Succeeded, new StoreRegistrationReceipt(registration.ReferenceCode, registration.Status));
+        var phoneLocked = request with { OwnerPhone = phone };
+        var validation = await draftValidator.ValidateAsync(phoneLocked, cancellationToken);
+        if (!validation.IsValid) return Invalid<StoreRegistrationResponse>(validation);
+
+        if (registration is null or { Status: StoreRegistrationStatus.Rejected })
+        {
+            registration = new StoreRegistration { ReferenceCode = await NewReferenceAsync(cancellationToken), OrganizationId = organizationId.Value, Source = StoreRegistrationSource.Self, CreatedBy = $"phone:{phone}", PhoneVerifiedAt = Now };
+            Apply(registration, phoneLocked);
+            await store.AddAsync(registration, cancellationToken);
+            return Ok(registration);
+        }
+
+        Apply(registration, phoneLocked);
+        registration.PhoneVerifiedAt ??= Now;
+        registration.UpdatedAt = Now;
+        registration.UpdatedBy = $"phone:{phone}";
+        await store.SaveAsync(cancellationToken);
+        return Ok(registration);
+    }
+
+    public async Task<StoreRegistrationResult<StoreRegistrationResponse>> SubmitApplicationAsync(string? applicantToken, CancellationToken cancellationToken = default)
+    {
+        var granted = await access.ForApplicantOwnAsync(applicantToken, cancellationToken);
+        if (!granted.Allowed) return new(granted.Failure, Message: granted.Message);
+        return await SubmitCoreAsync(granted.Registration!, granted.Actor, cancellationToken);
     }
 
     public async Task<StoreRegistrationResult<StoreRegistrationStatusResponse>> GetPublicStatusAsync(StoreRegistrationStatusQuery query, CancellationToken cancellationToken = default)
@@ -91,19 +117,25 @@ public sealed class StoreRegistrationService(
 
     public async Task<StoreRegistrationResult<StoreRegistrationResponse>> SubmitAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var scope = await AdminScopeAsync(cancellationToken);
-        if (scope is null) return Forbidden();
-        var registration = await FindAsync(id, scope, cancellationToken);
-        if (registration is null) return NotFound();
+        var granted = await access.ForAdminAsync(id, cancellationToken);
+        if (!granted.Allowed) return new(granted.Failure, Message: granted.Message);
+        return await SubmitCoreAsync(granted.Registration!, granted.Actor, cancellationToken);
+    }
+
+    private async Task<StoreRegistrationResult<StoreRegistrationResponse>> SubmitCoreAsync(StoreRegistration registration, string actor, CancellationToken cancellationToken)
+    {
         if (registration.Status is not (StoreRegistrationStatus.Draft or StoreRegistrationStatus.NeedsInfo)) return Conflict("This application has already been submitted.");
 
         var validation = await submitValidator.ValidateAsync(ToRequest(registration), cancellationToken);
-        if (!validation.IsValid) return Invalid<StoreRegistrationResponse>(validation);
+        var errors = validation.Errors.Select(e => e.ErrorMessage).Distinct().ToList();
+        errors.AddRange(StoreDocumentRules.Missing(registration).Select(type => $"Upload the {StoreDocumentRules.Label(type).ToLowerInvariant()}."));
+        if (errors.Count > 0) return new(StoreRegistrationOutcome.Invalid, Message: "Please correct the highlighted details.", Errors: errors);
 
         registration.Status = StoreRegistrationStatus.Submitted;
         registration.SubmittedAt = Now;
         registration.ReviewNote = null;
-        Touch(registration, scope.UserId);
+        registration.UpdatedAt = Now;
+        registration.UpdatedBy = actor;
         await store.SaveAsync(cancellationToken);
         return Ok(registration);
     }
@@ -137,6 +169,7 @@ public sealed class StoreRegistrationService(
 
         var validation = await submitValidator.ValidateAsync(ToRequest(registration), cancellationToken);
         if (!validation.IsValid) return Invalid<StoreRegistrationResponse>(validation);
+        if (StoreDocumentRules.Missing(registration).Count > 0) return Conflict("Required documents are missing.");
         if (await store.StoreNameExistsAsync(registration.OrganizationId, registration.StoreName!, cancellationToken)) return Conflict("A store with this name already exists.");
 
         var newStore = new Store
@@ -185,11 +218,7 @@ public sealed class StoreRegistrationService(
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
-    private async Task<AuthorizationScope?> AdminScopeAsync(CancellationToken cancellationToken)
-    {
-        var scope = await scopes.ResolveAsync(cancellationToken);
-        return scope is { IsApplicationAdmin: true } ? scope : null;
-    }
+    private Task<AuthorizationScope?> AdminScopeAsync(CancellationToken cancellationToken) => access.AdminScopeAsync(cancellationToken);
 
     private async Task<StoreRegistration?> FindAsync(Guid id, AuthorizationScope scope, CancellationToken cancellationToken)
     {
@@ -245,10 +274,13 @@ public sealed class StoreRegistrationService(
         r.StoreName, r.Address, r.Latitude, r.Longitude, r.ServiceRadiusKm, r.StorePhone, r.OwnerName, r.OwnerPhone, r.OwnerEmail,
         r.Pan, r.GstNumber, r.LicenseNumber, r.BankAccountHolder, r.BankAccountProtected is null ? null : protector.Unprotect(r.BankAccountProtected), r.BankIfsc);
 
-    private static StoreRegistrationResponse Map(StoreRegistration r) => new(
+    internal static StoreRegistrationResponse Map(StoreRegistration r) => new(
         r.Id, r.ReferenceCode, r.Source, r.Status, r.StoreName, r.Address, r.Latitude, r.Longitude, r.ServiceRadiusKm, r.StorePhone,
         r.OwnerName, r.OwnerPhone, r.OwnerEmail, r.Pan, r.GstNumber, r.LicenseNumber, r.BankAccountHolder, r.BankAccountLast4, r.BankIfsc,
-        r.RegisteredByUserId, r.SubmittedAt, r.ReviewedAt, r.ReviewNote, r.StoreId, r.CreatedAt);
+        r.RegisteredByUserId, r.SubmittedAt, r.ReviewedAt, r.ReviewNote, r.StoreId, r.CreatedAt,
+        r.PhoneVerifiedAt is not null,
+        r.Documents.OrderBy(d => d.Type).Select(d => new StoreDocumentResponse(d.Id, d.Type, d.FileName, d.ContentType, d.SizeBytes, d.UploadedAt)).ToList(),
+        StoreDocumentRules.Missing(r));
 
     private static StoreRegistrationResult<StoreRegistrationResponse> Ok(StoreRegistration r) => new(StoreRegistrationOutcome.Succeeded, Map(r));
     private static StoreRegistrationResult<StoreRegistrationResponse> Forbidden() => new(StoreRegistrationOutcome.Unauthorized, Message: "Only an administrator can manage store registrations.");

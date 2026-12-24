@@ -17,6 +17,8 @@ public sealed class QuickCommerceDbContext(DbContextOptions<QuickCommerceDbConte
     public DbSet<User> Users => Set<User>();
     public DbSet<ApprovalRequest> ApprovalRequests => Set<ApprovalRequest>();
     public DbSet<StoreRegistration> StoreRegistrations => Set<StoreRegistration>();
+    public DbSet<StoreRegistrationDocument> StoreRegistrationDocuments => Set<StoreRegistrationDocument>();
+    public DbSet<PhoneVerification> PhoneVerifications => Set<PhoneVerification>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<PasswordResetCode> PasswordResetCodes => Set<PasswordResetCode>();

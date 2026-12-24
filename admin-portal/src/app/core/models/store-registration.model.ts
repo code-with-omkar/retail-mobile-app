@@ -1,5 +1,22 @@
 export type StoreRegistrationStatus = 'Draft' | 'Submitted' | 'NeedsInfo' | 'Approved' | 'Rejected';
 export type StoreRegistrationSource = 'Self' | 'Admin';
+export type StoreDocumentType = 'PanCard' | 'OwnerIdProof' | 'CancelledCheque' | 'GstCertificate' | 'LicenseCertificate' | 'StorePhoto';
+
+export interface StoreDocument {
+  id: string;
+  type: StoreDocumentType;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  uploadedAt: string;
+}
+
+/** Returned after a correct SMS code. The token goes in the X-Applicant-Token header. */
+export interface ApplicantSession {
+  token: string;
+  expiresAt: string;
+  phone: string;
+}
 
 /** The application form. Mirrors the API request; every field is optional on a draft. */
 export interface StoreRegistrationRequest {
@@ -33,11 +50,9 @@ export interface StoreRegistration extends Omit<StoreRegistrationRequest, 'bankA
   reviewNote: string | null;
   storeId: string | null;
   createdAt: string;
-}
-
-export interface StoreRegistrationReceipt {
-  referenceCode: string;
-  status: StoreRegistrationStatus;
+  phoneVerified: boolean;
+  documents: StoreDocument[];
+  missingDocuments: StoreDocumentType[];
 }
 
 export interface StoreRegistrationStatusResponse {

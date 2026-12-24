@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { StoreRegistrationService } from '../../core/services/store-registration.service';
-import { STATUS_LABELS, StoreRegistration, StoreRegistrationRequest, StoreRegistrationStatus, emptyRegistration } from '../../core/models/store-registration.model';
+import { STATUS_LABELS, StoreDocument, StoreDocumentType, StoreRegistration, StoreRegistrationRequest, StoreRegistrationStatus, emptyRegistration } from '../../core/models/store-registration.model';
 import { ToastService } from '../../shared/services/toast.service';
+import { DocumentUploadEvent, DocumentUploaderComponent } from '../store-registration/document-uploader.component';
 import { StoreRegistrationFormComponent } from '../store-registration/store-registration-form.component';
+import { DOCUMENTS, documentLabel } from '../store-registration/store-registration.fields';
 
 type Mode = 'list' | 'form';
 
@@ -11,7 +13,7 @@ type Mode = 'list' | 'form';
 @Component({
   selector: 'app-store-registrations',
   standalone: true,
-  imports: [DatePipe, StoreRegistrationFormComponent],
+  imports: [DatePipe, StoreRegistrationFormComponent, DocumentUploaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -26,7 +28,15 @@ type Mode = 'list' | 'form';
           @if (editing(); as e) { <p class="muted">Editing <b>{{ e.referenceCode }}</b>@if (e.reviewNote) { · Reviewer note: {{ e.reviewNote }} }</p> }
           @else { <p class="muted">You are registering a store on its behalf. Share the reference code with the owner afterwards.</p> }
           <app-store-registration-form [initial]="formInitial()" [bankAccountOnFile]="!!editing()?.bankAccountLast4" [bankLast4]="editing()?.bankAccountLast4 ?? null"
-            [allowDraft]="true" [busy]="busy()" [serverErrors]="errors()" submitLabel="Submit for review" (draft)="save($event, false)" (submitted)="save($event, true)" />
+            [allowDraft]="true" [busy]="busy()" [serverErrors]="errors()" [missingDocuments]="missingLabels()" [uploadedDocuments]="uploadedLabels()"
+            submitLabel="Submit for review" (autosave)="autosave($event)" (draft)="save($event, false)" (submitted)="save($event, true)">
+            <div documents>
+              @if (editing(); as reg) {
+                <app-document-uploader [documents]="reg.documents" [hasGst]="!!reg.gstNumber" [hasLicense]="!!reg.licenseNumber" [busy]="uploading() !== null"
+                  [uploadingType]="uploading()" [errors]="docErrors()" [canDownload]="true" (upload)="upload($event)" (remove)="removeDoc($event)" (download)="download(reg, $event)" />
+              } @else { <p class="muted">Saving the draft…</p> }
+            </div>
+          </app-store-registration-form>
         </div>
       } @else {
         <div class="filters" role="tablist">
@@ -44,7 +54,7 @@ type Mode = 'list' | 'form';
                 <div><strong>{{ r.storeName || '(unnamed store)' }}</strong><span class="ref">{{ r.referenceCode }}</span></div>
                 <span class="pill">{{ labels[r.status] }}</span>
               </div>
-              <p class="meta">{{ r.ownerName || '—' }} · {{ r.ownerPhone || '—' }} · {{ r.source === 'Self' ? 'Applied by the store' : 'Entered by an admin' }} · {{ (r.submittedAt ?? r.createdAt) | date: 'medium' }}</p>
+              <p class="meta">{{ r.ownerName || '—' }} · {{ r.ownerPhone || '—' }} {{ r.phoneVerified ? '✓ verified' : '(not verified)' }} · {{ r.source === 'Self' ? 'Applied by the store' : 'Entered by an admin' }} · {{ (r.submittedAt ?? r.createdAt) | date: 'medium' }}</p>
               @if (r.reviewNote) { <p class="note">Note: {{ r.reviewNote }}</p> }
               @if (open() === r.id) {
                 <dl>
@@ -52,6 +62,12 @@ type Mode = 'list' | 'form';
                   <dt>Owner email</dt><dd>{{ r.ownerEmail || '—' }}</dd><dt>Store phone</dt><dd>{{ r.storePhone || '—' }}</dd>
                   <dt>PAN</dt><dd>{{ r.pan || '—' }}</dd><dt>GST</dt><dd>{{ r.gstNumber || '—' }}</dd><dt>Licence</dt><dd>{{ r.licenseNumber || '—' }}</dd>
                   <dt>Bank</dt><dd>{{ r.bankAccountHolder }} · •••• {{ r.bankAccountLast4 }} · {{ r.bankIfsc }}</dd>
+                  <dt>Documents</dt>
+                  <dd>
+                    @for (d of r.documents; track d.id) { <span class="doc"><b>{{ docLabel(d.type) }}</b>: {{ d.fileName }} <button class="link" (click)="download(r, d)">View</button></span> }
+                    @if (!r.documents.length) { — }
+                    @if (r.missingDocuments.length) { <span class="doc warn">Missing: {{ missingText(r) }}</span> }
+                  </dd>
                 </dl>
               }
               @if (deciding()?.id === r.id) {
@@ -89,6 +105,7 @@ type Mode = 'list' | 'form';
     dl{display:grid;grid-template-columns:120px 1fr;gap:4px 12px;font-size:12px;margin:4px 0}dt{color:#5E5A66}dd{margin:0;font-weight:700}
     .decide{display:grid;gap:6px}.decide textarea{border:2px solid #141118;border-radius:12px;padding:8px;font:500 12px 'Inter',sans-serif}
     .btns{display:flex;gap:8px;flex-wrap:wrap}
+    .doc{display:block}.warn{color:#B00699}
     button.primary,button.secondary,button.danger{border:0;border-radius:999px;padding:9px 16px;font:800 11px 'Inter',sans-serif;cursor:pointer}
     .primary{background:#FFD400;color:#141118}.secondary{background:#fff;color:#141118}.danger{background:#FB1A8E;color:#141118}button:disabled{opacity:.5;cursor:not-allowed}
     .link{background:none;border:0;color:#141118;font:800 11px 'Inter',sans-serif;text-decoration:underline;cursor:pointer}
@@ -116,6 +133,17 @@ export class StoreRegistrationsComponent implements OnInit {
   readonly formInitial = signal<StoreRegistrationRequest>(emptyRegistration());
   readonly deciding = signal<{ id: string; kind: 'info' | 'reject' } | null>(null);
   readonly note = signal('');
+  readonly uploading = signal<StoreDocumentType | null>(null);
+  readonly docErrors = signal<Partial<Record<StoreDocumentType, string>>>({});
+
+  readonly missingLabels = () => {
+    const reg = this.editing();
+    return reg ? reg.missingDocuments.map(documentLabel) : DOCUMENTS.filter(d => d.requirement === 'always').map(d => d.label);
+  };
+  readonly uploadedLabels = () => (this.editing()?.documents ?? []).map(d => documentLabel(d.type));
+
+  docLabel = documentLabel;
+  missingText(r: StoreRegistration): string { return r.missingDocuments.map(documentLabel).join(', '); }
 
   ngOnInit(): void { this.load(); }
 
@@ -137,6 +165,49 @@ export class StoreRegistrationsComponent implements OnInit {
     this.formInitial.set({ ...r, bankAccountNumber: null });
     this.errors.set([]);
     this.mode.set('form');
+  }
+
+  /** Saves the draft quietly when the Documents step opens, because files can only be attached to a saved application. */
+  autosave(request: StoreRegistrationRequest): void {
+    const current = this.editing();
+    const saved$ = current ? this.registrations.update(current.id, request) : this.registrations.createDraft(request);
+    saved$.subscribe({ next: saved => { this.editing.set(saved); this.errors.set([]); }, error: e => this.fail(e) });
+  }
+
+  upload(event: DocumentUploadEvent): void {
+    const reg = this.editing();
+    if (!reg) return;
+    this.uploading.set(event.type);
+    this.docErrors.set({});
+    this.registrations.uploadDocument(reg.id, event.type, event.file).subscribe({
+      next: updated => { this.uploading.set(null); this.editing.set(updated); },
+      error: e => { this.uploading.set(null); this.docErrors.set({ [event.type]: e?.message ?? 'The upload failed. Please try again.' }); },
+    });
+  }
+
+  removeDoc(doc: StoreDocument): void {
+    const reg = this.editing();
+    if (!reg) return;
+    this.uploading.set(doc.type);
+    this.registrations.removeDocument(reg.id, doc.id).subscribe({
+      next: updated => { this.uploading.set(null); this.editing.set(updated); },
+      error: e => { this.uploading.set(null); this.docErrors.set({ [doc.type]: e?.message ?? 'Could not remove the file.' }); },
+    });
+  }
+
+  /** Fetches the file with the admin's sign-in and saves it, so it is never opened inside the portal. */
+  download(reg: StoreRegistration, doc: StoreDocument): void {
+    this.registrations.downloadDocument(reg.id, doc.id).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = doc.fileName;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      },
+      error: e => this.toast.show(e?.message ?? 'Could not download the document', 'error', 6000),
+    });
   }
 
   backToList(): void { this.mode.set('list'); this.load(); }
