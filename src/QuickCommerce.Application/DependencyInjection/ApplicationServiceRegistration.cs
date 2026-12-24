@@ -39,6 +39,7 @@ public static class ApplicationServiceRegistration
         services.AddScoped<RegistrationAccessResolver>();
         services.AddScoped<IPhoneVerificationService, PhoneVerificationService>();
         services.AddScoped<IStoreDocumentService, StoreDocumentService>();
+        services.AddScoped<IStoreRegistrationNotifier, StoreRegistrationNotifier>();
         services.AddScoped<IStoreRegistrationService, StoreRegistrationService>();
         return services;
     }

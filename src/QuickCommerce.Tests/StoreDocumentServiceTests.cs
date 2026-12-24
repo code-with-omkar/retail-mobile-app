@@ -19,6 +19,7 @@ public sealed class StoreDocumentServiceTests
         public StoreOnboardingSettings Settings { get; } = new();
         public StoreDocumentService Documents { get; }
         public StoreRegistrationService Registrations { get; }
+        public FakeNotifier Notifier { get; } = new();
 
         public Harness()
         {
@@ -26,7 +27,7 @@ public sealed class StoreDocumentServiceTests
             Phones.Tokens["other"] = "9123456780";
             var access = new RegistrationAccessResolver(Store, Scopes, Phones, new RegistrationSettings());
             Documents = new StoreDocumentService(access, Store, Storage, Settings, TimeProvider.System);
-            Registrations = new StoreRegistrationService(Store, access, new ReversibleProtector(), new StoreRegistrationDraftValidator(), new StoreRegistrationSubmitValidator(), new RegistrationSettings(), TimeProvider.System);
+            Registrations = new StoreRegistrationService(Store, access, new ReversibleProtector(), new StoreRegistrationDraftValidator(), new StoreRegistrationSubmitValidator(), new RegistrationSettings(), Notifier, TimeProvider.System);
         }
 
         public async Task<StoreRegistration> DraftAsync()

@@ -141,3 +141,13 @@ internal sealed class FakePhoneStore : IPhoneVerificationStore
     public Task<string?> FindPhoneByTokenHashAsync(string tokenHash, DateTime nowUtc, CancellationToken cancellationToken = default) =>
         Task.FromResult(Rows.Where(r => r.TokenHash == tokenHash && r.TokenExpiresAt > nowUtc).Select(r => r.PhoneNumber).FirstOrDefault());
 }
+
+internal sealed class FakeNotifier : IStoreRegistrationNotifier
+{
+    public List<(string Reference, StoreRegistrationStatus Status)> Notices { get; } = [];
+    public Task NotifyDecisionAsync(StoreRegistration registration, CancellationToken cancellationToken = default)
+    {
+        Notices.Add((registration.ReferenceCode, registration.Status));
+        return Task.CompletedTask;
+    }
+}

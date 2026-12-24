@@ -15,6 +15,7 @@ public sealed class StoreRegistrationService(
     StoreRegistrationDraftValidator draftValidator,
     StoreRegistrationSubmitValidator submitValidator,
     RegistrationSettings registrationSettings,
+    IStoreRegistrationNotifier notifier,
     TimeProvider clock) : IStoreRegistrationService
 {
     private const string ReferenceAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -185,6 +186,7 @@ public sealed class StoreRegistrationService(
         registration.ReviewNote = null;
         Touch(registration, scope.UserId);
         if (!await store.TryApproveAsync(registration, newStore, cancellationToken)) return Conflict("A store with this name already exists.");
+        await notifier.NotifyDecisionAsync(registration, cancellationToken);
         return Ok(registration);
     }
 
@@ -211,6 +213,7 @@ public sealed class StoreRegistrationService(
         registration.ReviewedAt = Now;
         Touch(registration, scope.UserId);
         await store.SaveAsync(cancellationToken);
+        await notifier.NotifyDecisionAsync(registration, cancellationToken);
         return Ok(registration);
     }
 

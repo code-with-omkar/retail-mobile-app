@@ -16,12 +16,13 @@ public sealed class StoreRegistrationServiceTests
         public FakeScopes Scopes { get; } = new();
         public FakePhones Phones { get; } = new();
         public StoreRegistrationService Service { get; }
+        public FakeNotifier Notifier { get; } = new();
 
         public Harness()
         {
             Phones.Tokens[Token] = Phone;
             var access = new RegistrationAccessResolver(Store, Scopes, Phones, new RegistrationSettings());
-            Service = new StoreRegistrationService(Store, access, new ReversibleProtector(), new StoreRegistrationDraftValidator(), new StoreRegistrationSubmitValidator(), new RegistrationSettings(), TimeProvider.System);
+            Service = new StoreRegistrationService(Store, access, new ReversibleProtector(), new StoreRegistrationDraftValidator(), new StoreRegistrationSubmitValidator(), new RegistrationSettings(), Notifier, TimeProvider.System);
         }
 
         /// <summary>The applicant saves a complete application and uploads every required document.</summary>
@@ -385,6 +386,27 @@ public sealed class StoreRegistrationServiceTests
         var rejected = await h.Service.RejectAsync(registration.Id, "Licence expired");
         Assert.Equal((StoreRegistrationStatus.Rejected, "Licence expired"), (rejected.Value!.Status, rejected.Value.ReviewNote));
         Assert.Equal(StoreRegistrationOutcome.Conflict, (await h.Service.ApproveAsync(registration.Id)).Outcome);
+    }
+
+    [Fact]
+    public async Task Each_decision_notifies_the_owner_once_and_failed_decisions_notify_nobody()
+    {
+        var h = new Harness();
+        var registration = await h.ApplicantReadyAsync();
+        await h.Service.SubmitApplicationAsync(Token);
+        h.Scopes.Current = Scope(AdminA);
+        Assert.Empty(h.Notifier.Notices);
+
+        await h.Service.RequestInfoAsync(registration.Id, "  "); // refused: no note
+        await h.Service.RequestInfoAsync(registration.Id, "PAN photo is unclear");
+        await h.Service.RequestInfoAsync(registration.Id, "again"); // refused: no longer submitted
+        Assert.Equal([(registration.ReferenceCode, StoreRegistrationStatus.NeedsInfo)], h.Notifier.Notices);
+
+        await h.Service.SubmitApplicationAsync(Token);
+        await h.Service.ApproveAsync(registration.Id);
+        await h.Service.ApproveAsync(registration.Id); // refused: already approved
+        Assert.Equal(StoreRegistrationStatus.Approved, h.Notifier.Notices[^1].Status);
+        Assert.Equal(2, h.Notifier.Notices.Count);
     }
 
     [Fact]

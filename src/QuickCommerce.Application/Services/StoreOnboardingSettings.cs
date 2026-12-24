@@ -12,6 +12,9 @@ public sealed class StoreOnboardingSettings
     /// <summary>How long a verified phone can keep editing its application before it must verify again.</summary>
     public int ApplicantSessionMinutes { get; set; } = 120;
 
+    /// <summary>Public address of the registration site, for example https://stores.example.com. When set, decision messages link to its /register-store page.</summary>
+    public string? PublicApplicationUrl { get; set; }
+
     public long MaxDocumentBytes { get; set; } = 5 * 1024 * 1024;
 
     public void Validate()
@@ -20,6 +23,12 @@ public sealed class StoreOnboardingSettings
             ApplicantSessionMinutes is < 10 or > 1440 || MaxDocumentBytes is < 100_000 or > 20 * 1024 * 1024)
         {
             throw new InvalidOperationException("StoreOnboarding settings are out of range (OtpLifetimeMinutes 2-60, MaxOtpAttempts 1-10, MaxOtpRequestsPerHour 1-20, ApplicantSessionMinutes 10-1440, MaxDocumentBytes 100000-20971520).");
+        }
+
+        if (!string.IsNullOrWhiteSpace(PublicApplicationUrl) &&
+            !(Uri.TryCreate(PublicApplicationUrl, UriKind.Absolute, out var url) && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp) && string.IsNullOrEmpty(url.UserInfo)))
+        {
+            throw new InvalidOperationException("StoreOnboarding:PublicApplicationUrl must be an absolute http(s) URL without credentials.");
         }
     }
 }
