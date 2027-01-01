@@ -187,8 +187,9 @@ class _SavedList extends ConsumerWidget {
                 selected: address.id == selectedId,
                 onTap: () async {
                   if (await chooseSavedAddress(context, ref, address) &&
-                      context.mounted)
+                      context.mounted) {
                     goBack(context);
+                  }
                 },
               ),
             ),
@@ -360,10 +361,11 @@ class _AddressCard extends ConsumerWidget {
               .read(savedAddressesProvider.notifier)
               .makeDefault(address.id);
         } catch (e) {
-          if (context.mounted)
+          if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text(addressErrorText(context, e))),
             );
+          }
         }
       case _Action.delete:
         final sure = await showDialog<bool>(
@@ -387,10 +389,11 @@ class _AddressCard extends ConsumerWidget {
         try {
           await ref.read(savedAddressesProvider.notifier).remove(address.id);
         } catch (e) {
-          if (context.mounted)
+          if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text(addressErrorText(context, e))),
             );
+          }
         }
     }
   }

@@ -61,8 +61,9 @@ class OrderLineThumb extends ConsumerWidget {
     final product =
         ref.watch(productStoreProvider).get(line.key) ??
         ref.watch(productStoreProvider).get(line.productId);
-    if (product != null)
+    if (product != null) {
       return ProductThumb(product, size: size, radius: radius);
+    }
     final p = context.pal;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),

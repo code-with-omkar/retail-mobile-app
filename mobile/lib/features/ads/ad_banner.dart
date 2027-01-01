@@ -139,8 +139,9 @@ class _AdBannerState extends ConsumerState<AdBanner> {
       case AdTarget.url:
         final uri = Uri.tryParse(target);
         // Only a secure web address is opened, whatever the server sent.
-        if (uri != null && uri.scheme == 'https')
+        if (uri != null && uri.scheme == 'https') {
           await ref.read(urlOpenerProvider).open(uri);
+        }
       case AdTarget.none:
         break;
     }

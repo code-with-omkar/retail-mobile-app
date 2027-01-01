@@ -21,7 +21,7 @@ class SignInOptions {
 /// The access token lives in memory only; the refresh token is kept in [SessionStore] (Android Keystore).
 /// The API rotates refresh tokens, so every successful refresh stores the new one before anything else.
 class AuthRepository {
-  AuthRepository(this._api, this._store, {this.onSessionEnded, OtpWidgetClient? otpWidget}) : _otpWidget = otpWidget;
+  AuthRepository(this._api, this._store, {this.onSessionEnded, this._otpWidget});
 
   final OtpWidgetClient? _otpWidget;
 

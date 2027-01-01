@@ -27,8 +27,9 @@ class StoreBar extends ConsumerWidget {
     // No place yet: ask where to deliver before anything else.
     final delivery = ref.watch(deliveryStateProvider);
     if (delivery is DeliveryNone) return const _ChooseLocationCard();
-    if (delivery is DeliveryLoading)
+    if (delivery is DeliveryLoading) {
       return const SkeletonBox(height: 72, radius: QC.rCard);
+    }
     final store = ref.watch(selectedStoreProvider);
     return store.when(
       loading: () => const SkeletonBox(height: 72, radius: QC.rCard),

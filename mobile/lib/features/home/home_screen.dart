@@ -90,8 +90,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _debounce = Timer(_searchDebounce, () {
       setState(_resetPager);
       // Only the short, safe term is recorded, never anything that looks like a phone number or an email.
-      if (Analytics.safeTerm(value) case final term?)
+      if (Analytics.safeTerm(value) case final term?) {
         ref.read(analyticsProvider).track(Track.search, detail: term);
+      }
     });
   }
 
@@ -116,16 +117,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     // Another store means another catalogue: search results start over.
     ref.listen(selectedStoreProvider, (before, after) {
-      if (before?.value?.id != after.value?.id && _searching)
+      if (before?.value?.id != after.value?.id && _searching) {
         setState(_resetPager);
+      }
     });
     // An offer that asked to pop up when the app opens does so once, as soon as the offers are known.
     ref.listen(activeOffersProvider, (before, after) {
       final offers = after.value;
-      if (offers != null && offers.any((o) => o.showOnLoad))
+      if (offers != null && offers.any((o) => o.showOnLoad)) {
         WidgetsBinding.instance.addPostFrameCallback(
           (_) => _popUp(() => showLoadOfferIfAny(context, ref, offers)),
         );
+      }
     });
     // So does a coupon, once for each customer.
     ref.listen(featuredCouponsProvider, (before, after) {

@@ -180,12 +180,14 @@ String accountErrorText(
     case ValidationException(:final errors):
       if (errors.any(
         (e) => e.toLowerCase().contains('invalid or expired code'),
-      ))
+      )) {
         return context.tr(
           'That code is not valid or has expired. Check it or ask for a new one.',
         );
-      if (errors.any((e) => e.toLowerCase().contains('current password')))
+      }
+      if (errors.any((e) => e.toLowerCase().contains('current password'))) {
         return context.tr('Your current password is not correct.');
+      }
       return errors.isEmpty
           ? context.tr(error.userMessageKey)
           : errors.take(3).join('\n');

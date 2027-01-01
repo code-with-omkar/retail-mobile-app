@@ -89,8 +89,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     // The server checks all of this again; here the customer is stopped before they try.
     if (ref.read(cartTotalsProvider).isEmpty ||
         place == null ||
-        ref.read(deliveryServiceableProvider) == false)
+        ref.read(deliveryServiceableProvider) == false) {
       return;
+    }
     setState(() {
       _busy = true;
       _failure = null;
@@ -101,12 +102,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       final storeId =
           ref.read(serverCartProvider)?.storeId ??
           (await ref.read(selectedStoreProvider.future))?.id;
-      if (storeId == null)
+      if (storeId == null) {
         throw const ConflictException(
           'No store',
           statusCode: 409,
           reason: 'OutsideServiceArea',
         );
+      }
       _key ??= newIdempotencyKey();
       final online =
           _online && (ref.read(paymentOptionsProvider).value?.online ?? false);
@@ -139,12 +141,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       cart.orderPlaced();
       ref.read(chosenSlotProvider.notifier).choose(null);
       // An online order is not placed until it is paid: on to the payment, with the provider's screen opening at once.
-      if (mounted)
+      if (mounted) {
         context.go(
           order.stage == OrderStage.awaitingPayment
               ? '/pay/${order.id}?auto=1'
               : '/order-success/${order.id}',
         );
+      }
     } on ConflictException catch (e) {
       // A definite "no": the next attempt is a new one.
       _key = null;

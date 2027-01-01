@@ -299,8 +299,9 @@ final serviceableStoresProvider = FutureProvider<List<NearestStore>>((
   ref,
 ) async {
   final where = ref.watch(deliveryLocationProvider);
-  if (where == null)
+  if (where == null) {
     return const <NearestStore>[]; // no place chosen: nothing to look up
+  }
   // With the pincode the store that paid for first place there comes first, marked sponsored.
   final pincode = await ref.watch(deliveryPincodeProvider.future);
   return ref

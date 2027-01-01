@@ -17,10 +17,12 @@ import 'notifications_controller.dart';
 String timeAgo(BuildContext context, DateTime at, DateTime now) {
   final diff = now.difference(at);
   if (diff.inMinutes < 1) return context.tr('Just now');
-  if (diff.inMinutes < 60)
+  if (diff.inMinutes < 60) {
     return context.tr('{n} min ago', {'n': '${diff.inMinutes}'});
-  if (diff.inHours < 24)
+  }
+  if (diff.inHours < 24) {
     return context.tr('{n} h ago', {'n': '${diff.inHours}'});
+  }
   return formatDate(at);
 }
 

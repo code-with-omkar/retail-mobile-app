@@ -238,12 +238,13 @@ class _DetailState extends ConsumerState<_Detail> {
     } on ConflictException catch (_) {
       // Too late: the store accepted it a moment ago. Show where it is now and say what to do.
       await orders.pollOne(order.id).catchError((Object _) {});
-      if (mounted)
+      if (mounted) {
         _say(
           context.tr(
             'The store has already accepted your order, so it can no longer be cancelled here. Please call the store.',
           ),
         );
+      }
     } on ApiException catch (e) {
       if (mounted) _say(context.tr(e.userMessageKey));
     } finally {
@@ -254,7 +255,7 @@ class _DetailState extends ConsumerState<_Detail> {
   /// "Arriving in about N minutes" counted from when the order was placed; "any moment now" once that time has passed.
   String? _arrival(BuildContext context, DateTime now) {
     final minutes = order.estimatedMinutes;
-    if (order.isScheduled && order.stage.isActive)
+    if (order.isScheduled && order.stage.isActive) {
       return context.tr('Delivery: {when}', {
         'when': slotWords(
           context,
@@ -262,6 +263,7 @@ class _DetailState extends ConsumerState<_Detail> {
           order.deliverySlotEnd!,
         ),
       });
+    }
     if (!order.stage.isActive || minutes == null) return null;
     final left = order.placedAt
         .add(Duration(minutes: minutes))
@@ -295,8 +297,9 @@ class _DetailState extends ConsumerState<_Detail> {
       onTick: () async {
         await ref.read(ordersProvider.notifier).pollOne(order.id);
         // The partner's distance is asked again on the same beat, only while the order is out for delivery.
-        if (order.deliveryOtp != null)
+        if (order.deliveryOtp != null) {
           ref.invalidate(trackingProvider(order.id));
+        }
       },
       child: AppScaffold(
         appBar: appTopBar(
@@ -1043,8 +1046,9 @@ class _TrackingLine extends ConsumerWidget {
     if (tracking == null ||
         !tracking.available ||
         tracking.distanceKm == null ||
-        tracking.etaMinutes == null)
+        tracking.etaMinutes == null) {
       return const SizedBox.shrink();
+    }
     final name = tracking.partnerName ?? context.tr('Your delivery partner');
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -1101,12 +1105,13 @@ class _ReplacementCardState extends ConsumerState<_ReplacementCard> {
     } on ConflictException catch (e) {
       if (mounted) setState(() => _problem = e.message);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _problem = context.tr(
             'Could not send your answer. Please try again.',
           ),
         );
+      }
     } finally {
       // The order is read again: it now shows the swap, or the removed item, or what changed meanwhile.
       await ref.read(ordersProvider.notifier).pollOne(widget.orderId);

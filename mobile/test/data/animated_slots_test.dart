@@ -7,7 +7,6 @@ import 'package:quickcart_customer/features/festival/festival.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quickcart_customer/core/prefs.dart';
 import 'package:quickcart_customer/data/repositories/ads_repository.dart';
-import 'package:quickcart_customer/data/repositories/festival_repository.dart';
 import 'package:quickcart_customer/data/repositories/offers_repository.dart';
 import 'package:quickcart_customer/features/animation/animation_cache.dart';
 import 'package:quickcart_customer/features/animation/media_slot.dart';

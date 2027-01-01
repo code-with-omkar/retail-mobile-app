@@ -26,8 +26,9 @@ String categoryKeyFor(String name) {
   if (n.contains('veg')) return 'vegetables';
   if (n.contains('fruit')) return 'fruits';
   if (n.contains('dairy') || n.contains('milk')) return 'dairy';
-  if (n.contains('grocer') || n.contains('pantry') || n.contains('staple'))
+  if (n.contains('grocer') || n.contains('pantry') || n.contains('staple')) {
     return 'pantry';
+  }
   if (n.contains('snack') || n.contains('bakery')) return 'snacks';
   return 'other';
 }
@@ -516,7 +517,7 @@ class PricingSettings {
 
   /// The same rule the server uses, so the cart shows what checkout will charge.
   CartPricing price(double subtotal) {
-    if (subtotal <= 0)
+    if (subtotal <= 0) {
       return CartPricing(
         subtotal: 0,
         deliveryFee: 0,
@@ -525,6 +526,7 @@ class PricingSettings {
         freeDeliveryThreshold: freeDeliveryThreshold,
         amountToFreeDelivery: 0,
       );
+    }
     final free = freeDeliveryThreshold > 0 && subtotal >= freeDeliveryThreshold;
     final delivery = free ? 0.0 : deliveryFee;
     final toFree = freeDeliveryThreshold > 0 && !free
@@ -772,8 +774,9 @@ class DeliveryPlace {
         line = json['line'],
         lat = json['latitude'],
         lng = json['longitude'];
-    if (label is! String || line is! String || lat is! num || lng is! num)
+    if (label is! String || line is! String || lat is! num || lng is! num) {
       return null;
+    }
     return DeliveryPlace(
       label: label,
       line: line,
