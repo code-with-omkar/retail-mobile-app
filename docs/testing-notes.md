@@ -19,7 +19,7 @@ Place a cash order on the phone, then in the portal Orders page:
 
 ## A2. Order numbers and notifications (P10 and P11 applied; offers confirmed working by you 2026-10-10)
 - [ ] Place a cash order from Kharghar: number looks like `KHG-YYMMDD-0001` (next order 0002).
-- [ ] Bell shows "Order placed"; each portal step (Accept, Start packing, Mark ready, Complete) adds a message that names the order number.
+- [ ] Bell shows "Order placed"; each portal step (Accept, Start packing, Mark ready, Complete) adds a message (now without the order number; only placed and delivered ring the bell).
 - [x] Switch the app to Marathi: the same notifications read in Marathi.
 - [x] Portal, Offers page (admin login): create an offer with Marathi text, send now; it appears in the app within a minute with an Offer label.
 - [x] Switch Offers off in the app (Notifications screen); a new offer does not arrive, order messages still do.

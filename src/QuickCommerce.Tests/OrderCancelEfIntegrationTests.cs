@@ -57,7 +57,7 @@ public sealed class OrderCancelEfIntegrationTests
         var notes = await verify.Notifications.Where(n => n.OrderId == order.Id).ToListAsync();
         Assert.Equal(2, notes.Count); // "Order placed", then "Order cancelled"
         var note = Assert.Single(notes, n => n.Type == NotificationTypes.OrderCancelled);
-        Assert.Equal(("Order cancelled", $"Your order {order.OrderNumber} was cancelled.", false), (note.Title, note.Message, note.IsRead));
+        Assert.Equal(("Order cancelled", "Your order was cancelled.", false), (note.Title, note.Message, note.IsRead));
     }
 
     [Fact]

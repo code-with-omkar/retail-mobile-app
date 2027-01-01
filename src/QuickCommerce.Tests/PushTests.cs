@@ -157,7 +157,7 @@ public sealed class PushTests
         Assert.Equal(Now.AddMinutes(-20), store.Since);
         var english = sender.Sent.Single(item => item.Tokens.Contains("en1"));
         Assert.Equal("Order delivered", english.Message.Title);
-        Assert.Contains("KHG-1", english.Message.Body);
+        Assert.DoesNotContain("KHG-1", english.Message.Body);
         Assert.Equal(note.OrderId.ToString(), english.Message.Data["orderId"]);
         Assert.Equal("ऑर्डर पोहोचली", sender.Sent.Single(item => item.Tokens.Contains("mr1")).Message.Title);
         Assert.DoesNotContain(sender.Sent, item => item.Tokens.Contains("partner"));

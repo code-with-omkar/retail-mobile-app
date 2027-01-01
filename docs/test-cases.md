@@ -700,6 +700,7 @@ Needs the `AddStoreOwnedCatalogue` database update. The menu now has **Catalogue
 | ON1 | Customer app: Orders, an order, payment and the order-placed screen. | Each shows the store name and date and time, never the order number. | ☐ | |
 | ON2 | Delivery app: orders list and an order. | Each shows the store name and the time it was placed, not the order number. | ☐ | |
 | ON3 | Give an order to the partner with the delivery app in the background. | The alert says a new order was given to you, with no order number. | ☐ | |
+| ON4 | Customer app: place an order and let it be delivered; open the bell in English, then in Marathi. | The messages and phone alerts never show the order number; tapping one still opens the order. | ☐ | |
 | DS1 | Portal (admin): Settings → Delivery dispatch. It starts **off**. Turn on, set 5 km, 8 km, 45 s, 3; Save. | Saved. A store manager cannot open the page. | ☐ | |
 | DS2 | Delivery app: switch **On duty** with location off. | "Turn on location to go on duty." and it stays off. | ☐ | |
 | DS3 | Switch on with location on, two partners on duty at different distances from a store. Store marks an order Ready. | Only the nearest partner gets a "New delivery offer" (push, and a yellow card). It shows km to the store, km delivery, cash and a countdown. The customer's address is not shown. | ☐ | |

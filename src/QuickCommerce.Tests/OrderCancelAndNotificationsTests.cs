@@ -105,7 +105,7 @@ public sealed class OrderCancelAndNotificationsTests
 
         Assert.Equal(2, rig.Data.Notifications.Count);
         var notification = Assert.Single(rig.Data.Notifications, item => item.Type == NotificationTypes.OrderCancelled);
-        Assert.Equal((rig.Customer.Id, order.Id, "Order cancelled", $"Your order {order.OrderNumber} was cancelled."), (notification.CustomerId, notification.OrderId, notification.Title, notification.Message));
+        Assert.Equal((rig.Customer.Id, order.Id, "Order cancelled", "Your order was cancelled."), (notification.CustomerId, notification.OrderId, notification.Title, notification.Message));
         Assert.Equal(2, await rig.Notifications.GetUnreadCountAsync());
     }
 

@@ -58,7 +58,7 @@ public sealed class NotificationSystemTests
 
     [Theory]
     [MemberData(nameof(AllTypes))]
-    public void Every_type_has_english_and_marathi_words_that_carry_the_order_number(string type)
+    public void Every_type_has_english_and_marathi_words_without_the_order_number(string type)
     {
         Assert.True(NotificationCatalog.Knows(type));
         var note = NotificationCatalog.Note(type, "KHG-261009-0042");
@@ -67,8 +67,7 @@ public sealed class NotificationSystemTests
         var english = NotificationCatalog.Render(notification, "en");
         var marathi = NotificationCatalog.Render(notification, "mr");
 
-        Assert.Contains("KHG-261009-0042", english.Message);
-        Assert.Contains("KHG-261009-0042", marathi.Message);
+        Assert.DoesNotContain("KHG-261009-0042", english.Message + marathi.Message);
         Assert.NotEqual(english.Title, marathi.Title);
         Assert.DoesNotContain("{", english.Message + marathi.Message + english.Title + marathi.Title);
         Assert.Equal((note.Title, note.Message), english);
@@ -119,14 +118,14 @@ public sealed class NotificationSystemTests
 
         // Accepted, packing and out for delivery only update the tracking timeline; the customer is told when the order is placed and delivered.
         Assert.Equal([NotificationTypes.OrderPlaced, NotificationTypes.OrderDelivered], english!.Select(item => item.Type).Order().ToArray().Select(type => type).OrderBy(type => type == NotificationTypes.OrderPlaced ? 0 : 1));
-        Assert.All(english, item => Assert.Contains(order.OrderNumber, item.Message));
-        Assert.All(marathi!, item => Assert.Contains(order.OrderNumber, item.Message));
+        Assert.All(english, item => Assert.DoesNotContain(order.OrderNumber, item.Message));
+        Assert.All(marathi!, item => Assert.DoesNotContain(order.OrderNumber, item.Message));
         Assert.DoesNotContain(english, item => item.Title == "Out for delivery");
         Assert.All(english, item => Assert.Equal(NotificationCategories.Order, item.Category));
     }
 
     [Fact]
-    public async Task Payment_events_are_payment_notifications_with_the_order_number()
+    public async Task Payment_events_are_payment_notifications_without_the_order_number()
     {
         var rig = Create();
         var order = await rig.Payments.PlaceOnlineAsync();
@@ -136,8 +135,8 @@ public sealed class NotificationSystemTests
 
         var note = Assert.Single(rig.Data.Notifications);
         Assert.Equal((NotificationTypes.PaymentReceived, NotificationCategories.Payment), (note.Type, note.Category));
-        Assert.Contains(order.OrderNumber, note.Message);
-        Assert.Contains(order.OrderNumber, (await rig.Service.GetAsync(false, "mr"))!.Single().Message);
+        Assert.DoesNotContain(order.OrderNumber, note.Message);
+        Assert.DoesNotContain(order.OrderNumber, (await rig.Service.GetAsync(false, "mr"))!.Single().Message);
     }
 
     // ---------------- offers ----------------
@@ -277,7 +276,7 @@ public sealed class NotificationSystemTests
         var read = Assert.IsType<OkObjectResult>(await controller.Preferences(CancellationToken.None));
 
         var data = (IReadOnlyList<NotificationResponse>)list.Value!.GetType().GetProperty("data")!.GetValue(list.Value)!;
-        Assert.Contains(order.OrderNumber, data.Single().Message);
+        Assert.DoesNotContain(order.OrderNumber, data.Single().Message);
         Assert.NotEqual("Order placed", data.Single().Title);
         Assert.True(((NotificationPreferences)set.Value!.GetType().GetProperty("data")!.GetValue(set.Value)!).Offers); // offers cannot be switched off
         Assert.True(((NotificationPreferences)read.Value!.GetType().GetProperty("data")!.GetValue(read.Value)!).Offers);
@@ -462,6 +461,6 @@ public sealed class NotificationEfIntegrationTests
         var note = await verify.Notifications.AsNoTracking().SingleAsync(item => item.OrderId == placed.Order!.Id);
         Assert.Equal((NotificationTypes.OrderPlaced, NotificationCategories.Order), (note.Type, note.Category));
         Assert.Contains(placed.Order!.OrderNumber, note.DataJson);
-        Assert.Contains(placed.Order.OrderNumber, NotificationCatalog.Render(note, "mr").Message);
+        Assert.DoesNotContain(placed.Order.OrderNumber, NotificationCatalog.Render(note, "mr").Message);
     }
 }
