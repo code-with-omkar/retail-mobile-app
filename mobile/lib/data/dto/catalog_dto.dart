@@ -151,9 +151,9 @@ class CatalogProductDto {
 
 /// Customer category from `GET /api/catalog/categories` (active categories only).
 class CatalogCategoryDto {
-  const CatalogCategoryDto({required this.id, required this.name, this.parentCategoryId, this.translations = const {}});
+  const CatalogCategoryDto({required this.id, required this.name, this.parentCategoryId, this.translations = const {}, this.imageUrl});
   final String id, name;
-  final String? parentCategoryId;
+  final String? parentCategoryId, imageUrl;
   final Map<String, TranslationDto> translations;
 
   factory CatalogCategoryDto.fromJson(Map<String, dynamic> j) => CatalogCategoryDto(
@@ -161,6 +161,7 @@ class CatalogCategoryDto {
         name: _req<String>(j, 'name'),
         parentCategoryId: j['parentCategoryId'] as String?,
         translations: _translations(j['translations']),
+        imageUrl: j['imageUrl'] as String?,
       );
 }
 
@@ -185,10 +186,13 @@ class PagedDto<T> {
 
 /// `GET /api/catalog/stores/nearest` and each item of `GET /api/catalog/stores` (which also carries the address).
 class NearestStoreDto {
-  const NearestStoreDto({required this.id, required this.name, required this.distanceKm, required this.estimatedMinutes, required this.serviceRadiusKm, this.address = ''});
+  const NearestStoreDto({required this.id, required this.name, required this.distanceKm, required this.estimatedMinutes, required this.serviceRadiusKm, this.address = '', this.sponsored = false});
   final String id, name, address;
   final double distanceKm, serviceRadiusKm;
   final int estimatedMinutes;
+
+  /// The store that paid for first place in this pincode this week.
+  final bool sponsored;
 
   factory NearestStoreDto.fromJson(Map<String, dynamic> j) => NearestStoreDto(
         id: _req<String>(j, 'id'),
@@ -197,5 +201,6 @@ class NearestStoreDto {
         distanceKm: _num(j, 'distanceKm'),
         estimatedMinutes: _req<int>(j, 'estimatedMinutes'),
         serviceRadiusKm: _num(j, 'serviceRadiusKm'),
+        sponsored: j['sponsored'] == true,
       );
 }

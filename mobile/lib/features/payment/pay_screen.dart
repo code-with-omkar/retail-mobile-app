@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import '../../data/api/api_exception.dart';
 import '../../data/models.dart';
 import '../../data/payment_launcher.dart';
 import '../../data/providers.dart';
+import '../orders/orders_screen.dart' show formatDate;
 import '../../data/repositories/payment_repository.dart';
 import '../auth/auth_controller.dart';
 import '../notifications/notifications_controller.dart';
@@ -220,7 +222,7 @@ class _PayScreenState extends ConsumerState<PayScreen> {
             Surface(
               color: Pal.pink,
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Icon(Icons.cancel_outlined, color: Colors.white),
+                const Icon(LucideIcons.circleX, color: Colors.white),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -239,7 +241,7 @@ class _PayScreenState extends ConsumerState<PayScreen> {
           ] else ...[
             Surface(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${context.tr('Order')} #${order.number}', style: TextStyle(color: p.mutedOnCard, fontSize: 13)),
+                Text([?order.storeName, formatDate(order.placedAt)].join(' · '), style: TextStyle(color: p.mutedOnCard, fontSize: 13)),
                 const SizedBox(height: 4),
                 Text(rupees(order.total), style: TextStyle(color: p.onCard, fontSize: 34, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 4),
@@ -250,7 +252,7 @@ class _PayScreenState extends ConsumerState<PayScreen> {
             Surface(
               color: timeUp ? Pal.pink : Pal.green,
               child: Row(children: [
-                Icon(timeUp ? Icons.timer_off_outlined : Icons.timer_outlined, color: timeUp ? Colors.white : Pal.ink),
+                Icon(timeUp ? LucideIcons.timerOff : LucideIcons.timer, color: timeUp ? Colors.white : Pal.ink),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -265,7 +267,7 @@ class _PayScreenState extends ConsumerState<PayScreen> {
               Surface(
                 color: _note == _Note.confirming ? Pal.yellow : Pal.pink,
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(_note == _Note.confirming ? Icons.hourglass_top : Icons.error_outline, color: _note == _Note.confirming ? Pal.ink : Colors.white),
+                  Icon(_note == _Note.confirming ? LucideIcons.hourglass : LucideIcons.circleAlert, color: _note == _Note.confirming ? Pal.ink : Colors.white),
                   const SizedBox(width: 12),
                   Expanded(child: Text(_noteText(context), style: TextStyle(color: _note == _Note.confirming ? Pal.ink : Colors.white, fontWeight: FontWeight.w800, height: 1.3))),
                 ]),

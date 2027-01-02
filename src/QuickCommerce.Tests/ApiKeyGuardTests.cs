@@ -17,7 +17,7 @@ public sealed class ApiKeyGuardTests
     private static readonly string[] Extensions = [".cs", ".json", ".config", ".xml", ".yml", ".yaml", ".ps1", ".sh", ".env", ".gradle", ".kts", ".properties", ".dart", ".md", ".html", ".sql", ".txt", ".plist", ".ts"];
 
     // Local files that legitimately hold keys and are ignored by git (see the .gitignore test below).
-    private static readonly string[] LocalSecretFiles = ["secrets.properties", "local.properties", "local.json"];
+    private static readonly string[] LocalSecretFiles = ["secrets.properties", "local.properties", "local.json", "google-services.json"];
 
     private static readonly string[] SkippedFolders = ["bin", "obj", "node_modules", "dist", "build", ".git", ".vs", ".dart_tool", ".gradle", ".idea", "artifacts", ".angular"];
 
@@ -68,7 +68,7 @@ public sealed class ApiKeyGuardTests
         var mobileIgnore = Path.Combine(FindRepositoryRoot(), "mobile", ".gitignore");
         var all = gitignore.Concat(File.Exists(mobileIgnore) ? File.ReadAllLines(mobileIgnore).Select(line => line.Trim()) : []).ToArray();
 
-        foreach (var name in new[] { "secrets.properties", "local.json" })
+        foreach (var name in new[] { "secrets.properties", "local.json", "google-services.json" })
         {
             Assert.True(all.Any(line => line.EndsWith(name, StringComparison.Ordinal) && !line.StartsWith('#')), $"{name} must be listed in a .gitignore so a key kept there is never committed.");
         }

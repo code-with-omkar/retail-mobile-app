@@ -3,8 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/l10n.dart';
-import '../../core/theme.dart';
 import 'festival.dart';
 
 /// Whether festival motion is allowed: the customer has not switched it off and the phone is not set to reduce motion.
@@ -12,67 +10,6 @@ bool festivalMotionAllowed(BuildContext context, WidgetRef ref) => ref.watch(fes
 
 /// Whether the motion runs right now: allowed, and still within its 30 seconds.
 bool festivalMotionOn(BuildContext context, WidgetRef ref) => festivalMotionAllowed(context, ref) && ref.watch(festivalMotionProvider);
-
-/// The festival greeting under the Home header. Nothing outside festival dates.
-class FestivalBanner extends ConsumerStatefulWidget {
-  const FestivalBanner({super.key});
-
-  @override
-  ConsumerState<FestivalBanner> createState() => _FestivalBannerState();
-}
-
-class _FestivalBannerState extends ConsumerState<FestivalBanner> with SingleTickerProviderStateMixin {
-  late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final festival = ref.watch(activeFestivalProvider);
-    if (festival == null) return const SizedBox.shrink();
-    final motion = festivalMotionOn(context, ref);
-    if (motion && !_pulse.isAnimating) {
-      _pulse.repeat(reverse: true);
-    } else if (!motion && _pulse.isAnimating) {
-      // Settle back to normal size rather than freezing mid-breath.
-      _pulse.animateTo(0, duration: const Duration(milliseconds: 400));
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Semantics(
-      label: context.tr(festival.title),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: festival.colors, begin: Alignment.centerLeft, end: Alignment.centerRight),
-          borderRadius: BorderRadius.circular(QC.rCard),
-          boxShadow: [BoxShadow(color: festival.colors.first.withValues(alpha: .35), blurRadius: 18, offset: const Offset(0, 6))],
-        ),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(context.tr(festival.title), style: TextStyle(color: festival.onColor, fontWeight: FontWeight.w900, fontSize: 20, height: 1.15)),
-              const SizedBox(height: 4),
-              Text(context.tr(festival.subtitle), style: TextStyle(color: festival.onColor.withValues(alpha: .9), fontWeight: FontWeight.w600, fontSize: 13)),
-            ]),
-          ),
-          const SizedBox(width: 10),
-          // The emoji breathes slowly, like a lamp flickering.
-          AnimatedBuilder(
-            animation: _pulse,
-            builder: (_, child) => Transform.scale(scale: 1 + .12 * _pulse.value, child: child),
-            child: ExcludeSemantics(child: Text(festival.emoji, style: const TextStyle(fontSize: 44))),
-          ),
-        ]),
-      ),
-      ),
-    );
-  }
-}
 
 /// A few slow falling sparkles, petals or confetti pieces over the whole screen. Never takes a tap, and stops with the switch in Profile
 /// or the phone's reduce-motion setting.
@@ -116,7 +53,8 @@ class _FestivalParticlesState extends ConsumerState<FestivalParticles> with Sing
   @override
   Widget build(BuildContext context) {
     final festival = ref.watch(activeFestivalProvider);
-    final allowed = festival != null && festivalMotionAllowed(context, ref);
+    final kind = festival?.particle;
+    final allowed = kind != null && festivalMotionAllowed(context, ref);
     final within = allowed && ref.watch(festivalMotionProvider);
     if (!allowed) {
       // Nothing to draw: do not keep the screen redrawing.
@@ -142,7 +80,7 @@ class _FestivalParticlesState extends ConsumerState<FestivalParticles> with Sing
           child: RepaintBoundary(
             child: AnimatedBuilder(
               animation: _clock,
-              builder: (_, _) => CustomPaint(painter: _ParticlePainter(_pieces, festival.particle, festival.particleColors, _clock.value), size: Size.infinite),
+              builder: (_, _) => CustomPaint(painter: _ParticlePainter(_pieces, kind, [festival!.accent, festival.textColor, Color.lerp(festival.accent, Colors.white, .45)!], _clock.value), size: Size.infinite),
             ),
           ),
         ),

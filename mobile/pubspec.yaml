@@ -47,6 +47,18 @@ dependencies:
   url_launcher: ^6.3.3
   razorpay_flutter: ^1.4.7
   google_fonts: ^6.2.1
+  google_sign_in: ^7.2.0
+  google_maps_flutter: ^2.19.0
+  cached_network_image: ^4.0.6
+  sentry_flutter: ^10.5.0
+  firebase_core: ^3.15.2
+  firebase_messaging: ^15.2.10
+  lucide_icons_flutter: ^4.0.3
+  sendotp_flutter_sdk: 0.0.2
+  lottie: ^3.8.2
+  flutter_cache_manager: ^3.5.0
+  video_player: ^2.11.1
+  flutter_local_notifications: 20.0.0
 
 dev_dependencies:
   flutter_test:
@@ -69,6 +81,34 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # v4 fonts (all SIL Open Font License, licences beside the files): Bricolage Grotesque for headings, Plus Jakarta Sans for text and
+  # Mukta for Marathi (Devanagari). The two variable fonts are listed once per weight so each weight is its own entry.
+  fonts:
+    - family: Bricolage
+      fonts:
+        - asset: assets/fonts/BricolageGrotesque.ttf
+          weight: 700
+        - asset: assets/fonts/BricolageGrotesque.ttf
+          weight: 800
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans.ttf
+          weight: 500
+        - asset: assets/fonts/PlusJakartaSans.ttf
+          weight: 600
+        - asset: assets/fonts/PlusJakartaSans.ttf
+          weight: 700
+        - asset: assets/fonts/PlusJakartaSans.ttf
+          weight: 800
+    - family: Mukta
+      fonts:
+        - asset: assets/fonts/Mukta-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Mukta-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Mukta-Bold.ttf
+          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:

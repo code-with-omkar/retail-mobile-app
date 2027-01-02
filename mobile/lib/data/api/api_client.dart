@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../core/config/app_config.dart';
+import '../../core/service_status.dart';
 import 'api_exception.dart';
 
 typedef TokenProvider = Future<String?> Function();
@@ -19,7 +20,10 @@ typedef TokenProvider = Future<String?> Function();
 /// (it must be single-flight, see `AuthRepository.refreshSession`). If it returns true the request is repeated once with
 /// the new token; otherwise the 401 is thrown. `/api/auth/*` routes are never retried: a 401 there means wrong credentials.
 class ApiClient {
-  ApiClient({required AppConfig config, Dio? dio, this.tokenProvider, this.languageCode, this.onUnauthorized})
+  /// The server address, for pictures the API serves itself (paths such as /media/products/x.jpg).
+  String get baseUrl => _dio.options.baseUrl;
+
+  ApiClient({required AppConfig config, Dio? dio, this.tokenProvider, this.languageCode, this.onUnauthorized, this.health})
       : _dio = dio ?? Dio() {
     _dio.options
       ..baseUrl = config.apiBaseUrl
@@ -33,6 +37,9 @@ class ApiClient {
   final Dio _dio;
   final TokenProvider? tokenProvider;
   final Future<bool> Function()? onUnauthorized;
+
+  /// Told whether requests reach the server and whether it is in maintenance.
+  final ServiceHealth? health;
 
   /// Returns the language to request (`en` / `mr`); read at call time so a language switch applies at once.
   final String Function()? languageCode;
@@ -90,6 +97,12 @@ class ApiClient {
       );
       final id = response.headers.value('X-Correlation-ID') ?? correlation;
       _log(method, path, response.statusCode, id);
+      final answer = response.data;
+      if (response.statusCode == 503 && answer is Map && answer['reason'] == 'Maintenance') {
+        health?.inMaintenance('${answer['message'] ?? ''}');
+      } else {
+        health?.reached();
+      }
       final result = _unwrap(response, id, parse);
       return result;
     } on UnauthorizedException {
@@ -101,7 +114,9 @@ class ApiClient {
       rethrow;
     } on DioException catch (e) {
       _log(method, path, e.response?.statusCode, correlation, failure: e.type.name);
-      throw _fromDio(e, correlation);
+      final failure = _fromDio(e, correlation);
+      if (failure is NetworkException) health?.unreachable();
+      throw failure;
     }
   }
 

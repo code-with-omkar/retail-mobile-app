@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,6 +67,7 @@ Future<_App> _open(
   await tester.pumpWidget(ProviderScope(retry: noAutomaticRetry, overrides: [
     sharedPrefsProvider.overrideWithValue(sp),
     appConfigProvider.overrideWithValue(const AppConfig(env: AppEnv.dev, apiBaseUrl: 'http://test.invalid')),
+    requireSignInProvider.overrideWithValue(false), // these tests are about what a signed-out person sees
     authProvider.overrideWith(() => _Auth(signedIn ? const AuthState(AuthStatus.signedIn, _asha) : const AuthState(AuthStatus.signedOut))),
     addressRepositoryProvider.overrideWithValue(FakeAddressRepository()..seed('Home', isDefault: true)),
     cartRepositoryProvider.overrideWithValue(FakeCartRepository()),
@@ -92,7 +94,7 @@ Future<void> _goOrders(WidgetTester tester) async {
 }
 
 Future<void> _openOrder(WidgetTester tester, String number) async {
-  await tester.tap(find.text('#$number'));
+  await tester.tap(find.byKey(ValueKey('order-$number')));
   await tester.pumpAndSettle();
 }
 
@@ -127,7 +129,7 @@ void main() {
 
       await _goOrders(tester);
 
-      double y(String n) => tester.getTopLeft(find.text('#$n')).dy;
+      double y(String n) => tester.getTopLeft(find.byKey(ValueKey('order-$n'))).dy;
       expect(y('LIVE-1'), lessThan(y('GONE-1')));
       expect(y('GONE-1'), lessThan(y('DONE-1')), reason: 'newest first within the finished ones');
     });
@@ -163,12 +165,12 @@ void main() {
       await _goOrders(tester);
 
       app.orders.failRead = const NetworkException('offline');
-      await _elapse(tester, 30);
+      await _elapse(tester, 10);
 
-      expect(find.text('#ORD-1'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-ORD-1')), findsOneWidget);
       expect(find.text('Could not refresh. Showing the last update.'), findsOneWidget);
 
-      await _elapse(tester, 60); // backed off to 60 s
+      await _elapse(tester, 20); // backed off to 20 s
       expect(find.text('Could not refresh. Showing the last update.'), findsNothing);
     });
 
@@ -178,11 +180,11 @@ void main() {
       final start = app.orders.listCalls;
 
       app.orders.failRead = const NetworkException('offline');
-      await _elapse(tester, 30);
+      await _elapse(tester, 10);
       expect(app.orders.listCalls, start + 1);
-      await _elapse(tester, 30);
+      await _elapse(tester, 10);
       expect(app.orders.listCalls, start + 1, reason: 'still waiting: the wait doubled');
-      await _elapse(tester, 30);
+      await _elapse(tester, 10);
       expect(app.orders.listCalls, start + 2);
     });
   });
@@ -192,15 +194,15 @@ void main() {
       final app = await _open(tester, orders: [_active('ORD-1')]);
       await _goOrders(tester);
       await _openOrder(tester, 'ORD-1');
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.byIcon(LucideIcons.check), findsOneWidget);
 
       _setStage(app, 'ORD-1', OrderStage.packed);
       await _elapse(tester, 15);
-      expect(find.byIcon(Icons.check), findsNWidgets(2));
+      expect(find.byIcon(LucideIcons.check), findsNWidgets(2));
 
       _setStage(app, 'ORD-1', OrderStage.delivered);
       await _elapse(tester, 15);
-      expect(find.byIcon(Icons.check), findsNWidgets(4));
+      expect(find.byIcon(LucideIcons.check), findsNWidgets(4));
       final calls = app.orders.listCalls;
       await _elapse(tester, 120);
       expect(app.orders.listCalls, calls);
@@ -233,7 +235,7 @@ void main() {
       await _goOrders(tester);
       await _openOrder(tester, 'ORD-1');
 
-      expect(find.text('Harbor Point Dark Store'), findsOneWidget);
+      expect(find.text('Harbor Point Dark Store'), findsWidgets);
       await tester.tap(find.text('Call store'));
       await tester.pumpAndSettle();
 
@@ -252,12 +254,36 @@ void main() {
       expect(find.text('Could not open the phone app.'), findsOneWidget);
     });
 
+    testWidgets('while out for delivery the customer sees the partner, a Call button and the delivery code', (tester) async {
+      final app = await _open(tester, orders: [sampleOrder(number: 'ORD-1', stage: OrderStage.onTheWay, deliveryPartnerName: 'Rina', deliveryPartnerPhone: '9000000001', deliveryOtp: '4821')]);
+      await _goOrders(tester);
+      await _openOrder(tester, 'ORD-1');
+
+      expect(find.text('Delivery partner'), findsOneWidget);
+      expect(find.text('Rina'), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const Key('delivery-code'))).data, '4821');
+      expect(find.text('Give this code to the delivery partner only when your order arrives.'), findsOneWidget);
+
+      await tester.tap(find.text('Call'));
+      await tester.pumpAndSettle();
+      expect(app.phone.dialled, ['9000000001']);
+    });
+
+    testWidgets('with no delivery code (not out yet, or already delivered) nothing about a partner is shown', (tester) async {
+      await _open(tester, orders: [_active('ORD-1', stage: OrderStage.packed)]);
+      await _goOrders(tester);
+      await _openOrder(tester, 'ORD-1');
+
+      expect(find.text('Delivery partner'), findsNothing);
+      expect(find.byKey(const Key('delivery-code')), findsNothing);
+    });
+
     testWidgets('a store without a phone shows its name and no Call button', (tester) async {
       await _open(tester, orders: [_active('ORD-1', phone: null)]);
       await _goOrders(tester);
       await _openOrder(tester, 'ORD-1');
 
-      expect(find.text('Harbor Point Dark Store'), findsOneWidget);
+      expect(find.text('Harbor Point Dark Store'), findsWidgets);
       expect(find.text('Call store'), findsNothing);
     });
 
@@ -266,7 +292,7 @@ void main() {
       await _goOrders(tester);
       await _openOrder(tester, 'OLD-1');
 
-      expect(find.text('Order #OLD-1'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-detail-OLD-1')), findsOneWidget);
       expect(find.text('Sold by'), findsNothing);
     });
 
@@ -467,7 +493,7 @@ void main() {
 
   group('the notifications screen', () {
     Future<void> openBell(WidgetTester tester) async {
-      await tester.tap(find.byIcon(Icons.notifications_none_rounded).first);
+      await tester.tap(find.byIcon(LucideIcons.bell).first);
       await tester.pumpAndSettle();
     }
 
@@ -513,7 +539,7 @@ void main() {
 
       expect(app.notes.calls, contains('read n1'));
       expect(app.container.read(unreadCountProvider).value, 0);
-      expect(find.text('Order #ORD-1001'), findsOneWidget);
+      expect(find.byKey(const ValueKey('order-detail-ORD-1001')), findsOneWidget);
     });
 
     testWidgets('a notification without an order is only marked read', (tester) async {

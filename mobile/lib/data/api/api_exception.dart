@@ -40,7 +40,7 @@ final class ValidationException extends ApiException {
 
 /// 401: missing, expired or invalid credentials.
 final class UnauthorizedException extends ApiException {
-  const UnauthorizedException(super.message, {super.statusCode, super.correlationId});
+  const UnauthorizedException(super.message, {super.statusCode, super.correlationId, super.errors});
   @override
   String get userMessageKey => 'Please sign in to continue.';
 }
@@ -80,7 +80,7 @@ final class TooManyRequestsException extends ApiException {
 
 /// 5xx from the API.
 final class ServerException extends ApiException {
-  const ServerException(super.message, {super.statusCode, super.correlationId});
+  const ServerException(super.message, {super.statusCode, super.correlationId, super.errors});
   @override
   String get userMessageKey => 'Something went wrong on our side. Please try again.';
 }

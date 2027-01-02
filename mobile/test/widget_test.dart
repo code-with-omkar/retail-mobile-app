@@ -54,9 +54,10 @@ void main() {
   testWidgets('home shows the reference layout and search filters products', (tester) async {
     await _pump(tester);
     expect(find.text('DELIVER TO'), findsOneWidget);
-    expect(find.text('Shop by category'), findsOneWidget);
     await _seePopular(tester);
     expect(find.textContaining('Tomato', findRichText: true), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Shop by category'), 300, scrollable: find.byType(Scrollable).first); // below Popular and Forgot something, as in the design
+    expect(find.text('Shop by category'), findsOneWidget);
 
     // Back to the top, where the search field is.
     await tester.drag(find.byType(CustomScrollView).first, const Offset(0, 1500));
@@ -96,7 +97,7 @@ void main() {
     // Track order, then Back: lands on the orders list rather than doing nothing.
     await tester.tap(find.text('Track order'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Order #'), findsWidgets);
+    expect(find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('order-detail-')), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Your orders'), findsOneWidget);
@@ -111,13 +112,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('₹28'), findsWidgets);
 
-    await tester.tap(find.text('500 g'));
+    await tester.tap(find.text('500 g').first);
     await tester.pumpAndSettle();
     expect(find.text('₹15'), findsWidgets);
 
     await tester.tap(find.textContaining('Add · ₹15'));
     await tester.pumpAndSettle();
     expect(find.text('Added to cart'), findsOneWidget);
+  });
+
+  testWidgets('the categories tab opens on Top picks', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.byTooltip('Categories'));
+    await tester.pumpAndSettle();
+    expect(find.text('Top picks'), findsWidgets);
+    expect(find.textContaining('Tomato', findRichText: true), findsWidgets);
   });
 
   testWidgets('categories tab opens a category', (tester) async {
@@ -128,6 +137,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Farm Milk', findRichText: true), findsOneWidget);
     expect(find.textContaining('Tomato', findRichText: true), findsNothing);
+  });
+
+  testWidgets('choosing a category colours the top of the Categories tab in the colour of that category', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.byTooltip('Categories'));
+    await tester.pumpAndSettle();
+    Color topColour() {
+      final box = tester.widget<DecoratedBox>(find.descendant(of: find.byKey(const ValueKey('category-header')), matching: find.byType(DecoratedBox)).first);
+      return ((box.decoration as BoxDecoration).gradient as LinearGradient).colors.first;
+    }
+
+    final before = topColour();
+    await tester.tap(find.text('Dairy'));
+    await tester.pumpAndSettle();
+
+    expect(topColour(), isNot(before));
   });
 
   testWidgets('email login from the profile signs in and greets by name', (tester) async {
@@ -205,9 +230,12 @@ void main() {
     await _pump(tester);
     await tester.tap(find.byTooltip('Profile'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('मराठी'), 300); // the language choice is further down now that Profile has quick cards and groups
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -200)); // clear of the bottom bar
+    await tester.pumpAndSettle();
     await tester.tap(find.text('मराठी'));
     await tester.pumpAndSettle();
-    expect(find.text('प्रोफाइल'), findsWidgets);
+    expect(find.byTooltip('प्रोफाइल'), findsWidgets); // the title has scrolled out of the list; the tab keeps its name
     expect((await SharedPreferences.getInstance()).getString('language'), 'mr');
   });
 

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,7 +8,10 @@ import '../../core/widgets.dart';
 import '../../data/api/api_exception.dart';
 import '../../data/providers.dart';
 
-/// Debug-only screen (route and entry point exist only when `kDebugMode`) that proves the app can
+/// `--dart-define=API_DIAGNOSTICS=true` shows the API diagnostics entry in Profile, in debug builds only. Leave it off for anyone but developers.
+const apiDiagnostics = kDebugMode && bool.fromEnvironment('API_DIAGNOSTICS');
+
+/// Developer screen (route and entry point exist only when [apiDiagnostics]) that proves the app can
 /// reach the configured API: health endpoints and the public categories endpoint.
 /// Developer text is intentionally not translated.
 class ApiDiagnosticsScreen extends ConsumerStatefulWidget {
@@ -64,7 +69,7 @@ class _ApiDiagnosticsScreenState extends ConsumerState<ApiDiagnosticsScreen> {
             child: Surface(
               padding: const EdgeInsets.all(14),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(ok ? Icons.check_circle : Icons.error, color: ok ? const Color(0xFF008A2B) : Pal.pink),
+                Icon(ok ? LucideIcons.circleCheck : LucideIcons.circleAlert, color: ok ? const Color(0xFF008A2B) : Pal.pink),
                 const SizedBox(width: 10),
                 Expanded(child: Text(text, style: TextStyle(color: p.onCard))),
               ]),

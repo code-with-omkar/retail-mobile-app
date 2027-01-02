@@ -86,10 +86,13 @@ export interface UserContext {
   staffCategory?: StaffCategory;
   roles?: string[];
   permissions?: string[];
+  /** Signed in with a temporary password: only changing it is possible. */
+  mustChangePassword?: boolean;
 }
 
 export interface User {
   id: string;
+  phone?: string;
   firstName: string;
   lastName: string;
   fullName: string;
@@ -133,6 +136,8 @@ export interface Store {
   longitude: number;
   serviceRadiusKm: number;
   isActive: boolean;
+  code?: string | null;
+  phoneNumber?: string | null;
 }
 
 export interface OrderLineItem {
@@ -173,6 +178,24 @@ export interface AdminOrder {
   totalAmount: number;
   status: OrderStatus;
   createdAt: string;
+  deliveryPartnerId?: string | null;
+  deliveryPartner?: string | null;
+  note?: string | null;
+  outOfStockChoice?: string | null;
+  /** The window the customer chose for scheduled delivery (UTC); both missing for "as soon as possible". */
+  deliverySlotStart?: string | null;
+  deliverySlotEnd?: string | null;
+  /** Why the store rejected it, the team's remark and who did it. */
+  rejectionReason?: string | null;
+  rejectionNote?: string | null;
+  rejectedBy?: string | null;
+  /** Why the store cancelled it after accepting, and the last failed delivery. */
+  cancelReason?: string | null;
+  cancelNote?: string | null;
+  cancelledBy?: string | null;
+  deliveryFailureReason?: string | null;
+  deliveryFailureNote?: string | null;
+  deliveryFailedAt?: string | null;
 }
 
 export interface Notification {
