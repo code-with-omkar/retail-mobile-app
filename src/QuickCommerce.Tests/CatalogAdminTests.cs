@@ -508,14 +508,19 @@ public sealed class CatalogAdminTests
     // ---------------- stock ----------------
 
     [Fact]
-    public async Task Store_staff_see_and_change_only_their_own_stores_stock_even_if_they_name_another_store()
+    public async Task Store_staff_see_their_own_stock_and_a_change_naming_another_store_is_refused()
     {
         var rig = Create();
         var product = await New(rig);
         var variantId = product.Variants[0].Id;
         rig.SignInStaff(rig.A);
 
-        var set = await rig.Stock.SetAsync(rig.B.Id, variantId, new SetStockRequest(true, 12, 3));
+        var refused = await rig.Stock.SetAsync(rig.B.Id, variantId, new SetStockRequest(true, 9, 3));
+
+        Assert.Equal(CatalogAdminStatus.Forbidden, refused.Status);
+        Assert.DoesNotContain(rig.Data.Inventory, row => row.VariantId == variantId && row.AvailableQuantity == 9);
+
+        var set = await rig.Stock.SetAsync(rig.A.Id, variantId, new SetStockRequest(true, 12, 3));
 
         Assert.Equal((true, 12, 3), (set.Value!.Carried, set.Value.Available, set.Value.ReorderThreshold));
         Assert.Contains(rig.Data.Inventory, row => row.StoreId == rig.A.Id && row.VariantId == variantId && row.AvailableQuantity == 12);

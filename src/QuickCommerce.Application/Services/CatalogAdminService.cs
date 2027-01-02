@@ -393,6 +393,12 @@ public sealed class StockService(ICatalogAdminStore store, ICurrentUserContextRe
             return CatalogAdminResult<StockRowResponse>.Fail(scope.Status, scope.Message!);
         }
 
+        // Reading falls back to the caller's own store; a change must never land on a store other than the one named.
+        if (storeId is { } named && named != scope.StoreId)
+        {
+            return CatalogAdminResult<StockRowResponse>.Fail(CatalogAdminStatus.Forbidden, "You are not assigned to that store.");
+        }
+
         if (request.Available is < 0 or > MaxQuantity || request.ReorderThreshold is < 0 or > MaxQuantity)
         {
             return CatalogAdminResult<StockRowResponse>.Fail(CatalogAdminStatus.Invalid, $"Stock must be between 0 and {MaxQuantity}.");

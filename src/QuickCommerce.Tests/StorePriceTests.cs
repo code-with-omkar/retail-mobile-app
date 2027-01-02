@@ -127,7 +127,8 @@ public sealed class StorePriceTests
     public async Task Staff_change_only_their_own_store_and_an_administrator_names_the_store()
     {
         var rig = Create();
-        await rig.SetPrice(80, store: rig.Other.Id); // staff are always put on their own store, whatever they ask for
+        Assert.Equal(CatalogAdminStatus.Forbidden, (await rig.SetPrice(90, store: rig.Other.Id)).Status); // another store is refused, not swapped for their own
+        await rig.SetPrice(80);
         Assert.Equal(80m, rig.Data.Inventory.Single(row => row.StoreId == rig.Harbor.Id && row.VariantId == rig.Kilo.Id).PriceOverride);
         Assert.Null(rig.Data.Inventory.Single(row => row.StoreId == rig.Other.Id && row.VariantId == rig.Kilo.Id).PriceOverride);
 
